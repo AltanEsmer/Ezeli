@@ -3,7 +3,7 @@
 const en = {
   privateTitle: 'Ezeli is private',
   quoteGame: 'Who said it?',
-  quoteUnavailable: 'This question is no longer available.',
+  quoteUnavailable: 'This game is no longer available.',
   quoteReveal: (author: string) => `${author} wrote this.`,
   quoteGuess: (guess: string) => `You guessed ${guess}.`,
   quoteOpenMemory: 'Open memory',
@@ -104,7 +104,7 @@ export type Labels = typeof en
 const tr: Labels = {
   privateTitle: 'Ezeli özel',
   quoteGame: 'Kim söyledi?',
-  quoteUnavailable: 'Bu soru artık mevcut değil.',
+  quoteUnavailable: 'Bu oyun artık mevcut değil.',
   quoteReveal: (author: string) => `Bunu ${author} yazdı.`,
   quoteGuess: (guess: string) => `Tahminin: ${guess}.`,
   quoteOpenMemory: 'Anıyı aç',

@@ -35,11 +35,16 @@ test('a friend guesses once, opens the exact quote in context, and returns to th
   expect(shared.hash).toBe('')
   await page.goto(shared.href)
   await expect(page.getByRole('blockquote')).toHaveText(quote)
+  await expect(page.getByRole('blockquote')).toHaveAttribute('lang', 'tr')
   for (const name of ['Karpuz', 'Limon', 'Fıstık']) {
-    await expect(page.getByRole('button', { name, exact: true })).toBeEnabled()
+    const choice = page.getByRole('button', { name, exact: true })
+    await expect(choice).toBeEnabled()
+    await expect(choice).toHaveAttribute('lang', 'tr')
   }
   await page.getByRole('button', { name: 'Karpuz', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Limon wrote this. You guessed Karpuz.')
+  const reveal = page.getByRole('status')
+  await expect(reveal).toHaveText('Limon wrote this. You guessed Karpuz.')
+  await expect(reveal.locator('[lang="tr"]')).toHaveText(['Limon', 'Karpuz'])
 
   await page.getByRole('link', { name: 'Open memory' }).click()
   const conversation = page.getByRole('region', { name: 'Conversation' })
@@ -60,7 +65,7 @@ test('a friend guesses once, opens the exact quote in context, and returns to th
   const hidden = ownerCommand(['hide', address, code!, '--yes'])
   expect(hidden.status, hidden.stderr).toBe(0)
   await page.goBack()
-  await expect(page.getByText('Bu soru artık mevcut değil.')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Bu oyun artık mevcut değil.')
   await expect(page.getByText(quote, { exact: true })).toHaveCount(0)
 
   await page.goForward()
