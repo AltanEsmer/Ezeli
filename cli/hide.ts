@@ -3,7 +3,7 @@
 // numbered; `show` removes a mark. The numbers are printed to the owner's terminal only.
 import { adminClient, type Db } from './supabase.ts'
 import { applyMarks, codeKey, codeOf, kindOf, loadMarks, matched, photoMatch, storedThings, type Kind } from './import/marks.ts'
-import { chunks } from './import/regroup.ts'
+import { chunks, pages, type StoredMessage } from './import/regroup.ts'
 import { createInterface } from 'node:readline'
 import { Stop } from './import/stop.ts'
 
@@ -45,12 +45,13 @@ export async function findMemory(db: Db, address: string): Promise<Found> {
   const memory = await db.from('memories').select('id, key, at, chats(id, key, name, timezone)').eq('key', key).maybeSingle()
   if (memory.error) throw memory.error
   if (!memory.data) throw new Stop('No memory has that address.')
-  const messages = await db.from('messages').select('key, at, seq, text, media_kind, clip_path, clip_source, clip_digest, people(id, display_name, slug)').eq('memory_id', memory.data.id).order('at').order('seq').order('key')
-  if (messages.error) throw messages.error
-  const items = messages.data.map((m, index) => {
-    const person = m.people as unknown as { id: string; display_name: string; slug: string | null }
-    return { n: index + 1, key: m.key, kind: m.media_kind, by: person.display_name, slug: person.slug ?? person.id, at: m.at, text: m.text, clip: Boolean(m.clip_path), clipSource: m.clip_source, clipDigest: m.clip_digest }
-  })
+  type Message = Pick<StoredMessage, 'key' | 'at' | 'text' | 'media_kind' | 'clip_path' | 'clip_source' | 'clip_digest' | 'people'>
+  const messages = db.from('messages').select('key, at, text, media_kind, clip_path, clip_source, clip_digest, people(id, display_name, slug)').eq('memory_id', memory.data.id).order('at').order('seq').order('key')
+  const rows = await pages<Message>((from, to) => messages.range(from, to))
+  const items = rows.map((m, index) => ({
+    n: index + 1, key: m.key, kind: m.media_kind, by: m.people.display_name, slug: m.people.slug ?? m.people.id,
+    at: m.at, text: m.text, clip: Boolean(m.clip_path), clipSource: m.clip_source, clipDigest: m.clip_digest,
+  }))
   return { memory: memory.data, chat: memory.data.chats as unknown as Found['chat'], items }
 }
 
