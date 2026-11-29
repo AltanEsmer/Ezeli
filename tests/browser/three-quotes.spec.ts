@@ -25,7 +25,9 @@ test('finishes three quotes, keeps the guesses across visits, and starts fresh f
   }
   await expect(page.getByRole('status')).toHaveText('Correct guesses: 2 / 3')
   for (const [index, quote] of quotes.entries()) {
-    await expect(page.getByRole('link', { name: quote })).toHaveAttribute('href', sources[index]!.address)
+    const memory = page.getByRole('link', { name: quote })
+    await expect(memory).toHaveAttribute('href', sources[index]!.address)
+    await expect(memory).toHaveAttribute('lang', 'tr')
   }
 
   const second = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } })
@@ -38,6 +40,12 @@ test('finishes three quotes, keeps the guesses across visits, and starts fresh f
     await expect(friend.getByRole('blockquote')).toHaveText(quotes[0]!)
     await expect(friend.getByRole('button', { name: author, exact: true })).toBeEnabled()
     await expect(friend.getByRole('status')).toHaveCount(0)
+    for (const quote of quotes) {
+      await expect(friend.getByRole('blockquote')).toHaveText(quote)
+      await friend.getByRole('button', { name: 'Karpuz', exact: true }).click()
+      await friend.getByRole('button', { name: 'Continue' }).click()
+    }
+    await expect(friend.getByRole('status')).toHaveText('Correct guesses: 0 / 3')
     await expect(page.getByRole('status')).toHaveText('Correct guesses: 2 / 3')
   } finally {
     await second.close()

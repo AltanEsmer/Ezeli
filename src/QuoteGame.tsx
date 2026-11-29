@@ -34,7 +34,6 @@ export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthr
       <h1>{t.quoteGame}</h1>
       {questions === undefined && <div aria-busy="true" aria-label={t.loading} />}
       {questions === false && <Retry onClick={refresh} />}
-      {questions && !game.length && <p role="status">{t.quoteUnavailable}</p>}
       {question ? <>
         <blockquote lang="tr" dir="auto">{question.quote}</blockquote>
         {!chosen && question.choices.map(({ id, name }) => (
@@ -50,10 +49,10 @@ export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthr
           <MemoryLink question={question} label={t.quoteOpenMemory} />
           <button className="btn" onClick={() => { playthrough.reveal = null; redraw() }}>{t.quoteContinue}</button>
         </>}
-      </> : game.length > 0 && <>
+      </> : game.length > 0 ? <>
         <p role="status">{t.quoteScore(`${game.filter((q) => playthrough.guesses.get(q.play) === q.author).length} / ${game.length}`)}</p>
         {game.map((q) => <MemoryLink key={q.play} question={q} />)}
-      </>}
+      </> : questions && <p role="status">{t.quoteUnavailable}</p>}
     </section>
   )
 }
