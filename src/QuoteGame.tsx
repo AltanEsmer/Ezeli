@@ -7,9 +7,12 @@ import { supabase } from './supabase.ts'
 type Choice = { id: string; name: string }
 type Question = { play: string; id: string; quote: string; memory: string; author: string; choices: Choice[] }
 export type Playthrough = { guesses: Map<string, string>; reveal: string | null }
-
-export function QuoteGame({ play, onSessionLost }: { play: Playthrough; onSessionLost: () => void }) {
-  const [questions, setQuestions] = useState<Question[] | false>()
+function named(label: (name: string) => string, name: string) {
+  const [before, after] = label('\0').split('\0')
+  return <>{before}<span lang="tr">{name}</span>{after}</>
+}
+export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthrough; onSessionLost: () => void }) {
+  const [response, setResponse] = useState<{ request: number; questions: Question[] | false }>()
   const [requestNumber, refresh] = useReducer((n: number) => n + 1, 0)
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
@@ -17,13 +20,14 @@ export function QuoteGame({ play, onSessionLost }: { play: Playthrough; onSessio
     void supabase.rpc('quote_questions').abortSignal(request.signal).then(({ data, error, status }) => {
       if (request.signal.aborted) return
       if (status === 401 || (!error && !data)) return onSessionLost()
-      setQuestions(error ? false : data.questions)
+      setResponse({ request: requestNumber, questions: error ? false : data.questions })
     })
     return () => request.abort()
   }, [onSessionLost, requestNumber])
+  const questions = response?.request === requestNumber ? response.questions : undefined
   const game = questions || []
-  const question = game.find((q) => q.play === play.reveal) ?? game.find((q) => !play.guesses.has(q.play))
-  const chosen = question?.choices.find(({ id }) => id === play.guesses.get(question.play))
+  const question = game.find((q) => q.play === playthrough.reveal) ?? game.find((q) => !playthrough.guesses.has(q.play))
+  const chosen = question?.choices.find(({ id }) => id === playthrough.guesses.get(question.play))
   const author = question?.choices.find(({ id }) => id === question.author)
   return (
     <section className="notice quote-game">
@@ -31,34 +35,29 @@ export function QuoteGame({ play, onSessionLost }: { play: Playthrough; onSessio
       {questions === undefined && <div aria-busy="true" aria-label={t.loading} />}
       {questions === false && <Retry onClick={refresh} />}
       {question ? <>
-        <blockquote dir="auto">{question.quote}</blockquote>
+        <blockquote lang="tr" dir="auto">{question.quote}</blockquote>
         {!chosen && question.choices.map(({ id, name }) => (
-          <button key={id} className="btn" onClick={() => {
-            if (play.guesses.has(question.play)) return
-            play.guesses.set(question.play, id)
-            play.reveal = question.play
+          <button key={id} className="btn" lang="tr" onClick={() => {
+            if (playthrough.guesses.has(question.play)) return
+            playthrough.guesses.set(question.play, id)
+            playthrough.reveal = question.play
             redraw()
           }}>{name}</button>
         ))}
         {chosen && author && <>
-          <p role="status">{t.quoteReveal(author.name)} {t.quoteGuess(chosen.name)}</p>
+          <p role="status">{named(t.quoteReveal, author.name)} {named(t.quoteGuess, chosen.name)}</p>
           <MemoryLink question={question} label={t.quoteOpenMemory} />
-          <button className="btn" onClick={() => {
-            play.reveal = null
-            setQuestions(undefined)
-            refresh()
-          }}>{t.quoteContinue}</button>
+          <button className="btn" onClick={() => { playthrough.reveal = null; refresh() }}>{t.quoteContinue}</button>
         </>}
-      </> : game.length > 0 && <>
-        <p role="status">{t.quoteScore(`${game.filter((q) => play.guesses.get(q.play) === q.author).length} / ${game.length}`)}</p>
-        {game.map((q) => <MemoryLink key={q.play} question={q} label={q.quote} />)}
-      </>}
-      {questions && !game.length && <p>{t.quoteUnavailable}</p>}
+      </> : game.length > 0 ? <>
+        <p role="status">{t.quoteScore(`${game.filter((q) => playthrough.guesses.get(q.play) === q.author).length} / ${game.length}`)}</p>
+        {game.map((q) => <MemoryLink key={q.play} question={q} />)}
+      </> : questions && <p role="status">{t.quoteUnavailable}</p>}
     </section>
   )
 }
 
-function MemoryLink({ question, label }: { question: Question; label: string }) {
+function MemoryLink({ question, label }: { question: Question; label?: string }) {
   const path = memoryPath(question.memory)
-  return <a className="btn" href={path} onClick={follow(path, { path: quotePath }, { kind: 'message', id: question.id, query: '' })}>{label}</a>
+  return <a className="btn" href={path} lang={label === undefined ? 'tr' : undefined} onClick={follow(path, { path: quotePath }, { kind: 'message', id: question.id, query: '' })}>{label ?? question.quote}</a>
 }
