@@ -17,6 +17,7 @@ All in `src/styles/`. The shell and timeline styles load in order from `src/main
 | `people.css` | the people page and a person's page (ticket 56) | the people screens |
 | `search.css` | the search screen's header (ticket 57) | the search screen |
 | `globe.css` | the map, controls and photo choices (tickets 73 and 74) | the globe |
+| `quote-game.css` | the quoted line and result links (tickets 88–90) | Who said it? |
 
 A rebuilt screen gets its own file (for example `timeline.css`), imported in `main.tsx`, named for the screen and using only tokens. Class names of a screen are its own; shared names are only those in `tokens.css` and `shell.css` (`.btn`, `.bar`, `.sheet`, `.notice`, `.fade-in`).
 

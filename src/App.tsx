@@ -40,7 +40,7 @@ export function App() {
 function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOut: () => void; onSessionLost: () => void }) {
   const route = useRoute()
   const entry = useGlobeEntry()
-  const play = useMemo<Playthrough>(() => ({ guesses: new Map(), reveal: null }), [])
+  const playthrough = useMemo<Playthrough>(() => ({ guesses: new Map(), reveal: null }), [])
   const globeViews = useMemo(() => new Map<string, GlobeView>(), [])
   // A path the app does not know is the timeline, and says so in the address bar.
   const unknown = route.name === 'timeline' && location.pathname !== '/'
@@ -56,7 +56,7 @@ function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOu
     >
       {route.name === 'timeline' && <Memories onSessionLost={onSessionLost} />}
       {route.name === 'memory' && <MemoryPage memoryKey={route.key} person={person} onSessionLost={onSessionLost} />}
-      {route.name === 'quote-game' && <QuoteGame play={play} onSessionLost={onSessionLost} />}
+      {route.name === 'quote-game' && <QuoteGame playthrough={playthrough} onSessionLost={onSessionLost} />}
       {route.name === 'search' && <Search onSessionLost={onSessionLost} />}
       {route.name === 'people' && <PeoplePage onSessionLost={onSessionLost} />}
       {route.name === 'person' && <PersonPage id={route.id} onSessionLost={onSessionLost} />}

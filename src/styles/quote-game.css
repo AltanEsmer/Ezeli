@@ -1,0 +1,2 @@
+.quote-game { overflow-wrap: anywhere; }
+.quote-game blockquote { margin: 0; white-space: pre-wrap; max-width: min(60ch, 100%); }

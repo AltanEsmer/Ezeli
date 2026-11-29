@@ -231,7 +231,7 @@ function filesStop(error: { message?: string }) {
   return new Stop(`The rows are removed but some media files could not be: ${reason}. Run the same import again; it removes files that have no row.`)
 }
 
-async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
+export async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const all: T[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1)
