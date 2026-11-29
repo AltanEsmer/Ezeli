@@ -1,3 +1,4 @@
+import { PageStatus } from './Retry.tsx'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatMonth, language, t } from './i18n.ts'
 import { type Chunk, type MemoryCard, type MonthCount, type Timeline, useTimeline } from './memories.ts'
@@ -180,15 +181,7 @@ function End(props: { side: 'newer' | 'older'; timeline: Ready; grow: (end: 'old
   }, [near, more, timeline.busy, timeline.failed, timeline.change.n, side, grow])
   return (
     <div ref={end} className={side === 'newer' ? 'tl-end top' : 'tl-end'}>
-      {timeline.busy === side && <p role="status">{t.loading}</p>}
-      {timeline.failed === side && (
-        <div role="alert">
-          <p>{t.failedTitle}</p>
-          <button className="btn" onClick={props.retry}>
-            {t.retry}
-          </button>
-        </div>
-      )}
+      <PageStatus busy={timeline.busy === side} failed={timeline.failed === side} retry={props.retry} />
     </div>
   )
 }

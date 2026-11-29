@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { formatDateTime, language, t } from './i18n.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
-import type { Person } from './session.ts'
+import { sessionGone, type Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
 // The comments under a memory's conversation: tinted blocks with an accent line, under their own
@@ -11,12 +11,6 @@ type Comment = { id: string; body: string; created_at: string; person_id: string
 
 const FIELDS = 'id, body, created_at, person_id, people(display_name)'
 const MAX = 2000
-
-// True when the database no longer knows this session (signed out, or the link was replaced).
-async function sessionGone(): Promise<boolean> {
-  const who = await supabase.rpc('current_person')
-  return !who.error && !who.data[0]
-}
 
 export function Comments({ memoryKey, person, onSessionLost, jump }: { jump?: SearchJump; memoryKey: string; person: Person; onSessionLost: () => void }) {
   const [memory, setMemory] = useState<string | null>(null)

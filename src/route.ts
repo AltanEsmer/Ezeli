@@ -2,34 +2,28 @@ import type { SearchJump } from './searchMatch.tsx'
 import { type MouseEvent, useSyncExternalStore } from 'react'
 
 // Memory URLs use lasting keys. The host must serve index.html for app routes.
-export type Route = { name: 'timeline' } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' }
+export type Route = { name: 'timeline' } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' } | { name: 'quote-game' }
 
+export const quotePath = '/who-said-it'
 export const globePath = '/globe'
 export const memoryPath = (key: string) => `/m/${encodeURIComponent(key)}`
 export const personPath = (id: string) => `/p/${encodeURIComponent(id)}`
 
 export function parse(pathname: string): Route {
+  if (pathname === quotePath || pathname === quotePath + '/') return { name: 'quote-game' }
   if (/^\/people\/?$/.test(pathname)) return { name: 'people' }
   if (/^\/search\/?$/.test(pathname)) return { name: 'search' }
   if (/^\/globe\/?$/.test(pathname)) return { name: 'globe' }
   if (/^\/import\/?$/.test(pathname)) return { name: 'photo-import' }
-  const person = pathname.match(/^\/p\/([^/]+)\/?$/)
-  if (person) {
-    try {
-      return { name: 'person', id: decodeURIComponent(person[1]!) }
-    } catch {
-      return { name: 'person', id: '' }
-    }
+  const match = pathname.match(/^\/([pm])\/([^/]+)\/?$/)
+  if (!match) return { name: 'timeline' }
+  let id = ''
+  try {
+    id = decodeURIComponent(match[2]!)
+  } catch {
+    // A malformed key opens the same missing page as an unknown key.
   }
-  const memory = pathname.match(/^\/m\/([^/]+)\/?$/)
-  if (memory) {
-    try {
-      return { name: 'memory', key: decodeURIComponent(memory[1]!) }
-    } catch {
-      return { name: 'memory', key: '' }
-    }
-  }
-  return { name: 'timeline' }
+  return match[1] === 'p' ? { name: 'person', id } : { name: 'memory', key: id }
 }
 
 history.scrollRestoration = 'manual'
@@ -46,20 +40,20 @@ const depth = () => (history.state as { depth?: number } | null)?.depth ?? 0
 export type From = { path: string; name?: string; photo?: string }
 export const cameFrom = (): From | null => (history.state as { from?: From } | null)?.from ?? null
 
-// The search destination lives in this document's history only.
-const searchJumps = new Map<string, SearchJump>()
-export const searchJump = () => searchJumps.get(history.state?.searchJump)
+// A conversation jump lives in this document's history only.
+const conversationJumps = new Map<string, SearchJump>()
+export const conversationJump = () => conversationJumps.get(history.state?.conversationJump)
 
 export function navigate(path: string, options: { replace?: boolean; from?: From; jump?: SearchJump } = {}) {
   lastWasPop = false
   const from = options.from ?? (options.replace ? cameFrom() : null)
   if (options.replace) history.replaceState({ depth: depth(), from }, '', path)
   else {
-    const searchJump = options.jump ? crypto.randomUUID() : undefined
-    if (searchJump) searchJumps.set(searchJump, options.jump!)
+    const conversationJump = options.jump ? crypto.randomUUID() : undefined
+    if (conversationJump) conversationJumps.set(conversationJump, options.jump!)
     // Only an opaque key goes in browser history. The signed-in screen keeps the camera in memory.
     const globeEntry = path === globePath ? crypto.getRandomValues(new Uint32Array(4)).join('-') : undefined
-    history.pushState({ depth: depth() + 1, from, searchJump, openingPhoto: from?.photo, globeEntry }, '', path)
+    history.pushState({ depth: depth() + 1, from, conversationJump, openingPhoto: from?.photo, globeEntry }, '', path)
   }
   window.dispatchEvent(new Event(CHANGED))
 }
@@ -77,17 +71,17 @@ export function takeOpeningPhoto(): string | undefined {
 
 // A viewer layer shares the current URL and gets its own Back step.
 export function pushLayer() {
-  history.pushState({ depth: depth() + 1, layer: true, from: cameFrom(), searchJump: history.state?.searchJump }, '')
+  history.pushState({ depth: depth() + 1, layer: true, from: cameFrom(), conversationJump: history.state?.conversationJump }, '')
 }
 
 // Discard stale viewer layers after a full reload.
 if ((history.state as { layer?: boolean } | null)?.layer) history.back()
 
 // Leave modified clicks to the browser.
-export const follow = (path: string, from?: From) => (event: MouseEvent) => {
+export const follow = (path: string, from?: From, jump?: SearchJump) => (event: MouseEvent) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
-  navigate(path, { from })
+  navigate(path, { from, jump })
 }
 
 export function goBack(fallback: string) {

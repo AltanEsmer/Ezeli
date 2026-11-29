@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { takeReturnKeys } from './route.ts'
 import type { SearchMatch } from './searchMatch.tsx'
+import { useSessionEnded } from './session.ts'
 import { supabase } from './supabase.ts'
 
 // One row of the `timeline` view: a memory with its main photos, in one request.
@@ -89,16 +90,7 @@ export function useTimeline(onSessionLost: () => void, person: string | null = n
     })
   }, [])
 
-  // An end that came back short is the end of the archive, unless the session has ended: then
-  // the reader is told by the private page, not by a list that quietly stops.
-  const sessionEnded = useCallback(async () => {
-    const who = await supabase.rpc('current_person')
-    if (!who.error && !who.data[0]) {
-      onSessionLost()
-      return true
-    }
-    return false
-  }, [onSessionLost])
+  const sessionEnded = useSessionEnded(onSessionLost)
 
   // Opens the timeline around `target`, replacing what is held.
   const open = useCallback(

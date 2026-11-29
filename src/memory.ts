@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
 
 export type MemoryDetail = {
@@ -47,8 +48,7 @@ export function useMemory(key: string): { state: MemoryState; reload: () => void
       const memory = found.data as MemoryDetail | null
       if (!memory) {
         // Null is also what a session that has ended gets, so ask whose session this is.
-        const who = await supabase.rpc('current_person')
-        return setState({ status: !who.error && !who.data[0] ? 'gone' : 'missing' })
+        return setState({ status: await sessionGone() ? 'gone' : 'missing' })
       }
 
       const links = await sign(memory)

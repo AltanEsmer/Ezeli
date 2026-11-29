@@ -12,7 +12,7 @@ type Place = 'timeline' | 'people' | 'search' | 'photo-import' | 'globe'
 export function Shell(props: {
   person: Person
   onSignOut: () => void
-  place: Place
+  place?: Place
   screen: string
   bare: boolean
   photoImport: React.ReactNode

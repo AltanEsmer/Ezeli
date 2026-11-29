@@ -63,6 +63,19 @@ async function readSession(): Promise<Session> {
   return { status: 'in', person }
 }
 
+export async function sessionGone(): Promise<boolean> {
+  const who = await supabase.rpc('current_person')
+  return !who.error && !who.data[0]
+}
+
+export function useSessionEnded(onSessionLost: () => void) {
+  return useCallback(async () => {
+    if (!(await sessionGone())) return false
+    onSessionLost()
+    return true
+  }, [onSessionLost])
+}
+
 export function useSession() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const latest = useRef(0)

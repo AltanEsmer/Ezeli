@@ -31,6 +31,10 @@ See the [import guide](docs/import.md) for export layouts, the people file, and 
 
 Keep real exports, people files, and secret keys in the ignored `private/` directory or outside the checkout. Use invented names and messages in fixtures and public contributions.
 
+## Curate Who said it?
+
+Run `pnpm ezeli memory <memory-address>` with the owner CLI credentials to find the code beside the line. Save the question with `pnpm ezeli quote <memory-address> <code> "<first name>" "<second name>" "<third name>"`. Use three distinct display names and include the author. Share the address the command prints with friends who have personal links. Running the command again replaces the current question.
+
 ## Verify changes
 
 Start the local Supabase stack and install FFmpeg for the import tests.
