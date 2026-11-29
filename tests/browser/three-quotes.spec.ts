@@ -1,0 +1,39 @@
+import { devices, expect, test } from '@playwright/test'
+import { author, configureRound } from './quote-round.ts'
+import { addPerson, fruit } from './support.ts'
+
+const quotes = ['Apricot telescope', 'Plum parade', 'Walnut submarine']
+
+test('finishes three quotes, keeps the guesses across visits, and starts fresh for another friend', async ({ page, browser }) => {
+  const { link, sources } = await configureRound(page, quotes, 1997)
+  await page.goto(link)
+  for (const [index, quote] of quotes.entries()) {
+    await expect(page.getByRole('blockquote')).toHaveText(quote)
+    const guess = index === 1 ? 'Fıstık' : author
+    await page.getByRole('button', { name: guess, exact: true }).click()
+    const reveal = `Limon wrote this. You guessed ${guess}.`
+    await expect(page.getByRole('status')).toHaveText(reveal)
+    await page.getByRole('link', { name: 'Open memory' }).click()
+    await expect(page.getByRole('region', { name: 'Conversation' }).getByText(quote)).toBeInViewport()
+    await page.goBack()
+    await expect(page.getByRole('status')).toHaveText(reveal)
+    await page.getByRole('button', { name: 'Continue' }).click()
+  }
+  await expect(page.getByRole('status')).toHaveText('Correct guesses: 2 / 3')
+  for (const [index, quote] of quotes.entries()) {
+    await expect(page.getByRole('link', { name: quote })).toHaveAttribute('href', sources[index]!.address)
+  }
+
+  const second = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } })
+  try {
+    const friend = await second.newPage()
+    await friend.goto(addPerson(fruit('Erik')))
+    await friend.goto(link)
+    await expect(friend.getByRole('blockquote')).toHaveText(quotes[0]!)
+    await expect(friend.getByRole('button', { name: author, exact: true })).toBeEnabled()
+    await expect(friend.getByRole('status')).toHaveCount(0)
+    await expect(page.getByRole('status')).toHaveText('Correct guesses: 2 / 3')
+  } finally {
+    await second.close()
+  }
+})

@@ -1,11 +1,25 @@
-import { PageStatus } from './Retry.tsx'
+import { PageStatus, Retry } from './Retry.tsx'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatMonth, language, t } from './i18n.ts'
 import { type Chunk, type MemoryCard, type MonthCount, type Timeline, useTimeline } from './memories.ts'
 import { ListName, MemoryItem, useNear } from './MemoryItem.tsx'
 
 type Ready = Extract<Timeline, { status: 'ready' }>
-export type Group = { month: string; memories: MemoryCard[]; heading: boolean }
+type Group = { month: string; memories: MemoryCard[]; heading: boolean }
+
+export function groupRows(chunks: Chunk[], headings: boolean) {
+  let previous: string | null = null
+  return chunks.map((chunk) => {
+    const groups: Group[] = []
+    for (const memory of chunk.memories) {
+      const last = groups.at(-1)
+      if (last?.month === memory.month) last.memories.push(memory)
+      else groups.push({ month: memory.month, memories: [memory], heading: headings && memory.month !== previous })
+      previous = memory.month
+    }
+    return { chunk, groups }
+  })
+}
 
 // The memories of the timeline, newest first, under month headings that stay in view while their
 // month scrolls. The timeline holds a run of the archive and grows at both ends as the friend
@@ -73,19 +87,7 @@ export function Memories({ onSessionLost, person = null, listName }: { onSession
     }
   }, [ready?.change.n])
 
-  const rows = useMemo(() => {
-    let previous: string | null = null
-    return (ready?.chunks ?? []).map((chunk) => {
-      const groups: Group[] = []
-      for (const memory of chunk.memories) {
-        const last = groups.at(-1)
-        if (last && last.month === memory.month) last.memories.push(memory)
-        else groups.push({ month: memory.month, memories: [memory], heading: memory.month !== previous })
-        previous = memory.month
-      }
-      return { chunk, groups }
-    })
-  }, [ready?.chunks])
+  const rows = useMemo(() => groupRows(ready?.chunks ?? [], true), [ready?.chunks])
 
   if (timeline.status === 'loading') return <div className="tl" aria-busy="true" aria-label={t.loading} />
   // On a person's page the name is the one main heading.
@@ -95,9 +97,7 @@ export function Memories({ onSessionLost, person = null, listName }: { onSession
       <section className="tl-note">
         <Title>{t.failedTitle}</Title>
         <p>{t.failedBody}</p>
-        <button className="btn" onClick={reload}>
-          {t.retry}
-        </button>
+        <Retry onClick={reload} />
       </section>
     )
   }
@@ -122,11 +122,7 @@ export function Memories({ onSessionLost, person = null, listName }: { onSession
         {(timeline.busy === 'jump' || timeline.failed === 'jump') && (
           <div className="tl-toast" role={timeline.failed === 'jump' ? 'alert' : 'status'}>
             <span>{timeline.failed === 'jump' ? t.failedTitle : t.loading}</span>
-            {timeline.failed === 'jump' && (
-              <button className="btn" onClick={retry}>
-                {t.retry}
-              </button>
-            )}
+            {timeline.failed === 'jump' && <Retry onClick={retry} />}
           </div>
         )}
       </div>

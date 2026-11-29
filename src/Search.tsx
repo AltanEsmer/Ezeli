@@ -1,7 +1,7 @@
 import { ListFailure, PageStatus } from './Retry.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { language, t } from './i18n.ts'
-import { type Group, ChunkView } from './Memories.tsx'
+import { ChunkView, groupRows } from './Memories.tsx'
 import { ListName, SearchQuery, useNear } from './MemoryItem.tsx'
 import type { Chunk, MemoryCard } from './memories.ts'
 import { takeReturnKeys } from './route.ts'
@@ -200,19 +200,7 @@ function Results(props: { chunks: Chunk[]; more: boolean; busy: boolean; failed:
   useEffect(() => {
     if (near && more && !busy && !failed) onMore()
   }, [near, more, busy, failed, props.chunks.length, onMore])
-  const rows = useMemo(
-    () =>
-      props.chunks.map((chunk) => {
-        const groups: Group[] = []
-        for (const memory of chunk.memories) {
-          const last = groups.at(-1)
-          if (last && last.month === memory.month) last.memories.push(memory)
-          else groups.push({ month: memory.month, memories: [memory], heading: false })
-        }
-        return { chunk, groups }
-      }),
-    [props.chunks],
-  )
+  const rows = useMemo(() => groupRows(props.chunks, false), [props.chunks])
   return (
     <>
       {rows.map(({ chunk, groups }) => (
