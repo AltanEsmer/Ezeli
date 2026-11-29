@@ -27,7 +27,9 @@ test('finishes three quotes, keeps the guesses across visits, and starts fresh f
   const second = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } })
   try {
     const friend = await second.newPage()
-    await friend.goto(addPerson(fruit('Erik')))
+    const name = fruit('Erik')
+    await friend.goto(addPerson(name))
+    await expect(friend.getByRole('button', { name: `Menu: ${name}` })).toBeVisible()
     await friend.goto(link)
     await expect(friend.getByRole('blockquote')).toHaveText(quotes[0]!)
     await expect(friend.getByRole('button', { name: author, exact: true })).toBeEnabled()
