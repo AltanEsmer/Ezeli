@@ -21,7 +21,6 @@ export function QuoteGame({ play, onSessionLost }: { play: Playthrough; onSessio
     })
     return () => request.abort()
   }, [onSessionLost, requestNumber])
-
   const game = questions || []
   const question = game.find((q) => q.play === play.reveal) ?? game.find((q) => !play.guesses.has(q.play))
   const chosen = question?.choices.find(({ id }) => id === play.guesses.get(question.play))
@@ -31,7 +30,6 @@ export function QuoteGame({ play, onSessionLost }: { play: Playthrough; onSessio
       <h1>{t.quoteGame}</h1>
       {questions === undefined && <div aria-busy="true" aria-label={t.loading} />}
       {questions === false && <Retry onClick={refresh} />}
-      {questions && !game.length && <p>{t.quoteUnavailable}</p>}
       {question ? <>
         <blockquote dir="auto">{question.quote}</blockquote>
         {!chosen && question.choices.map(({ id, name }) => (
@@ -45,12 +43,17 @@ export function QuoteGame({ play, onSessionLost }: { play: Playthrough; onSessio
         {chosen && author && <>
           <p role="status">{t.quoteReveal(author.name)} {t.quoteGuess(chosen.name)}</p>
           <MemoryLink question={question} label={t.quoteOpenMemory} />
-          <button className="btn" onClick={() => { play.reveal = null; redraw() }}>{t.quoteContinue}</button>
+          <button className="btn" onClick={() => {
+            play.reveal = null
+            setQuestions(undefined)
+            refresh()
+          }}>{t.quoteContinue}</button>
         </>}
       </> : game.length > 0 && <>
         <p role="status">{t.quoteScore(`${game.filter((q) => play.guesses.get(q.play) === q.author).length} / ${game.length}`)}</p>
         {game.map((q) => <MemoryLink key={q.play} question={q} label={q.quote} />)}
       </>}
+      {questions && !game.length && <p>{t.quoteUnavailable}</p>}
     </section>
   )
 }
