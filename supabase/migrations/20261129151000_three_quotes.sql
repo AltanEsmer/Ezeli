@@ -46,7 +46,7 @@ begin
 
   -- Replace the whole game in one transaction, serializing concurrent owner updates.
   lock table private.quote_question in share row exclusive mode;
-  delete from private.quote_question;
+  delete from private.quote_question where position between 1 and 3;
   insert into private.quote_question (position, message_key, choices)
   select slot, question->>'key', private.quote_choices(question->>'key', array(select jsonb_array_elements_text(question->'names')))
   from jsonb_array_elements(p_questions) with ordinality as entries(question, slot);
