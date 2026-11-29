@@ -14,8 +14,8 @@ async function question(db: Db, [address, code, ...names]: string[]) {
 }
 
 export const runQuote = (args: string[]) => plain(async () => {
-  if (args.length !== 5 && args.length !== 15) {
-    throw new Stop('Usage: pnpm ezeli quote <memory address> <code> <name> <name> <name> (one or three groups)')
+  if (args.length !== 15) {
+    throw new Stop('Give three groups of <memory address> <code> <name> <name> <name> to pnpm ezeli quote.')
   }
   const db = adminClient(['EZELI_APP_URL'])
   const link = new URL('/who-said-it', process.env.EZELI_APP_URL)

@@ -23,12 +23,14 @@ test('a friend guesses once, opens the exact quote in context, and returns to th
   await expect(page.getByText(quote, { exact: true })).toHaveCount(0)
   const listed = ownerCommand(['memory', address])
   expect(listed.status, listed.stderr).toBe(0)
-  const code = listed.stdout.split('\n').find((line) => line.endsWith(quote))?.split(' ')[0]
-  expect(code).toBeTruthy()
+  const lines = listed.stdout.split('\n')
+  const code = lineCode(lines, quote)
+  const otherQuestions = ['Gece yarısını geçtik', 'Dönelim mi artık']
+    .flatMap((text) => [address, lineCode(lines, text), 'Karpuz', 'Limon', 'Fıstık'])
   for (const names of [['Karpuz', 'Limon', 'Limon'], ['Karpuz', 'Fıstık', friend]]) {
-    expect(ownerCommand(['quote', address, code!, ...names]).status).toBe(1)
+    expect(ownerCommand(['quote', address, code, ...names, ...otherQuestions]).status).toBe(1)
   }
-  const configured = ownerCommand(['quote', address, code!, 'Karpuz', 'Limon', 'Fıstık'])
+  const configured = ownerCommand(['quote', address, code, 'Karpuz', 'Limon', 'Fıstık', ...otherQuestions])
   expect(configured.status, configured.stderr).toBe(0)
   const shared = new URL(configured.stdout.trim())
   expect(shared.pathname).toBe('/who-said-it')
@@ -62,10 +64,10 @@ test('a friend guesses once, opens the exact quote in context, and returns to th
   await expect(page.getByRole('blockquote')).toHaveText(quote)
 
   await page.getByRole('link', { name: 'Anıyı aç' }).click()
-  const hidden = ownerCommand(['hide', address, code!, '--yes'])
+  const hidden = ownerCommand(['hide', address, code, '--yes'])
   expect(hidden.status, hidden.stderr).toBe(0)
   await page.goBack()
-  await expect(page.getByRole('status')).toHaveText('Bu oyun artık mevcut değil.')
+  await expect(page.getByRole('blockquote')).toHaveText('Gece yarısını geçtik')
   await expect(page.getByText(quote, { exact: true })).toHaveCount(0)
 
   await page.goForward()
@@ -105,11 +107,19 @@ test('an owner can curate a line beyond the first page of a long Memory', async 
   const lines = listed.stdout.split('\n')
   const index = lines.findIndex((line) => line.endsWith(lateQuote))
   expect(index).toBeGreaterThan(1_000)
-  const configured = ownerCommand(['quote', address, lines[index]!.split(' ')[0]!, 'Karpuz', 'Limon', friend])
+  const round = [lateQuote, 'Bridge message 1', 'Bridge message 2']
+    .flatMap((text) => [address, lineCode(lines, text), 'Karpuz', 'Limon', friend])
+  const configured = ownerCommand(['quote', ...round])
   expect(configured.status, configured.stderr).toBe(0)
   await page.goto(configured.stdout.trim())
   await expect(page.getByRole('blockquote')).toHaveText(lateQuote)
 })
+
+function lineCode(lines: string[], quote: string) {
+  const code = lines.find((line) => line.endsWith(quote))?.split(' ')[0]
+  expect(code).toBeTruthy()
+  return code!
+}
 
 test('the shared game address gives a signed-out visitor Ezeli’s private view and preview', async ({ page }) => {
   await page.goto('/who-said-it')

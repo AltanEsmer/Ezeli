@@ -1,11 +1,15 @@
 import { devices, expect, test } from '@playwright/test'
-import { author, configureRound } from './quote-round.ts'
-import { addPerson, fruit } from './support.ts'
+import { author, configureRound, options } from './quote-round.ts'
+import { addPerson, fruit, ownerCommand } from './support.ts'
 
 const quotes = ['Apricot telescope', 'Plum parade', 'Walnut submarine']
 
 test('finishes three quotes, keeps the guesses across visits, and starts fresh for another friend', async ({ page, browser }) => {
   const { link, sources } = await configureRound(page, quotes, 1997)
+  const { address, code } = sources[2]!
+  const incomplete = ownerCommand(['quote', address, code, ...options])
+  expect(incomplete.status).toBe(1)
+  expect(incomplete.stderr).toContain('Give three groups')
   await page.goto(link)
   for (const [index, quote] of quotes.entries()) {
     await expect(page.getByRole('blockquote')).toHaveText(quote)

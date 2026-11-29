@@ -11,7 +11,7 @@ const commands: Record<string, Command> = {
   import: { summary: 'Load a chat export (WhatsApp iPhone layout or Discord; import <folder> --people <file> --timezone <zone> --chat <name> [--trial])', run: runImport },
   memory: { summary: 'List what a memory holds, numbered (memory <address>)', run: runList },
   hide: { summary: 'Hide a whole memory or one numbered item (hide <address> [number])', run: runHide },
-  quote: { summary: 'Curate Who said it? (quote <memory address> <code> <name> <name> <name>)', run: runQuote },
+  quote: { summary: 'Curate Who said it? with three groups of <memory address> <code> <name> <name> <name>', run: runQuote },
   hidden: { summary: 'List what is hidden, numbered', run: runHidden },
   show: { summary: 'Stop hiding an item of that list (show <number>); it returns with the next import', run: runShow },
 }

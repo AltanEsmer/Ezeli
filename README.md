@@ -33,7 +33,7 @@ Keep real exports, people files, and secret keys in the ignored `private/` direc
 
 ## Curate Who said it?
 
-Run `pnpm ezeli memory <memory-address>` with the owner CLI credentials to find the code beside the line. Save the question with `pnpm ezeli quote <memory-address> <code> "<first name>" "<second name>" "<third name>"`. For a three-question game, give three groups of arguments in play order. Each group takes three distinct display names, including the author. Share the address the command prints with friends who have personal links. Running the command again replaces the current question.
+Run `pnpm ezeli memory <memory-address>` with the owner CLI credentials to find the code beside each line. Save the game with `pnpm ezeli quote` followed by three groups of `<memory-address> <code> "<first name>" "<second name>" "<third name>"` in play order. Use three distinct display names per question, including its author. Share the address the command prints with friends who have personal links. Saving a new round replaces all three questions and keeps the same address.
 
 ## Verify changes
 

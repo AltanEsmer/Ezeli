@@ -40,8 +40,8 @@ grant execute on function private.quote_choices(text, text[]) to service_role;
 create function public.configure_quotes(p_questions jsonb) returns void
 language plpgsql security invoker set search_path = '' as $$
 begin
-  if jsonb_array_length(p_questions) is distinct from 1 and jsonb_array_length(p_questions) is distinct from 3 then
-    raise exception 'Choose one or three original lines.';
+  if jsonb_array_length(p_questions) is distinct from 3 then
+    raise exception 'Choose three original lines.';
   end if;
 
   -- Replace the whole game in one transaction, serializing concurrent owner updates.
@@ -55,10 +55,7 @@ $$;
 revoke all on function public.configure_quotes(jsonb) from public, anon, authenticated;
 grant execute on function public.configure_quotes(jsonb) to service_role;
 
-create or replace function public.configure_quote(p_message_key text, p_names text[]) returns void
-language sql security invoker set search_path = '' as $$
-  select public.configure_quotes(jsonb_build_array(jsonb_build_object('key', p_message_key, 'names', p_names)))
-$$;
+drop function public.configure_quote(text, text[]);
 
 create function public.quote_questions() returns jsonb
 language sql stable security invoker set search_path = '' as $$
@@ -84,6 +81,7 @@ $$;
 revoke all on function public.quote_questions() from public, anon;
 grant execute on function public.quote_questions() to authenticated;
 
+-- Keep the first-slice browser client working during deployment.
 create or replace function public.quote_question() returns jsonb
 language sql stable security invoker set search_path = '' as $$
   select jsonb_build_object('question', response->'questions'->0)
