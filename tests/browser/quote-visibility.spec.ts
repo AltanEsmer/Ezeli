@@ -20,13 +20,18 @@ test('skips a hidden line before play and a Memory hidden while the friend visit
   await page.getByRole('button', { name: author, exact: true }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('status')).toHaveText('Correct guesses: 1 / 1')
-  await expect(page.getByRole('link', { name: quotes[2]! })).toHaveAttribute('href', sources[2]!.address)
+  const result = page.getByRole('link', { name: quotes[2]! })
+  await expect(result).toHaveAttribute('href', sources[2]!.address)
   for (const quote of quotes.slice(0, 2)) await expect(page.getByText(quote, { exact: true })).toHaveCount(0)
 
+  await result.click()
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText(quotes[2]!)).toBeInViewport()
   runOwner(['hide', sources[2]!.address, sources[2]!.code, '--yes'])
-  await page.reload()
-  await expect(page.getByText('This question is no longer available.')).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(link)
+  await expect(page.getByRole('status')).toHaveText('This game is no longer available.')
   await expect(page.getByRole('blockquote')).toHaveCount(0)
+  await expect(result).toHaveCount(0)
 })
 
 test('rechecks the score and links before showing results', async ({ page }) => {
