@@ -62,9 +62,10 @@ Wide is a window of 900 px or more, narrow is less. In CSS it is `@media (min-wi
 
 One `<nav class="bar" aria-label="Pages">` and one `<main class="content">` in `src/Shell.tsx`. The bar is the same markup at both sizes; CSS moves it.
 
-- Wide: fixed on the left, `--side` (208px) wide. From the top: the name Ezeli (a link to the timeline), Memories, People, Search, Globe, Import photos, and at the bottom the signed-in person's name, which opens the menu. The page has `padding-left: var(--side)`.
-- Narrow: a sticky strip `--bar-h` (52px) high at the top: Ezeli on the left (a link to the timeline), then People, Search, Globe, Import and Menu. Memories is not shown: Ezeli leads there.
-- The current place has `aria-current="page"`: marked by an accent rule (under the link on narrow, beside it on wide) and ink text. Memories is current on the timeline and a memory, People on people and a person, Search on search, Globe on the globe and Import on the standalone photo form.
+- On a wide screen the bar is fixed on the left and measures `--side` (208px). From the top are Ezeli, Memories, People, Search, Globe, Import photos and the signed-in person's menu at the bottom. The page has `padding-left: var(--side)`.
+- On a narrow screen the bar is a sticky strip `--bar-h` (52px) high at the top with Ezeli, Memories, People, Search, Globe, Import and Menu.
+- Ezeli opens the signed-in [Memory Constellation](constellation.md), which has a horizontal bar at all widths. Memories opens the newest-first timeline directly.
+- The current place has `aria-current="page"`: marked by an accent rule (under the link on narrow, beside it on wide) and ink text. Ezeli is current on the home, Memories on the timeline and a memory, People on people and a person, Search on search, Globe on the globe and Import on the standalone photo form.
 - A memory on a narrow window has no bar, only its own back link, so the photo gets the room (`.shell.bare`). On a wide window the bar stays.
 - A screen change is a new `<main>` that fades in (`.fade-in`, 160 ms, `--fade`). With the device set to less motion nothing animates.
 - Every control shows the keyboard focus: a 2px accent outline, 2px offset.
@@ -150,7 +151,7 @@ Nothing of the first look is left: `old.css`, the two old fonts, paper, tape, ti
 
 ## Globe (tickets 73 and 74)
 
-- The timeline stays the landing screen. The Globe link opens a separate screen for signed-in friends and loads the map, location results and globe styles on demand. The globe opens on an Earth overview facing a located photo, or the Eastern Mediterranean when the collection has no known locations.
+- The Globe link opens a separate screen for signed-in friends and loads the map, location results and globe styles on demand. The globe opens on an Earth overview facing a located photo, or the Eastern Mediterranean when the collection has no known locations. The signed-in landing screen is [Memory Constellation](constellation.md).
 - The map uses an orthographic projection. Neutral ocean and land contrast with terracotta photo markers. The [Natural Earth 1:110m land geometry](https://www.naturalearthdata.com/downloads/110m-physical-vectors/) is bundled in the app from the public-domain v5.1.2 release. The map sends no requests to a basemap provider.
 - Drag or use the arrow keys on the focused map to move around. Pinch, use the mouse wheel, or use the zoom buttons to get closer. Reset returns to the overview. Next location cycles through photo locations, including ones on the far side. Button-driven camera changes ease over 180ms and land immediately when reduced motion is enabled.
 - Nearby pins share a marker with a photo count. The selection exposes every photo at that marker, including photos at identical coordinates. Only choices near the viewport request thumbnail links. Opening one shows the selected photo in the memory's viewer. Closing the viewer shows its conversation. Back returns to the view and selection held for that browser history entry during the signed-in session.

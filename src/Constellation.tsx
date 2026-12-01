@@ -9,7 +9,7 @@ type Entry = { memory: string; item: string; at: string; date: string; timezone:
 type Photo = Entry & { kind: 'photo'; path: string }
 type Quote = Entry & { kind: 'quote'; text: string }
 type PhotoPreview = Photo & { url: string }
-export type Preview = PhotoPreview | Quote
+type Preview = PhotoPreview | Quote
 type Home = { featured: PhotoPreview | null; stars: Preview[] }
 
 async function readHome(): Promise<Home | 'failed' | null> {
@@ -37,17 +37,19 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
   const restoreFocus = useRef(Boolean(restored))
   const selectedStar = useRef<HTMLButtonElement>(null)
   const archive = useRef<HTMLAnchorElement>(null)
-  const load = useCallback(async (item?: string, trigger?: HTMLButtonElement) => {
+  const load = useCallback(async (item?: string, trigger?: HTMLButtonElement, arriving = false) => {
     const current = ++generation.current
-    const home = await readHome()
+    const home = await readHome().catch(() => 'failed' as const)
     if (generation.current !== current) return
     if (home === null) return onSessionLost()
     const destination = typeof home === 'object' ? home.stars.findIndex((star) => starId(star) === item) : -1
     const available = destination !== -1
     if (!available && document.activeElement === trigger) archive.current?.focus()
     setState(home)
-    setSelected(available ? item : undefined)
+    if (arriving) setFlight((trip) => trip && { ...trip, revealed: true })
+    else setSelected(available ? item : undefined)
     if (available && trigger && !reduceFlightMotion()) setFlight({ destination })
+    return true
   }, [onSessionLost])
 
   useLayoutEffect(() => { window.scrollTo(0, 0) }, [])
@@ -59,8 +61,10 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
   const home = typeof state === 'object' ? state : null
   const chosen = home?.stars.find((star) => starId(star) === selected)
   const preview = (!flight || flight.revealed ? chosen : undefined) ?? home?.featured ?? home?.stars.find((star) => star.kind === 'photo')
-  const revealFlight = useCallback(() => setFlight((current) => current && { ...current, revealed: true }), [])
-  const finishFlight = useCallback(() => {
+  const revealFlight = useCallback(() => load(selected, undefined, true), [load, selected])
+  const finishFlight = useCallback((unverified?: boolean) => {
+    generation.current++
+    if (unverified) setState('failed')
     setFlight(undefined)
     requestAnimationFrame(() => (selectedStar.current ?? archive.current)?.focus())
   }, [])
@@ -94,11 +98,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
               constellationItem: preview === chosen ? starId(preview) : null,
               jump: preview.kind === 'quote' ? { id: preview.item, kind: 'message', query: '' } : undefined,
             })}>
-            <PreviewContents preview={preview} onUnavailable={unavailable} />
-            <div className="constellation-caption">
-              <div><time dateTime={preview.at}>{formatDate(language, preview.at, preview.timezone)}</time><strong>{preview.chat}</strong></div>
-              <span className="constellation-open">{t.openMemory} <span aria-hidden="true">↗</span></span>
-            </div>
+            <PreviewContents preview={preview} onUnavailable={unavailable} openAction />
           </a>
         )}
         <p className={preview ? 'constellation-announcement' : 'constellation-empty'} role="status">
@@ -116,35 +116,40 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
                   aria-label={`${t.constellationStar(String(index + 1))} · ${starLabel(star)} · ${date}`}
                   aria-pressed={active} onClick={(event) => void load(id, event.currentTarget)}>
                   <span aria-hidden="true">✦</span>
-                  <span>{star.kind === 'quote' ? starLabel(star) : star.by}<time dateTime={star.date}>{date}</time></span>
+                  <span>{star.kind === 'quote' ? starLabel(star) : <span lang="tr">{star.by}</span>}<time dateTime={star.date}>{date}</time></span>
                 </button>
               )
             })}
           </div>
         )}
       </div>
-      {flight && chosen && (
+      {flight && (
         <ConstellationFlight destination={flight.destination} onFinish={finishFlight} onReveal={revealFlight}>
-          <div className="constellation-cover">
+          {flight.revealed && chosen && <div className="constellation-cover">
             <PreviewContents preview={chosen} onUnavailable={(item) => { finishFlight(); unavailable(item) }} />
-            <div className="constellation-caption">
-              <div><time dateTime={chosen.at}>{formatDate(language, chosen.at, chosen.timezone)}</time><strong>{chosen.chat}</strong></div>
-            </div>
-          </div>
+          </div>}
         </ConstellationFlight>
       )}
     </section>
   )
 }
 
-export function PreviewContents({ preview, onUnavailable }: { preview: Preview; onUnavailable: (item: string) => void }) {
-  return preview.kind === 'photo' ? (
-    <img key={preview.url} src={preview.url} alt={t.photoBy(preview.by)} onError={() => onUnavailable(starId(preview))} />
-  ) : (
-    <figure className="constellation-quote">
-      <blockquote dir="auto">{preview.text}</blockquote>
-      <figcaption>{preview.by}</figcaption>
-    </figure>
+function PreviewContents({ preview, onUnavailable, openAction }: { preview: Preview; onUnavailable: (item: string) => void; openAction?: boolean }) {
+  return (
+    <>
+      {preview.kind === 'photo' ? (
+        <img key={preview.url} src={preview.url} alt={t.photoBy(preview.by)} onError={() => onUnavailable(starId(preview))} />
+      ) : (
+        <figure className="constellation-quote" lang="tr">
+          <blockquote dir="auto">{preview.text}</blockquote>
+          <figcaption>{preview.by}</figcaption>
+        </figure>
+      )}
+      <div className="constellation-caption">
+        <div><time dateTime={preview.at}>{formatDate(language, preview.at, preview.timezone)}</time><strong lang="tr">{preview.chat}</strong></div>
+        {openAction && <span className="constellation-open">{t.openMemory} <span aria-hidden="true">↗</span></span>}
+      </div>
+    </>
   )
 }
 

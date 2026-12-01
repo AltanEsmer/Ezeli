@@ -5,15 +5,13 @@ import './styles/constellation-flight.css'
 
 const preferences = () => window.matchMedia('(prefers-reduced-motion: reduce)')
 export const reduceFlightMotion = () => preferences().matches
-type Phase = 'travel' | 'arrival' | 'settling'
 
 export function ConstellationFlight({ destination, onReveal, onFinish, children }: {
-  destination: number; onReveal: () => void; onFinish: () => void; children: ReactNode
+  destination: number; onReveal: () => Promise<boolean | void>; onFinish: (unverified?: boolean) => void; children: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const skip = useRef<HTMLButtonElement>(null)
-  const [phase, setPhase] = useState<Phase>('travel')
+  const [settling, setSettling] = useState(false)
 
   useEffect(() => {
     const box = dialog.current!
@@ -22,18 +20,19 @@ export function ConstellationFlight({ destination, onReveal, onFinish, children 
     let active = true
     let frame = 0
     let dispose: (() => void) | undefined
-    const finish = () => {
+    const finish = (unverified?: boolean) => {
       if (!active) return
       active = false
-      onFinish()
+      onFinish(unverified)
     }
     const watchMotion = () => { if (motion.matches) finish() }
+    const contextLost = () => finish()
     if (motion.matches) {
       finish()
       return
     }
     motion.addEventListener('change', watchMotion)
-    surface.addEventListener('webglcontextlost', finish)
+    surface.addEventListener('webglcontextlost', contextLost)
     const startup = window.setTimeout(finish, 550)
     void import('./flightScene.ts').then(({ createFlight }) => {
       if (!active) return
@@ -42,44 +41,48 @@ export function ConstellationFlight({ destination, onReveal, onFinish, children 
       dispose = scene.dispose
       clearTimeout(startup)
       box.showModal()
-      skip.current?.focus()
       const start = performance.now()
-      let phase: Phase = 'travel'
+      let verification: 'unstarted' | 'pending' | 'checked' | 'settling' = 'unstarted'
       const advance = (now: number) => {
         if (!active) return
         const progress = Math.min((now - start) / 3980, 1)
         scene.draw(progress)
-        if (progress >= 1) return finish()
-        if (phase === 'travel' && progress >= .73) {
-          setPhase(phase = 'arrival')
-          onReveal()
+        if (progress >= 1) return finish(verification !== 'checked' && verification !== 'settling')
+        if (verification === 'unstarted' && progress >= .71) {
+          verification = 'pending'
+          void onReveal().then((fresh) => {
+            if (active && fresh) verification = 'checked'
+          })
         }
-        if (phase === 'arrival' && progress >= .94) setPhase(phase = 'settling')
+        if (verification === 'checked' && progress >= .94) {
+          verification = 'settling'
+          setSettling(true)
+        }
         frame = requestAnimationFrame(advance)
       }
       scene.draw(0)
       frame = requestAnimationFrame(advance)
-    }).catch(finish)
+    }).catch(() => finish())
     return () => {
       active = false
       clearTimeout(startup)
       cancelAnimationFrame(frame)
       motion.removeEventListener('change', watchMotion)
-      surface.removeEventListener('webglcontextlost', finish)
+      surface.removeEventListener('webglcontextlost', contextLost)
       dispose?.()
       if (box.open) box.close()
     }
   }, [destination, onFinish, onReveal])
 
   return (
-    <dialog ref={dialog} className="constellation-flight" aria-label={t.flightTitle} data-phase={phase}
+    <dialog ref={dialog} className="constellation-flight" aria-label={t.flightTitle} data-settling={settling}
       onCancel={(event) => { event.preventDefault(); onFinish() }}>
       <canvas ref={canvas} aria-hidden="true" />
       <div className="constellation-flight-actions">
-        <button ref={skip} className="btn" type="button" onClick={onFinish}>{t.skipJourney}</button>
+        <button autoFocus className="btn" type="button" onClick={() => onFinish()}>{t.skipJourney}</button>
         <a className="btn constellation-archive" href={timelinePath} onClick={follow(timelinePath)}>{t.allMemories} <span aria-hidden="true">↗</span></a>
       </div>
-      <div className="constellation-flight-arrival" aria-hidden={phase === 'travel'}>{children}</div>
+      {children && <div className="constellation-flight-arrival" tabIndex={0}>{children}</div>}
     </dialog>
   )
 }

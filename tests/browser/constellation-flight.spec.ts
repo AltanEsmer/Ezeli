@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addPerson, clearConstellationFixture, constellationFixture, expectNoSidewaysScroll, fruit, openWide } from './support.ts'
+import { addPerson, clearConstellationFixture, constellationFixture, expectNoSidewaysScroll, fruit, openWide, ownerCommand } from './support.ts'
 
 const originalLine = 'Çok güzel çıkmış! Işık şahane'
 
@@ -141,4 +141,34 @@ test('a photo that fails to load leaves the cover and other choices usable', asy
   await expect(archive).toBeFocused()
   await archive.tap()
   await expect(page).toHaveURL(/\/memories$/)
+})
+
+test('hiding an original chat line during travel prevents an arrival on that line', async ({ page }) => {
+  await page.goto(addPerson(fruit('Erik')))
+  const address = (await page.getByRole('link', { name: 'Open memory' }).getAttribute('href'))!
+  const listing = ownerCommand(['memory', address])
+  const code = listing.stdout.split('\n').find((line) => line.includes(originalLine))!.trim().split(/\s+/)[0]!
+  const quote = page.getByRole('button', { name: /Star 3.*Fıstık/ })
+  const journey = page.getByRole('dialog', { name: 'Journey to the memory' })
+  await quote.tap()
+  await expect(journey).toBeVisible()
+
+  const hidden = ownerCommand(['hide', address, code])
+  expect(hidden.status, hidden.stderr).toBe(0)
+  try {
+    await expect(journey.getByText(originalLine, { exact: true })).toHaveCount(0)
+    await expect(journey).toBeHidden()
+    await expect(quote).toHaveCount(0)
+    await expect(page.getByText(originalLine, { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: 'Photo sent by Karpuz' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'All memories', exact: true })).toBeFocused()
+  } finally {
+    const marks = ownerCommand(['hidden']).stdout.split('\n')
+    const start = marks.findIndex((line) => line.trim() === 'Kaş Tatili')
+    const marked = marks.slice(start + 1).find((line) => /Fıstık.*: message/.test(line))!.trim().split(/\s+/)[0]!
+    expect(ownerCommand(['show', marked]).status).toBe(0)
+    const restored = ownerCommand(['import', 'tests/fixtures/whatsapp-iphone/weekend', '--people',
+      'tests/fixtures/whatsapp-iphone/people.json', '--timezone', 'Europe/Istanbul', '--chat', 'Kaş Tatili'])
+    expect(restored.status, restored.stderr).toBe(0)
+  }
 })
