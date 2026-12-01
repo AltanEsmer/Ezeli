@@ -23,7 +23,7 @@ test.describe('replacing a friend’s link', () => {
     await expect(fresh.page.getByRole('heading', { name: 'This link does not work' })).toBeVisible()
     await fresh.context.close()
     await page.goto(newLink)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     await page.getByRole('button', { name: /^Menu/ }).click()
     await expect(page.getByRole('dialog', { name: 'Menu' }).getByText(name)).toBeVisible()
   })
@@ -31,10 +31,10 @@ test.describe('replacing a friend’s link', () => {
   test('a device signed in with the old link shows the private page on its next load, and the new link brings it back', async ({ browser, page }) => {
     const name = fruit('Limon')
     await page.goto(addPerson(name))
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     const other = await newDevice(browser)
     await other.page.goto(addPerson(fruit('Çilek')))
-    await expect(other.page.getByText('No memories yet')).toBeVisible()
+    await expect(other.page.getByText('No featured memory')).toBeVisible()
 
     const newLink = linkIn(ownerCommand(['person', 'relink', '--name', name]).stdout)
 
@@ -42,16 +42,16 @@ test.describe('replacing a friend’s link', () => {
     await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toBeVisible()
     // Someone else's device is not touched.
     await other.page.reload()
-    await expect(other.page.getByText('No memories yet')).toBeVisible()
+    await expect(other.page.getByText('No featured memory')).toBeVisible()
     await other.context.close()
     await page.goto(newLink)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
   })
 
   test('the old access token, used straight against the database after a relink, reads nothing', async ({ page, request }) => {
     const name = fruit('Çilek')
     await page.goto(addPerson(name))
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     const token = await page.evaluate(() => {
       const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'))!
       return JSON.parse(localStorage.getItem(key)!).access_token as string
@@ -71,7 +71,7 @@ test.describe('replacing a friend’s link', () => {
     const link = linkIn(ownerCommand(['person', 'relink', '--name', name]).stdout)
 
     await page.goto(link)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     await page.getByRole('button', { name: /^Menu/ }).click()
     await expect(page.getByRole('dialog', { name: 'Menu' }).getByText('Owner', { exact: true })).toBeVisible()
     expect(ownerCommand(['person', 'list']).stdout.split('\n').find((l) => l.includes(name))).toMatch(/yes +yes +/)
@@ -129,7 +129,7 @@ test.describe('listing people', () => {
     addPerson(boss, { owner: true })
     await addPersonWithoutAccount(noLink)
     await page.goto(openedLink)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
 
     const result = ownerCommand(['person', 'list'])
 
@@ -150,13 +150,13 @@ test.describe('listing people', () => {
   test('shows a replaced link as not opened until the new link is used', async ({ page }) => {
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     const newLink = linkIn(ownerCommand(['person', 'relink', '--name', name]).stdout)
 
     expect(rowOf(ownerCommand(['person', 'list']).stdout, name)).toMatch(/not yet$/)
 
     await page.goto(newLink)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     expect(rowOf(ownerCommand(['person', 'list']).stdout, name)).toMatch(/\d{2}:\d{2} UTC$/)
   })
 })

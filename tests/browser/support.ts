@@ -1,8 +1,16 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { type Browser, type BrowserContextOptions, type Locator, type Page, expect } from '@playwright/test'
 import { localStack } from '../stack.ts'
 
 const stack = localStack()
+
+// Arrange curated references in the local test Vault. Assertions still go through the friend UI.
+export function constellationFixture(sql: string) {
+  execFileSync('pnpm', ['exec', 'supabase', 'db', 'query', sql], { stdio: 'pipe' })
+}
+export function clearConstellationFixture() {
+  constellationFixture("delete from vault.secrets where name = 'ezeli_constellation'")
+}
 
 // The made-up people of the tests use fruit nicknames. Display names are unique,
 // so every call gets a fresh one and tests never trip over each other.
@@ -25,6 +33,13 @@ export function ownerCommand(args: string[], env: Record<string, string | undefi
     },
   })
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+}
+
+// Existing archive tests can use a personal link at the direct timeline address.
+export function timelineLink(link: string): string {
+  const url = new URL(link)
+  url.pathname = '/memories'
+  return url.href
 }
 
 // Creates a person with the owner command and returns the personal link it printed.

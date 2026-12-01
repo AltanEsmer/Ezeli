@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, clearConstellationFixture, constellationFixture, fruit, ownerCommand, publishableKey, timelineLink } from './support.ts'
 
 const CHAT = 'Gizli Tatil'
 const stack = localStack()
@@ -53,7 +53,7 @@ function numberOf(key: string, matching: RegExp): string {
 }
 
 async function signIn(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   await expect(page.getByRole('article').first()).toBeVisible()
 }
 
@@ -67,10 +67,26 @@ test('a hidden photo and a hidden message are gone from the memory, and the link
   const held = await page.getByRole('figure').locator('img').first().getAttribute('src')
   expect((await request.get(held!)).ok()).toBe(true)
 
-  const photo = ownerCommand(['hide', july14, numberOf(july14, /\[Photo\]/)])
+  constellationFixture(`
+    select vault.create_secret(jsonb_build_object('featured', jsonb_build_object('memory', m.id, 'item', p.message_id))::text, 'ezeli_constellation')
+    from public.photos p join public.memories m on m.id = p.memory_id
+    where m.key = '${july14}' order by p.at, p.seq limit 1
+  `)
+  try {
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Open memory' })).toHaveAttribute('href', `/m/${july14}`)
+    const photo = ownerCommand(['hide', july14, numberOf(july14, /\[Photo\]/)])
+    expect(photo.status).toBe(0)
+    await page.reload()
+    await expect(page.getByText('No featured memory')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open memory' })).toHaveCount(0)
+    await page.getByRole('link', { name: 'All memories', exact: true }).click()
+    await expect(page.getByRole('article').first()).toBeVisible()
+  } finally {
+    clearConstellationFixture()
+  }
   const next = await addressOf(ids[0]!)
   const message = ownerCommand(['hide', next, numberOf(next, /Yarın tekneye gidiyoruz/)])
-  expect(photo.status).toBe(0)
   expect(message.status).toBe(0)
 
   // The memory looks as if the photo was never sent: its address is now the next photo's.

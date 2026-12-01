@@ -2,7 +2,7 @@
 // Kaş Tatili and Mart Gezisi chats) plus one more chat imported here, whose memory is the newest:
 // 2 September 2023, two photos, links, a video, a voice message and a document (memory.setup.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, timelineLink } from './support.ts'
 
 const fixtures = 'tests/fixtures/whatsapp-iphone'
 const articles = (page: Page) => page.getByRole('article')
@@ -19,7 +19,7 @@ const accessToken = (page: Page) =>
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 
 async function signIn(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   await expect(articles(page).first()).toBeVisible()
 }
 
@@ -169,7 +169,7 @@ test.describe('a friend on a memory', () => {
 
     await page.goBack()
     await expect(articles(page).first()).toBeVisible()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveURL(/\/memories$/)
     await page.goForward()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page).toHaveURL(address)
@@ -353,12 +353,12 @@ test.describe('a friend on a memory', () => {
     await signIn(page)
     await page.goto('/people/xyz')
     await expect(articles(page).first()).toBeVisible()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveURL(/\/memories$/)
   })
 
   test('is shown the private page, not "not here", when the link was replaced while a memory is open', async ({ page }) => {
     const name = fruit('Karpuz')
-    await page.goto(addPerson(name))
+    await page.goto(timelineLink(addPerson(name)))
     await expect(articles(page).first()).toBeVisible()
     await articles(page).first().getByRole('link').click()
     await expect(page.getByRole('link', { name: 'Earlier memory' })).toBeVisible()
@@ -450,7 +450,7 @@ test.describe('a visitor without a session', () => {
 
     // After signing in with the personal link on this device, the address opens the memory.
     await page.goto(link)
-    await expect(articles(page).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Memory Constellation' })).toBeVisible()
     await page.goto(memoryAddress)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, September 2, 2023')
     await friend.close()

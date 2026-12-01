@@ -59,14 +59,14 @@ test.describe('a visitor without a link', () => {
 })
 
 test.describe('a friend with a personal link', () => {
-  test('is signed in as themselves on the empty timeline, with the secret gone from the address bar', async ({ page }) => {
+  test('is signed in as themselves on the signed-in home, with the secret gone from the address bar', async ({ page }) => {
     const name = fruit('Karpuz')
     const link = addPerson(name)
 
     await page.goto(link)
 
     await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toHaveCount(0)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     const menu = await openMenu(page)
     await expect(menu.getByText(name)).toBeVisible()
     expect(await hash(page)).toBe('')
@@ -76,14 +76,14 @@ test.describe('a friend with a personal link', () => {
   test('is still signed in when the browser is closed and opened again', async ({ browser, page }) => {
     const name = fruit('Limon')
     await page.goto(addPerson(name))
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     const stored = await page.context().storageState()
 
     const reopened = await browser.newContext({ storageState: stored, viewport: { width: 390, height: 844 } })
     const again = await reopened.newPage()
     await again.goto('/')
 
-    await expect(again.getByText('No memories yet')).toBeVisible()
+    await expect(again.getByText('No featured memory')).toBeVisible()
     await expect((await openMenu(again)).getByText(name)).toBeVisible()
     await reopened.close()
   })
@@ -92,12 +92,12 @@ test.describe('a friend with a personal link', () => {
     const name = fruit('Çilek')
     const link = addPerson(name)
     await page.goto(link)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
 
     const second = await newDevice(browser)
     await second.page.goto(link)
 
-    await expect(second.page.getByText('No memories yet')).toBeVisible()
+    await expect(second.page.getByText('No featured memory')).toBeVisible()
     await expect((await openMenu(second.page)).getByText(name)).toBeVisible()
     await second.context.close()
   })
@@ -105,10 +105,10 @@ test.describe('a friend with a personal link', () => {
   test('signs out on one device only, and the old session reads nothing afterwards', async ({ browser, page, request }) => {
     const link = addPerson(fruit('Fıstık'))
     await page.goto(link)
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     const other = await newDevice(browser)
     await other.page.goto(link)
-    await expect(other.page.getByText('No memories yet')).toBeVisible()
+    await expect(other.page.getByText('No featured memory')).toBeVisible()
     const token = await page.evaluate(() => {
       const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'))!
       return JSON.parse(localStorage.getItem(key)!).access_token as string
@@ -120,7 +120,7 @@ test.describe('a friend with a personal link', () => {
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toBeVisible()
     await other.page.reload()
-    await expect(other.page.getByText('No memories yet')).toBeVisible()
+    await expect(other.page.getByText('No featured memory')).toBeVisible()
     // The access token of the ended session is still inside its lifetime, but opens nothing.
     const people = await request.get(`${apiUrl}/rest/v1/people?select=id,display_name`, {
       headers: { apikey: publishableKey, authorization: `Bearer ${token}` },
@@ -137,28 +137,28 @@ test.describe('a friend with a personal link', () => {
 
     await page.goto(link)
 
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     expect(await hash(page)).toBe('')
   })
 
   test('stays signed in when a broken link is opened afterwards', async ({ page }) => {
     await page.goto(addPerson(fruit('Limon')))
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
 
     await page.goto('/#k=half-a-link')
 
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     expect(await hash(page)).toBe('')
   })
 
   test('sees whether they are an owner in the menu', async ({ browser, page }) => {
     await page.goto(addPerson(fruit('Karpuz'), { owner: true }))
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     await expect((await openMenu(page)).getByText('Owner', { exact: true })).toBeVisible()
 
     const friend = await newDevice(browser)
     await friend.page.goto(addPerson(fruit('Limon')))
-    await expect(friend.page.getByText('No memories yet')).toBeVisible()
+    await expect(friend.page.getByText('No featured memory')).toBeVisible()
     await expect((await openMenu(friend.page)).getByText('Owner', { exact: true })).toHaveCount(0)
     await friend.context.close()
   })
@@ -181,7 +181,7 @@ test.describe('when sign-in cannot be answered', () => {
       expect(await hash(page)).toBe('')
       await page.unroute('**/auth/v1/token*')
       await page.getByRole('button', { name: 'Try again' }).click()
-      await expect(page.getByText('No memories yet')).toBeVisible()
+      await expect(page.getByText('No featured memory')).toBeVisible()
       await expect((await openMenu(page)).getByText(name)).toBeVisible()
     })
   }
@@ -205,11 +205,11 @@ test('another person’s link on a signed-in device signs in as the new person',
   const firstLink = addPerson(first)
   const secondLink = addPerson(second)
   await page.goto(firstLink)
-  await expect(page.getByText('No memories yet')).toBeVisible()
+  await expect(page.getByText('No featured memory')).toBeVisible()
 
   await page.goto(secondLink)
 
-  await expect(page.getByText('No memories yet')).toBeVisible()
+  await expect(page.getByText('No featured memory')).toBeVisible()
   await expect(page.getByRole('button', { name: `Menu: ${second}`, exact: true })).toBeVisible()
   const menu = await openMenu(page)
   await expect(menu.getByText(second)).toBeVisible()
@@ -219,7 +219,7 @@ test('another person’s link on a signed-in device signs in as the new person',
 test.describe('the menu', () => {
   test('keeps keyboard focus inside while it is open, and gives it back when closed', async ({ page }) => {
     await page.goto(addPerson(fruit('Karpuz')))
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     const menu = await openMenu(page)
 
     for (let i = 0; i < 6; i++) {
@@ -244,7 +244,7 @@ test.describe('language', () => {
 
       await page.goto(addPerson(fruit('Çilek')))
 
-      await expect(page.getByText('Henüz anı yok')).toBeVisible()
+      await expect(page.getByText('Öne çıkan anı yok')).toBeVisible()
       const menu = await page.getByRole('button', { name: /^Menü/ }).click().then(() => page.getByRole('dialog', { name: 'Menü' }))
       await expect(menu.getByRole('button', { name: 'Bu cihazdan çık' })).toBeVisible()
     })
@@ -295,7 +295,7 @@ test.describe('a person the import made, who has no link yet', () => {
 
     expect(result.status).toBe(0)
     await page.goto(result.stdout.match(/https?:\/\/\S+/)![0])
-    await expect(page.getByText('No memories yet')).toBeVisible()
+    await expect(page.getByText('No featured memory')).toBeVisible()
     await expect((await openMenu(page)).getByText(name)).toBeVisible()
   })
 

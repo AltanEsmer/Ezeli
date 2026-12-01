@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { fadeMs } from './fade.ts'
 import { type Language, getLanguage, setLanguage, subscribeLanguage, t } from './i18n.ts'
-import { follow, globePath } from './route.ts'
+import { follow, globePath, timelinePath } from './route.ts'
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
-type Place = 'timeline' | 'people' | 'search' | 'photo-import' | 'globe'
+type Place = 'home' | 'timeline' | 'people' | 'search' | 'photo-import' | 'globe'
 
 // The shell of a signed-in person: the bar (left on a PC, top on a phone), the menu and the page it
 // frames. `bare` is a memory on a phone: only its own back link, so the photo gets the room.
@@ -27,12 +27,10 @@ export function Shell(props: {
     </a>
   )
   return (
-    <div className={`shell${props.bare ? ' bare' : ''}`}>
+    <div className={`shell${props.bare ? ' bare' : props.place === 'home' ? ' constellation-shell' : ''}`}>
       <nav className="bar" aria-label={t.places}>
-        <a className="brand" href="/" onClick={follow('/')}>
-          Ezeli
-        </a>
-        {link('timeline', '/', t.memories, 'home')}
+        {link('home', '/', 'Ezeli', 'brand')}
+        {link('timeline', timelinePath, t.memories)}
         {link('people', '/people', t.people)}
         {link('search', '/search', t.search)}
         {link('globe', globePath, t.globe)}

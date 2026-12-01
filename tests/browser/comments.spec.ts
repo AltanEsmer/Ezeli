@@ -2,7 +2,7 @@
 // import saved (import.setup.ts); people are made with the real owner commands. The tests run
 // side by side on that one memory, so each finds its own comments by their text.
 import { type Browser, type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, secretKey } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, secretKey, timelineLink } from './support.ts'
 
 const CHAT = 'Kaş Tatili'
 let path = ''
@@ -21,7 +21,7 @@ async function device(browser: Browser, locale: string) {
 
 // Signs in with a personal link and opens the memory.
 async function open(page: Page, link: string) {
-  await page.goto(link)
+  await page.goto(timelineLink(link))
   await expect(page.getByRole('article').first()).toBeVisible()
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

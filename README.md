@@ -2,7 +2,7 @@
 
 Ezeli is a private archive for a friend group's WhatsApp and Discord history. Owners import chat exports, and friends sign in with personal links. A memory brings together photos shared around the same time and the messages that give them context. It can also include videos and voice notes.
 
-Friends can browse the photo timeline, search for exact lines, explore memories by person, leave comments, and see photos with known capture locations on a globe.
+Friends enter through [Memory Constellation](docs/constellation.md), then can browse the photo timeline, search for exact lines, explore memories by person, leave comments, and see photos with known capture locations on a globe.
 
 ## Run locally
 

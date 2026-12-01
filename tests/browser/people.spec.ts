@@ -5,12 +5,12 @@
 // three January 2024 chats (two time zones, and a memory that only names Çilek). The tests look for
 // these people and do not count everyone, so a later fixture with another person changes nothing.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, openWide, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, openWide, ownerCommand, publishableKey, timelineLink } from './support.ts'
 
 const articles = (page: Page) => page.getByRole('article')
 
 async function signIn(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   await expect(articles(page).first()).toBeVisible()
 }
 
@@ -182,7 +182,7 @@ test.describe('what is readable', () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
     const page = await context.newPage()
     const name = fruit('Karpuz')
-    await page.goto(addPerson(name))
+    await page.goto(timelineLink(addPerson(name)))
     await expect(articles(page).first()).toBeVisible()
     const headers = { apikey: publishableKey, authorization: `Bearer ${await accessToken(page)}`, 'content-type': 'application/json' }
     const call = (h: Record<string, string>, fn: string, data: object = {}) => request.post(`${apiUrl}/rest/v1/rpc/${fn}`, { headers: h, data })
@@ -255,7 +255,7 @@ test.describe('coming back to a person from a memory', () => {
 
     await expect(page).toHaveURL(/\/p\/limon$/)
     await expect(january).toBeInViewport()
-    await page.goto('/')
+    await page.goto('/memories')
     await articles(page).first().getByRole('link').click()
     await expect(page.getByRole('button', { name: 'All memories' })).toBeVisible()
   })
@@ -282,7 +282,7 @@ test.describe('how people look', () => {
     await expect(cards.nth(1)).toBeVisible()
     expect((await cards.nth(0).boundingBox())!.x).toBe((await cards.nth(1).boundingBox())!.x)
 
-    const wide = await openWide(browser, addPerson(fruit('Karpuz')))
+    const wide = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))))
     await expect(articles(wide.page).first()).toBeVisible()
     await wide.page.goto('/people')
     const row = await first(wide.page)
@@ -295,7 +295,7 @@ test.describe('how people look', () => {
 
   test('neither screen scrolls sideways at 390, 900, 1440 and 1920 px', async ({ browser }) => {
     for (const width of [390, 900, 1440, 1920]) {
-      const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
+      const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))), { width })
       await expect(articles(page).first()).toBeVisible()
       for (const path of ['/people', '/p/limon', '/p/nobody']) {
         await page.goto(path)
@@ -307,7 +307,7 @@ test.describe('how people look', () => {
   })
 
   test('in Turkish the labels are Turkish and the names stay as they are', async ({ browser }) => {
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 390, locale: 'tr-TR' })
+    const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))), { width: 390, locale: 'tr-TR' })
     await expect(articles(page).first()).toBeVisible()
     await page.goto('/people')
     await expect(page.getByRole('heading', { level: 1, name: 'Kişiler' })).toBeVisible()

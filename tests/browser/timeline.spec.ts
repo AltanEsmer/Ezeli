@@ -2,12 +2,12 @@
 // exports (import.setup.ts): 15 July and 14 July 2023 from one WhatsApp chat, 5 March 2023 from
 // another, and 22 January 2023 from a Discord chat.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, fruit, publishableKey, sentBy } from './support.ts'
+import { addPerson, apiUrl, fruit, publishableKey, sentBy, timelineLink } from './support.ts'
 
 const memories = (page: Page) => page.getByRole('article')
 
 async function openTimeline(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   await expect(memories(page).first()).toBeVisible()
 }
 
