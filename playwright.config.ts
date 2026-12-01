@@ -13,8 +13,9 @@ export default defineConfig({
   projects: [
     { name: 'sign-in', testMatch: ['sign-in.spec.ts', 'replace-link.spec.ts'] },
     { name: 'import', testMatch: 'import.setup.ts', dependencies: ['sign-in'] },
-    { name: 'constellation', testMatch: 'constellation.spec.ts', dependencies: ['import'], fullyParallel: false },
-    { name: 'memories', testMatch: ['timeline.spec.ts', 'language.spec.ts', 'shell.spec.ts'], dependencies: ['constellation'] },
+    { name: 'constellation', testMatch: 'constellation.spec.ts', dependencies: ['import'], fullyParallel: false, use: { reducedMotion: 'reduce' } },
+    { name: 'constellation-flight', testMatch: 'constellation-flight.spec.ts', dependencies: ['constellation'], fullyParallel: false },
+    { name: 'memories', testMatch: ['timeline.spec.ts', 'language.spec.ts', 'shell.spec.ts'], dependencies: ['constellation-flight'] },
     // Imports more chats of its own, so it runs after the timeline tests have counted.
     { name: 'memory-import', testMatch: 'memory.setup.ts', dependencies: ['memories'] },
     { name: 'memory', testMatch: ['memory.spec.ts', 'comments.spec.ts'], dependencies: ['memory-import'] },

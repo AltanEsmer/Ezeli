@@ -1,0 +1,115 @@
+import { expect, test } from '@playwright/test'
+import { addPerson, clearConstellationFixture, constellationFixture, expectNoSidewaysScroll, fruit, openWide } from './support.ts'
+
+test.use({ locale: 'en-US' })
+test.beforeEach(() => {
+  clearConstellationFixture()
+  constellationFixture(`
+    with refs as (
+      select pe.display_name,
+        jsonb_build_object('kind', 'photo', 'memory', m.id, 'item', p.message_id) as star
+      from public.photos p join public.memories m on m.id = p.memory_id
+      join public.chats c on c.id = m.chat_id
+      join public.people pe on pe.id = p.person_id
+      where c.name = 'Kaş Tatili'
+    )
+    select vault.create_secret(jsonb_build_object(
+      'featured', (select star from refs where display_name = 'Karpuz'),
+      'stars', jsonb_build_array(
+        (select star from refs where display_name = 'Limon'),
+        (select star from refs where display_name = 'Fıstık')
+      )
+    )::text, 'ezeli_constellation')
+  `)
+})
+test.afterEach(clearConstellationFixture)
+
+test('a journey reveals the selected Memory before settling and the star can be revisited', async ({ browser }) => {
+  const { context, page } = await openWide(browser, addPerson(fruit('Erik')))
+  try {
+    const journey = page.getByRole('dialog', { name: 'Journey to the memory' })
+    const star = page.getByRole('button', { name: /Star 1.*Limon/ })
+    await expect(journey).toBeHidden()
+    await star.press('Enter')
+    await expect(journey.getByRole('button', { name: 'Skip journey' })).toBeFocused()
+    await expect(journey.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+    await expect(journey).toBeHidden()
+    await expect(star).toBeFocused()
+    await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+    await page.getByRole('link', { name: 'Open memory' }).click()
+    await page.goBack()
+    await expect(star).toBeFocused()
+    await expect(journey).toBeHidden()
+    await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+    await page.getByRole('button', { name: /Star 2.*Fıstık/ }).click()
+    await expect(journey).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(journey).toBeHidden()
+    await expect(page.getByRole('img', { name: 'Photo sent by Fıstık' })).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
+test('touch can skip straight to a preview or open the archive during travel', async ({ page }) => {
+  await page.goto(addPerson(fruit('Erik')))
+  const journey = page.getByRole('dialog', { name: 'Journey to the memory' })
+  const star = page.getByRole('button', { name: /Star 1.*Limon/ })
+  await star.tap()
+  await expect(journey).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await journey.getByRole('button', { name: 'Skip journey' }).tap()
+  await expect(journey).toBeHidden()
+  await expect(star).toBeFocused()
+  await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+  await page.getByRole('button', { name: /Star 2.*Fıstık/ }).tap()
+  await journey.getByRole('link', { name: 'All memories', exact: true }).tap()
+  await expect(page).toHaveURL(/\/memories$/)
+  await expect(journey).toBeHidden()
+  await expect(page.getByRole('article').first()).toBeVisible()
+})
+
+test('choosing reduced motion before or during a journey leaves the selected preview', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(addPerson(fruit('Erik')))
+  const journey = page.getByRole('dialog', { name: 'Journey to the memory' })
+  await page.getByRole('button', { name: /Star 1.*Limon/ }).tap()
+  await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+  await expect(journey).toBeHidden()
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.getByRole('button', { name: /Star 2.*Fıstık/ }).tap()
+  await expect(journey).toBeVisible()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(journey).toBeHidden({ timeout: 1000 })
+  await expect(page.getByRole('img', { name: 'Photo sent by Fıstık' })).toBeVisible()
+})
+
+test('losing a graphics context settles the journey and keeps the archive available', async ({ page }) => {
+  await page.goto(addPerson(fruit('Erik')))
+  const journey = page.getByRole('dialog', { name: 'Journey to the memory' })
+  await page.getByRole('button', { name: /Star 1.*Limon/ }).tap()
+  await expect(journey).toBeVisible()
+  await journey.locator('canvas').evaluate((surface: HTMLCanvasElement) => {
+    surface.getContext('webgl')!.getExtension('WEBGL_lose_context')!.loseContext()
+  })
+  await expect(journey).toBeHidden({ timeout: 1000 })
+  await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+  await page.getByRole('link', { name: 'All memories', exact: true }).tap()
+  await expect(page).toHaveURL(/\/memories$/)
+})
+
+test('a browser without WebGL can still select and open the Memory', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...args: unknown[]) {
+      return /webgl/.test(kind) ? null : Reflect.apply(getContext, this, [kind, ...args])
+    } as typeof getContext
+  })
+  await page.goto(addPerson(fruit('Erik')))
+  await page.getByRole('button', { name: /Star 1.*Limon/ }).tap()
+  await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible({ timeout: 1000 })
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByRole('link', { name: 'Open memory' }).tap()
+  await expect(page.getByRole('heading', { name: 'Friday, July 14, 2023' })).toBeVisible()
+})
