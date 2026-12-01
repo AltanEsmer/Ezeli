@@ -65,18 +65,18 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
   const finishFlight = useCallback((unverified?: boolean) => {
     generation.current++
     if (unverified) setState('failed')
+    restoreFocus.current = true
     setFlight(undefined)
-    requestAnimationFrame(() => (selectedStar.current ?? archive.current)?.focus())
   }, [])
   useLayoutEffect(() => {
-    if (!restoreFocus.current || state === 'loading') return
+    if (flight || !restoreFocus.current || state === 'loading') return
+    (selectedStar.current ?? archive.current)?.focus()
     restoreFocus.current = false
-    const control = selectedStar.current ?? archive.current
-    control?.focus()
-  }, [state])
+  }, [flight, state])
 
   const unavailable = (item: string) => {
-    if (item === selected && document.activeElement === selectedStar.current) archive.current?.focus()
+    if (item === selected && flight) finishFlight()
+    else if (item === selected && document.activeElement === selectedStar.current) restoreFocus.current = true
     setState((current) => typeof current === 'object' ? {
       featured: current.featured && starId(current.featured) === item ? null : current.featured,
       stars: current.stars.filter((star) => starId(star) !== item),
@@ -126,7 +126,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
       {flight && (
         <ConstellationFlight destination={flight.destination} onFinish={finishFlight} onReveal={revealFlight}>
           {flight.revealed && chosen && <div className="constellation-cover">
-            <PreviewContents preview={chosen} onUnavailable={(item) => { finishFlight(); unavailable(item) }} />
+            <PreviewContents preview={chosen} onUnavailable={unavailable} />
           </div>}
         </ConstellationFlight>
       )}

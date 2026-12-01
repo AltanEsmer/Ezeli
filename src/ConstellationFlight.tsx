@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { t } from './i18n.ts'
 import { follow, timelinePath } from './route.ts'
 import './styles/constellation-flight.css'
@@ -13,7 +13,7 @@ export function ConstellationFlight({ destination, onReveal, onFinish, children 
   const canvas = useRef<HTMLCanvasElement>(null)
   const [settling, setSettling] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = dialog.current!
     const surface = canvas.current!
     const motion = preferences()
