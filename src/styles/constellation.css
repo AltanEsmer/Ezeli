@@ -5,10 +5,32 @@
   --muted: #c4cfec;
   --line: #405171;
   --accent: #cbd6ff;
+  position: relative;
+  isolation: isolate;
   padding-left: 0;
   color: var(--ink);
   color-scheme: dark;
-  background: linear-gradient(110deg, #0d1629 0%, #0d162926 58%), var(--bg) url('/constellation-sky.webp') center / cover no-repeat;
+  background: var(--bg);
+}
+.constellation-shell::before,
+.constellation-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.constellation-shell::before {
+  z-index: -2;
+  background: url('/constellation-sky.webp') center 43% / cover no-repeat, linear-gradient(112deg, #263955, #476ba8 58%, #7d82c4);
+  background-blend-mode: luminosity, normal;
+  filter: brightness(1.34);
+}
+.constellation-shell::after {
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0b1429d9 0%, #111f386b 37%, #172d5314 76%),
+    linear-gradient(180deg, #0c173965, transparent 36%, #101a4140 76%, #0b1329e0),
+    radial-gradient(ellipse at 74% 40%, #90acff46, transparent 58%);
 }
 .constellation-shell .bar {
   position: relative;
@@ -44,6 +66,7 @@
 }
 .constellation-heading {
   display: grid;
+  align-self: center;
   justify-items: start;
   gap: clamp(16px, 3vw, 38px);
 }
