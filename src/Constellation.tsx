@@ -102,7 +102,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
           </a>
         )}
         <p className={preview ? 'constellation-announcement' : 'constellation-empty'} role="status">
-          {preview ? preview === chosen && `${starLabel(chosen)} · ${starDate(chosen)}${chosen.kind === 'quote' ? `: ${chosen.text}` : ''}`
+          {preview ? !flight && preview === chosen && `${starLabel(chosen)} · ${starDate(chosen)}${chosen.kind === 'quote' ? `: ${chosen.text}` : ''}`
             : state === 'loading' ? t.loading : state === 'failed' ? t.failedTitle : t.constellationEmpty}
         </p>
         {!!home?.stars.length && (
