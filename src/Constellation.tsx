@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ConstellationFlight, reduceFlightMotion } from './ConstellationFlight.tsx'
 import { formatDate, language, t } from './i18n.ts'
 import { follow, memoryPath, restoredConstellationItem, timelinePath } from './route.ts'
 import { supabase } from './supabase.ts'
@@ -31,6 +32,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
   const [restored] = useState(restoredConstellationItem)
   const [selected, setSelected] = useState(restored)
   const [state, setState] = useState<Home | 'loading' | 'failed'>('loading')
+  const [flight, setFlight] = useState<{ destination: number; revealed?: boolean }>()
   const generation = useRef(0)
   const restoreFocus = useRef(Boolean(restored))
   const selectedStar = useRef<HTMLButtonElement>(null)
@@ -40,10 +42,12 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
     const home = await readHome()
     if (generation.current !== current) return
     if (home === null) return onSessionLost()
-    const available = typeof home === 'object' && home.stars.some((star) => starId(star) === item)
+    const destination = typeof home === 'object' ? home.stars.findIndex((star) => starId(star) === item) : -1
+    const available = destination !== -1
     if (!available && document.activeElement === trigger) archive.current?.focus()
     setState(home)
     setSelected(available ? item : undefined)
+    if (available && trigger && !reduceFlightMotion()) setFlight({ destination })
   }, [onSessionLost])
 
   useLayoutEffect(() => { window.scrollTo(0, 0) }, [])
@@ -54,7 +58,12 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
 
   const home = typeof state === 'object' ? state : null
   const chosen = home?.stars.find((star) => starId(star) === selected)
-  const preview = chosen ?? home?.featured ?? home?.stars.find((star) => star.kind === 'photo')
+  const preview = (!flight || flight.revealed ? chosen : undefined) ?? home?.featured ?? home?.stars.find((star) => star.kind === 'photo')
+  const revealFlight = useCallback(() => setFlight((current) => current && { ...current, revealed: true }), [])
+  const finishFlight = useCallback(() => {
+    setFlight(undefined)
+    requestAnimationFrame(() => (selectedStar.current ?? archive.current)?.focus())
+  }, [])
   useLayoutEffect(() => {
     if (!restoreFocus.current || state === 'loading') return
     restoreFocus.current = false
@@ -82,7 +91,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
         {preview && (
           <a className="constellation-cover" href={path} aria-label={t.openMemory}
             onClick={follow(path, { path: '/', photo: preview.kind === 'photo' ? preview.item : undefined }, {
-              constellationItem: chosen ? starId(chosen) : null,
+              constellationItem: preview === chosen ? starId(preview) : null,
               jump: preview.kind === 'quote' ? { id: preview.item, kind: 'message', query: '' } : undefined,
             })}>
             <PreviewContents preview={preview} onUnavailable={unavailable} />
@@ -93,7 +102,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
           </a>
         )}
         <p className={preview ? 'constellation-announcement' : 'constellation-empty'} role="status">
-          {preview ? chosen && `${starLabel(chosen)} · ${starDate(chosen)}${chosen.kind === 'quote' ? `: ${chosen.text}` : ''}`
+          {preview ? !flight && preview === chosen && `${starLabel(chosen)} · ${starDate(chosen)}${chosen.kind === 'quote' ? `: ${chosen.text}` : ''}`
             : state === 'loading' ? t.loading : state === 'failed' ? t.failedTitle : t.constellationEmpty}
         </p>
         {!!home?.stars.length && (
@@ -114,6 +123,16 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
           </div>
         )}
       </div>
+      {flight && chosen && (
+        <ConstellationFlight destination={flight.destination} onFinish={finishFlight} onReveal={revealFlight}>
+          <div className="constellation-cover">
+            <PreviewContents preview={chosen} onUnavailable={(item) => { finishFlight(); unavailable(item) }} />
+            <div className="constellation-caption">
+              <div><time dateTime={chosen.at}>{formatDate(language, chosen.at, chosen.timezone)}</time><strong>{chosen.chat}</strong></div>
+            </div>
+          </div>
+        </ConstellationFlight>
+      )}
     </section>
   )
 }
