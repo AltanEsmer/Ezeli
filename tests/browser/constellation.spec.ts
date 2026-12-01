@@ -144,3 +144,98 @@ test('a keyboard or touch selection opens its photo Memory and Back restores the
   await page.getByRole('link', { name: 'All memories', exact: true }).tap()
   await expect(page).toHaveURL(/\/memories$/)
 })
+
+test('a quote star shows the original line and opens it in its conversation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  constellationFixture(`
+    with photos as (
+      select jsonb_build_object('kind', 'photo', 'memory', m.id, 'item', p.message_id) as ref, pe.display_name
+      from public.photos p join public.memories m on m.id = p.memory_id
+      join public.chats c on c.id = m.chat_id
+      join public.people pe on pe.id = p.person_id
+      where c.name = 'Kaş Tatili'
+    ), quote as (
+      select jsonb_build_object('kind', 'quote', 'memory', m.id, 'item', g.id) as ref
+      from public.messages g join public.memories m on m.id = g.memory_id
+      join public.chats c on c.id = m.chat_id
+      where c.name = 'Kaş Tatili' and g.text like 'İskeleye gelin%'
+    )
+    select vault.create_secret(jsonb_build_object(
+      'featured', (select ref from photos where display_name = 'Karpuz'),
+      'stars', jsonb_build_array(
+        (select ref from quote), (select ref from photos where display_name = 'Limon')
+      )
+    )::text, 'ezeli_constellation')
+  `)
+  await page.goto(addPerson(fruit('Erik')))
+  const stars = page.getByRole('group', { name: 'Memory stars' }).getByRole('button')
+  await expect(stars).toHaveCount(2)
+  const quote = stars.first()
+  await expect(quote).toHaveAccessibleName(/Karpuz/)
+  await quote.tap()
+  const original = 'İskeleye gelin\ngün batımı çok güzel\n\nşarj aletini unutmayın'
+  const preview = page.getByRole('blockquote')
+  await expect(preview).toBeVisible()
+  expect(await preview.textContent()).toBe(original)
+
+  await page.getByRole('link', { name: 'Open memory' }).click()
+  const talk = page.getByRole('region', { name: 'Conversation' })
+  await expect(talk.locator(':focus')).toHaveText(original)
+  await expect(talk.getByText('Ben geldim bile 😎', { exact: true })).toBeVisible()
+  await expect(talk.getByText('Çok güzel çıkmış! Işık şahane', { exact: true })).toBeVisible()
+
+  await page.goBack()
+  await expect(quote).toBeFocused()
+  await expect(preview).toHaveText(original)
+  await stars.last().tap()
+  await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+  await expect(preview).toHaveCount(0)
+})
+
+test('an authored photo caption and its photo are distinct localized star destinations', async ({ browser }) => {
+  constellationFixture(`
+    with images as (
+      select m.id as memory, g.id as item, g.text
+      from public.messages g join public.memories m on m.id = g.memory_id
+      join public.chats c on c.id = m.chat_id
+      where c.name = 'Kış Sunucusu' and g.media_kind = 'photo'
+    ), stars as (
+      select jsonb_build_array(
+        jsonb_build_object('kind', 'quote', 'memory', memory, 'item', item),
+        jsonb_build_object('kind', 'photo', 'memory', memory, 'item', item)
+      ) as refs
+      from images where text = 'Kar yağıyor'
+    )
+    select vault.create_secret(jsonb_build_object('stars', refs || jsonb_build_array(
+      (select jsonb_build_object('kind', 'quote', 'memory', memory, 'item', item) from images where text = '')
+    ))::text, 'ezeli_constellation')
+    from stars
+  `)
+  const wide = await openWide(browser, addPerson(fruit('Ayva')), { locale: 'tr-TR', reducedMotion: 'reduce' })
+  try {
+    const { page } = wide
+    const stars = page.getByRole('group', { name: 'Anı yıldızları' }).getByRole('button')
+    await expect(stars).toHaveCount(2)
+    const quote = stars.first()
+    const photo = stars.last()
+    await expect(quote).toHaveAccessibleName(/1\. yıldız · Limon yazdı · 22 Oca 2023/)
+    await expect(photo).toHaveAccessibleName(/2\. yıldız · Limon gönderdi · 22 Oca 2023/)
+    await expect(page.getByRole('img', { name: 'Limon gönderdi' })).toBeVisible()
+
+    await quote.click()
+    await expect(page.getByRole('blockquote')).toHaveText('Kar yağıyor')
+    await expect(photo).toHaveAttribute('aria-pressed', 'false')
+    await photo.click()
+    await expect(page.getByRole('img', { name: 'Limon gönderdi' })).toBeVisible()
+    await expect(quote).toHaveAttribute('aria-pressed', 'false')
+
+    await quote.click()
+    await page.getByRole('link', { name: 'Anıyı aç' }).click()
+    await expect(page.getByRole('region', { name: 'Konuşma' }).locator(':focus')).toHaveText('Kar yağıyor')
+    await page.goBack()
+    await expect(quote).toBeFocused()
+    await expect(page.getByRole('blockquote')).toHaveText('Kar yağıyor')
+  } finally {
+    await wide.context.close()
+  }
+})
