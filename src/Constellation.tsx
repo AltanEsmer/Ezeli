@@ -5,25 +5,27 @@ import { follow, memoryPath, restoredConstellationItem, timelinePath } from './r
 import { supabase } from './supabase.ts'
 import './styles/constellation.css'
 
-type Photo = { kind: 'photo'; memory: string; item: string; at: string; date: string; timezone: string; chat: string; by: string; path: string }
+type Entry = { memory: string; item: string; at: string; date: string; timezone: string; chat: string; by: string }
+type Photo = Entry & { kind: 'photo'; path: string }
+type Quote = Entry & { kind: 'quote'; text: string }
 type PhotoPreview = Photo & { url: string }
-type Home = { featured: PhotoPreview | null; stars: PhotoPreview[] }
+export type Preview = PhotoPreview | Quote
+type Home = { featured: PhotoPreview | null; stars: Preview[] }
 
 async function readHome(): Promise<Home | 'failed' | null> {
   const result = await supabase.rpc('constellation_home')
   if (result.error) return 'failed'
   if (result.data === null) return null
-  const { featured, stars } = result.data as { featured: Photo | null; stars: Photo[] }
-  const paths = [...new Set([featured, ...stars].flatMap((photo) => photo ? [photo.path] : []))]
-  if (paths.length === 0) return { featured: null, stars: [] }
-  const { data, error } = await supabase.storage.from('photos').createSignedUrls(paths, 3600)
-  if (error) return 'failed'
-  const urls = new Map(data.map(({ path, signedUrl }) => [path, signedUrl]))
+  const { featured, stars } = result.data as { featured: Photo | null; stars: (Photo | Quote)[] }
+  const paths = [...new Set([featured, ...stars].flatMap((item) => item?.kind === 'photo' ? [item.path] : []))]
+  const signed = paths.length ? await supabase.storage.from('photos').createSignedUrls(paths, 3600) : null
+  const urls = new Map(signed?.data?.map(({ path, signedUrl }) => [path, signedUrl]))
   const sign = (photo: Photo): PhotoPreview | null => {
     const url = urls.get(photo.path)
     return url ? { ...photo, url } : null
   }
-  return { featured: featured && sign(featured), stars: stars.map(sign).filter((photo) => photo !== null) }
+  const previews = stars.map((star) => star.kind === 'photo' ? sign(star) : star).filter((star) => star !== null)
+  return signed?.error && !previews.length ? 'failed' : { featured: featured && sign(featured), stars: previews }
 }
 
 export function Constellation({ onSessionLost }: { onSessionLost: () => void }) {
@@ -40,7 +42,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
     const home = await readHome()
     if (generation.current !== current) return
     if (home === null) return onSessionLost()
-    const destination = typeof home === 'object' ? home.stars.findIndex((star) => star.item === item) : -1
+    const destination = typeof home === 'object' ? home.stars.findIndex((star) => starId(star) === item) : -1
     const available = destination !== -1
     if (!available && document.activeElement === trigger) archive.current?.focus()
     setState(home)
@@ -55,8 +57,8 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
   }, [load, restored])
 
   const home = typeof state === 'object' ? state : null
-  const chosen = home?.stars.find((star) => star.item === selected)
-  const preview = (!flight || flight.revealed ? chosen : undefined) ?? home?.featured ?? home?.stars[0]
+  const chosen = home?.stars.find((star) => starId(star) === selected)
+  const preview = (!flight || flight.revealed ? chosen : undefined) ?? home?.featured ?? home?.stars.find((star) => star.kind === 'photo')
   const revealFlight = useCallback(() => setFlight((current) => current && { ...current, revealed: true }), [])
   const finishFlight = useCallback(() => {
     setFlight(undefined)
@@ -70,10 +72,10 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
   }, [state])
 
   const unavailable = (item: string) => {
-    if (item === chosen?.item && document.activeElement === selectedStar.current) archive.current?.focus()
+    if (item === selected && document.activeElement === selectedStar.current) archive.current?.focus()
     setState((current) => typeof current === 'object' ? {
-      featured: current.featured?.item === item ? null : current.featured,
-      stars: current.stars.filter((star) => star.item !== item),
+      featured: current.featured && starId(current.featured) === item ? null : current.featured,
+      stars: current.stars.filter((star) => starId(star) !== item),
     } : current)
   }
   const path = preview ? memoryPath(preview.memory) : ''
@@ -88,8 +90,11 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
       <div className="constellation-stage">
         {preview && (
           <a className="constellation-cover" href={path} aria-label={t.openMemory}
-            onClick={follow(path, { path: '/', photo: preview.item }, { constellationItem: chosen?.item ?? null })}>
-            <img key={preview.url} src={preview.url} alt={t.photoBy(preview.by)} onError={() => unavailable(preview.item)} />
+            onClick={follow(path, { path: '/', photo: preview.kind === 'photo' ? preview.item : undefined }, {
+              constellationItem: preview === chosen ? starId(preview) : null,
+              jump: preview.kind === 'quote' ? { id: preview.item, kind: 'message', query: '' } : undefined,
+            })}>
+            <PreviewContents preview={preview} onUnavailable={unavailable} />
             <div className="constellation-caption">
               <div><time dateTime={preview.at}>{formatDate(language, preview.at, preview.timezone)}</time><strong>{preview.chat}</strong></div>
               <span className="constellation-open">{t.openMemory} <span aria-hidden="true">↗</span></span>
@@ -97,20 +102,21 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
           </a>
         )}
         <p className={preview ? 'constellation-announcement' : 'constellation-empty'} role="status">
-          {preview ? chosen && `${t.photoBy(chosen.by)} · ${starDate(chosen)}`
+          {preview ? preview === chosen && `${starLabel(chosen)} · ${starDate(chosen)}${chosen.kind === 'quote' ? `: ${chosen.text}` : ''}`
             : state === 'loading' ? t.loading : state === 'failed' ? t.failedTitle : t.constellationEmpty}
         </p>
         {!!home?.stars.length && (
           <div className="constellation-stars" role="group" aria-label={t.constellationStars}>
             {home.stars.map((star, index) => {
               const date = starDate(star)
-              const active = chosen?.item === star.item
+              const id = starId(star)
+              const active = selected === id
               return (
-                <button key={star.item} type="button" className="constellation-star" ref={active ? selectedStar : undefined}
-                  aria-label={`${t.constellationStar(String(index + 1))} · ${t.photoBy(star.by)} · ${date}`}
-                  aria-pressed={active} onClick={(event) => void load(star.item, event.currentTarget)}>
+                <button key={id} type="button" className="constellation-star" ref={active ? selectedStar : undefined}
+                  aria-label={`${t.constellationStar(String(index + 1))} · ${starLabel(star)} · ${date}`}
+                  aria-pressed={active} onClick={(event) => void load(id, event.currentTarget)}>
                   <span aria-hidden="true">✦</span>
-                  <span>{star.by}<time dateTime={star.date}>{date}</time></span>
+                  <span>{star.kind === 'quote' ? starLabel(star) : star.by}<time dateTime={star.date}>{date}</time></span>
                 </button>
               )
             })}
@@ -120,7 +126,7 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
       {flight && chosen && (
         <ConstellationFlight destination={flight.destination} onFinish={finishFlight} onReveal={revealFlight}>
           <div className="constellation-cover">
-            <img src={chosen.url} alt={t.photoBy(chosen.by)} onError={() => { finishFlight(); unavailable(chosen.item) }} />
+            <PreviewContents preview={chosen} onUnavailable={(item) => { finishFlight(); unavailable(item) }} />
             <div className="constellation-caption">
               <div><time dateTime={chosen.at}>{formatDate(language, chosen.at, chosen.timezone)}</time><strong>{chosen.chat}</strong></div>
             </div>
@@ -131,4 +137,17 @@ export function Constellation({ onSessionLost }: { onSessionLost: () => void }) 
   )
 }
 
-const starDate = (photo: Photo) => formatDate(language, photo.date, photo.timezone, true)
+export function PreviewContents({ preview, onUnavailable }: { preview: Preview; onUnavailable: (item: string) => void }) {
+  return preview.kind === 'photo' ? (
+    <img key={preview.url} src={preview.url} alt={t.photoBy(preview.by)} onError={() => onUnavailable(starId(preview))} />
+  ) : (
+    <figure className="constellation-quote">
+      <blockquote dir="auto">{preview.text}</blockquote>
+      <figcaption>{preview.by}</figcaption>
+    </figure>
+  )
+}
+
+const starId = (star: Preview) => `${star.kind}:${star.item}`
+const starDate = (star: Preview) => formatDate(language, star.date, star.timezone, true)
+const starLabel = (star: Preview) => star.kind === 'photo' ? t.photoBy(star.by) : t.constellationQuote(star.by)

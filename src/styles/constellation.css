@@ -107,6 +107,26 @@
   border-radius: 5px;
   background: #0c1428;
 }
+.constellation-quote {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  min-height: clamp(170px, 24vw, 300px);
+  margin: 0;
+  padding: clamp(18px, 4vw, 52px);
+  border-radius: 5px;
+  background: radial-gradient(ellipse at 24% 18%, #263c6a, #101a31 75%);
+}
+.constellation-quote blockquote {
+  margin: 0;
+  font: 400 clamp(22px, 3.2vw, 40px) / 1.15 var(--serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.constellation-quote figcaption {
+  color: var(--muted);
+  font-size: 13px;
+}
 .constellation-caption {
   display: flex;
   align-items: center;

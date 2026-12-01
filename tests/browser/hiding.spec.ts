@@ -60,6 +60,7 @@ async function signIn(page: Page) {
 const talk = (page: Page) => page.getByRole('region', { name: 'Conversation' })
 
 test('a hidden photo and a hidden message are gone from the memory, and the link to the photo stops working', async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await signIn(page)
   await page.goto(`/m/${july14}`)
   await expect(page.getByRole('group', { name: 'Photos' }).getByRole('button')).toHaveCount(2)
@@ -74,14 +75,20 @@ test('a hidden photo and a hidden message are gone from the memory, and the link
       from public.photos p join public.memories m on m.id = p.memory_id
       where m.key = '${july14}'
     )
-    select vault.create_secret(jsonb_build_object('featured', stars -> 0, 'stars', stars)::text, 'ezeli_constellation')
+    select vault.create_secret(jsonb_build_object('featured', stars -> 0, 'stars',
+      stars || jsonb_build_array((
+        select jsonb_build_object('kind', 'quote', 'memory', m.id, 'item', g.id)
+        from public.messages g join public.memories m on m.id = g.memory_id
+        where m.key = '${july14}' and g.text like 'Yarın tekneye gidiyoruz%'
+      ))
+    )::text, 'ezeli_constellation')
     from choices
   `)
   try {
     await page.goto('/')
     const open = page.getByRole('link', { name: 'Open memory' })
     const archive = page.getByRole('link', { name: 'All memories', exact: true })
-    const limon = page.getByRole('button', { name: /Star .*Limon/ })
+    const limon = page.getByRole('button', { name: /Star .*Photo sent by Limon/ })
     await expect(open).toHaveAttribute('href', `/m/${july14}`)
     await expect(limon).toBeVisible()
     const photo = ownerCommand(['hide', july14, numberOf(july14, /\[Photo\]/)])
@@ -93,15 +100,24 @@ test('a hidden photo and a hidden message are gone from the memory, and the link
     await expect(limon).toHaveCount(0)
     await expect(archive).toBeFocused()
     await expect(page.getByRole('img', { name: 'Photo sent by Karpuz' })).toBeVisible()
-    await expect(open).toHaveAttribute('href', `/m/${await addressOf(ids[0]!)}`)
+    const next = await addressOf(ids[0]!)
+    await expect(open).toHaveAttribute('href', `/m/${next}`)
+
+    const quote = page.getByRole('button', { name: /Star .*Message from Limon/ })
+    await quote.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('blockquote')).toHaveText('Yarın tekneye gidiyoruz, unutmayın')
+    expect(ownerCommand(['hide', next, numberOf(next, /Yarın tekneye gidiyoruz/)]).status).toBe(0)
+    await page.keyboard.press('Enter')
+    await expect(quote).toHaveCount(0)
+    await expect(page.getByRole('blockquote')).toHaveCount(0)
+    await expect(page.getByText('Yarın tekneye gidiyoruz, unutmayın')).toHaveCount(0)
+    await expect(archive).toBeFocused()
     await archive.click()
     await expect(page.getByRole('article').first()).toBeVisible()
   } finally {
     clearConstellationFixture()
   }
-  const next = await addressOf(ids[0]!)
-  const message = ownerCommand(['hide', next, numberOf(next, /Yarın tekneye gidiyoruz/)])
-  expect(message.status).toBe(0)
 
   // The memory looks as if the photo was never sent: its address is now the next photo's.
   expect(await addressOf(ids[0]!)).not.toBe(july14)

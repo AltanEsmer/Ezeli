@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { addPerson, clearConstellationFixture, constellationFixture, expectNoSidewaysScroll, fruit, openWide } from './support.ts'
 
+const originalLine = 'Çok güzel çıkmış! Işık şahane'
+
 test.use({ locale: 'en-US' })
 test.beforeEach(() => {
   clearConstellationFixture()
@@ -12,12 +14,18 @@ test.beforeEach(() => {
       join public.chats c on c.id = m.chat_id
       join public.people pe on pe.id = p.person_id
       where c.name = 'Kaş Tatili'
+    ), quote as (
+      select jsonb_build_object('kind', 'quote', 'memory', m.id, 'item', g.id) as star
+      from public.messages g join public.memories m on m.id = g.memory_id
+      join public.chats c on c.id = m.chat_id
+      where c.name = 'Kaş Tatili' and g.text = '${originalLine}'
     )
     select vault.create_secret(jsonb_build_object(
       'featured', (select star from refs where display_name = 'Karpuz'),
       'stars', jsonb_build_array(
         (select star from refs where display_name = 'Limon'),
-        (select star from refs where display_name = 'Fıstık')
+        (select star from refs where display_name = 'Fıstık'),
+        (select star from quote)
       )
     )::text, 'ezeli_constellation')
   `)
@@ -41,11 +49,13 @@ test('a journey reveals the selected Memory before settling and the star can be 
     await expect(star).toBeFocused()
     await expect(journey).toBeHidden()
     await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
-    await page.getByRole('button', { name: /Star 2.*Fıstık/ }).click()
-    await expect(journey).toBeVisible()
+    const quote = page.getByRole('button', { name: /Star 3.*Fıstık/ })
+    await quote.click()
+    await expect(journey.getByRole('blockquote')).toHaveText(originalLine)
     await page.keyboard.press('Escape')
     await expect(journey).toBeHidden()
-    await expect(page.getByRole('img', { name: 'Photo sent by Fıstık' })).toBeVisible()
+    await expect(quote).toBeFocused()
+    await expect(page.getByRole('blockquote')).toHaveText(originalLine)
   } finally {
     await context.close()
   }
