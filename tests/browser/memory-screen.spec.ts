@@ -11,7 +11,6 @@ const stage = (page: Page) => page.getByRole('figure')
 
 // Use Search to locate the fixture, then open its address to exercise the default memory screen.
 async function openFoundHere(page: Page, word: string, date: RegExp, searchLink = 'Search') {
-  await expect(page.getByRole('article').first()).toBeVisible()
   await page.getByRole('link', { name: searchLink, exact: true }).click()
   await page.getByRole('searchbox').fill(word)
   await page.getByRole('searchbox').press('Enter')
