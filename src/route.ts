@@ -94,7 +94,7 @@ export function pushLayer() {
 if ((history.state as { layer?: boolean } | null)?.layer) history.back()
 
 // Leave modified clicks to the browser.
-export const follow = (path: string, from?: From, options?: Pick<Navigation, 'constellationItem'>) => (event: MouseEvent) => {
+export const follow = (path: string, from?: From, options?: Pick<Navigation, 'constellationItem' | 'jump'>) => (event: MouseEvent) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
   navigate(path, { ...options, from })
