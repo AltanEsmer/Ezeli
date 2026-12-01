@@ -3,14 +3,14 @@
 // album, June 2016): 16 June three photos, 15th two, 14th one, 13th four and no line of
 // conversation, 12th eight.
 import { type Locator, type Page, expect, test } from '@playwright/test'
-import { addPerson, commentCount, expectNoSidewaysScroll, fruit, openWide, photoCount, quotedLine, sentBy } from './support.ts'
+import { addPerson, commentCount, expectNoSidewaysScroll, fruit, openWide, photoCount, quotedLine, sentBy, timelineLink } from './support.ts'
 
 const years = (page: Page) => page.getByRole('navigation', { name: 'Jump to a year or month' })
 const june = (page: Page) => page.locator('section[data-month="2016-06"]').getByRole('article')
 const [sixteenth, fifteenth, fourteenth, thirteenth, twelfth] = [0, 1, 2, 3, 4]
 
 async function openJune(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   await expect(page.getByRole('article').first()).toBeVisible()
   await years(page).getByRole('button', { name: '2016', exact: true }).click()
   await years(page).getByRole('button', { name: 'June 2016' }).click()
@@ -155,7 +155,7 @@ test.describe('on a phone', () => {
 
 test.describe('on a PC', () => {
   test('a memory is one row: the words on the left, the photos on the right at one height', async ({ browser }) => {
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+    const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))))
     await openJuneWide(page)
 
     for (const [index, count] of [[fourteenth, 1], [fifteenth, 2], [sixteenth, 3]] as const) {
@@ -180,7 +180,7 @@ test.describe('on a PC', () => {
   })
 
   test('a memory with more photos than fit fills the row, with +N on the last', async ({ browser }) => {
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+    const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))))
     await openJuneWide(page)
     const album = june(page).nth(twelfth)
 
@@ -200,7 +200,7 @@ test.describe('on a PC', () => {
 
   test('one photo in a narrow window fills its row, cropped around its centre, and is never wider than the row', async ({ browser }) => {
     // At 900 px the photos have 244 px, less than one 4 to 3 photo at the height of the row.
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 900 })
+    const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))), { width: 900 })
     await openJuneWide(page)
 
     await settled(async () => {
@@ -215,7 +215,7 @@ test.describe('on a PC', () => {
   })
 
   test('the list of years at the right edge shows the year in view and jumps to a year or month', async ({ browser }) => {
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+    const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))))
     await expect(page.getByRole('article').first()).toBeVisible()
     const list = years(page)
 
@@ -240,7 +240,7 @@ test.describe('on a PC', () => {
 
   test('does not scroll sideways at 900, 1440 and 1920 px', async ({ browser }) => {
     for (const width of [900, 1440, 1920]) {
-      const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
+      const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))), { width })
       await openJuneWide(page)
       await expectNoSidewaysScroll(page)
       await context.close()

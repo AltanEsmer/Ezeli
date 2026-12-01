@@ -5,7 +5,7 @@
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
 import { large } from './large.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, fruit, ownerCommand, timelineLink } from './support.ts'
 
 test.setTimeout(300_000)
 
@@ -28,7 +28,7 @@ async function expectedKeys(): Promise<string[]> {
 }
 
 async function open(page: Page, name = fruit('Karpuz')) {
-  await page.goto(addPerson(name))
+  await page.goto(timelineLink(addPerson(name)))
   await expect(memories(page).first()).toBeVisible()
 }
 

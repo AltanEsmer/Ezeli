@@ -1,0 +1,55 @@
+.constellation-flight {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(10px, 2vw, 22px);
+  overflow: hidden;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+}
+.constellation-flight canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 60% 43%, #101f4244, #070e20b8),
+    url('/constellation-sky.webp') center / cover no-repeat,
+    linear-gradient(112deg, #253659, #476ba8 60%, #6f7bbd);
+  background-blend-mode: normal, luminosity, normal;
+}
+.constellation-flight[open] { display: grid; place-items: center; }
+.constellation-flight::backdrop { background: transparent; }
+.constellation-flight[data-settling='true'] :is(canvas, .constellation-flight-arrival) { opacity: 0; transition: opacity 210ms ease-in; }
+.constellation-flight-actions {
+  position: absolute;
+  z-index: 1;
+  inset: clamp(10px, 2vw, 22px) clamp(10px, 2vw, 22px) auto auto;
+  display: flex;
+  gap: 8px;
+}
+.constellation .constellation-flight-actions .btn {
+  min-height: 44px;
+  border-radius: 100px;
+  padding-inline: 14px;
+}
+.constellation-flight-actions button.btn {
+  border: 1px solid #536487;
+  color: var(--ink);
+  background: #111c33;
+}
+.constellation-flight-arrival {
+  position: relative;
+  width: min(94%, 520px);
+  max-height: calc(100dvh - 138px);
+  overflow: auto;
+  animation: constellation-arrival 500ms ease-out;
+}
+@keyframes constellation-arrival {
+  from { opacity: 0; transform: translateY(10px) scale(.97); }
+}

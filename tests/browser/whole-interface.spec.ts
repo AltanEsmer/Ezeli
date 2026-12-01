@@ -1,7 +1,7 @@
 // The whole interface as one thing: every screen, the private page and the menu, at the four widths
 // a friend's window can have, and with the device set to less motion.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, openWide, timelineLink } from './support.ts'
 
 const memories = (page: Page) => page.getByRole('article')
 
@@ -34,7 +34,7 @@ async function visitAll(page: Page, check: () => Promise<void>) {
 
 test('no screen, the private page or the menu scrolls sideways at 390, 900, 1440 and 1920 px', async ({ browser }) => {
   for (const width of [390, 900, 1440, 1920]) {
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
+    const { context, page } = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))), { width })
     await visitAll(page, () => expectNoSidewaysScroll(page))
     await context.close()
 
@@ -56,7 +56,7 @@ test('with the device set to less motion nothing animates on any screen or in th
     for (const name of ['animationstart', 'transitionrun']) document.addEventListener(name, (event) => seen.push(`${name} ${(event.target as Element).tagName}`), true)
   })
   const page = await context.newPage()
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   const nothingMoved = async () => {
     await page.waitForTimeout(250)
     expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([])

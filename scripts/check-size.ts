@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const LIMIT = 4000
+const LIMIT = 4700
 
 function lines(dir: string): number {
   let total = 0

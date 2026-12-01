@@ -36,7 +36,7 @@ test('a globe data failure leaves a way back to the timeline', async ({ page }) 
   await page.getByRole('link', { name: 'Globe', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Could not load the globe' })).toBeVisible()
   await page.getByRole('link', { name: 'All memories' }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/memories$/)
 })
 
 test('a friend explores a region, opens the exact photo and returns to its conversation', async ({ page, request }) => {

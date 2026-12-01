@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, clearConstellationFixture, constellationFixture, fruit, ownerCommand, publishableKey, timelineLink } from './support.ts'
 
 const CHAT = 'Gizli Tatil'
 const stack = localStack()
@@ -53,13 +53,14 @@ function numberOf(key: string, matching: RegExp): string {
 }
 
 async function signIn(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   await expect(page.getByRole('article').first()).toBeVisible()
 }
 
 const talk = (page: Page) => page.getByRole('region', { name: 'Conversation' })
 
 test('a hidden photo and a hidden message are gone from the memory, and the link to the photo stops working', async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await signIn(page)
   await page.goto(`/m/${july14}`)
   await expect(page.getByRole('group', { name: 'Photos' }).getByRole('button')).toHaveCount(2)
@@ -67,11 +68,56 @@ test('a hidden photo and a hidden message are gone from the memory, and the link
   const held = await page.getByRole('figure').locator('img').first().getAttribute('src')
   expect((await request.get(held!)).ok()).toBe(true)
 
-  const photo = ownerCommand(['hide', july14, numberOf(july14, /\[Photo\]/)])
-  const next = await addressOf(ids[0]!)
-  const message = ownerCommand(['hide', next, numberOf(next, /Yarın tekneye gidiyoruz/)])
-  expect(photo.status).toBe(0)
-  expect(message.status).toBe(0)
+  constellationFixture(`
+    with choices as (
+      select jsonb_agg(jsonb_build_object('kind', 'photo', 'memory', m.id, 'item', p.message_id)
+        order by p.at, p.seq) as stars
+      from public.photos p join public.memories m on m.id = p.memory_id
+      where m.key = '${july14}'
+    )
+    select vault.create_secret(jsonb_build_object('featured', stars -> 0, 'stars',
+      stars || jsonb_build_array((
+        select jsonb_build_object('kind', 'quote', 'memory', m.id, 'item', g.id)
+        from public.messages g join public.memories m on m.id = g.memory_id
+        where m.key = '${july14}' and g.text like 'Yarın tekneye gidiyoruz%'
+      ))
+    )::text, 'ezeli_constellation')
+    from choices
+  `)
+  try {
+    await page.goto('/')
+    const open = page.getByRole('link', { name: 'Open memory' })
+    const archive = page.getByRole('link', { name: 'All memories', exact: true })
+    const limon = page.getByRole('button', { name: /Star .*Photo sent by Limon/ })
+    await expect(open).toHaveAttribute('href', `/m/${july14}`)
+    await expect(limon).toBeVisible()
+    const photo = ownerCommand(['hide', july14, numberOf(july14, /\[Photo\]/)])
+    expect(photo.status).toBe(0)
+
+    // The friend stayed on the home while the owner hid the first photo.
+    await limon.focus()
+    await page.keyboard.press('Enter')
+    await expect(limon).toHaveCount(0)
+    await expect(archive).toBeFocused()
+    await expect(page.getByRole('img', { name: 'Photo sent by Karpuz' })).toBeVisible()
+    const next = await addressOf(ids[0]!)
+    await expect(open).toHaveAttribute('href', `/m/${next}`)
+
+    const quote = page.getByRole('button', { name: /Star .*Message from Limon/ })
+    await quote.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('blockquote')).toHaveText('Yarın tekneye gidiyoruz, unutmayın')
+    expect(ownerCommand(['hide', next, numberOf(next, /Yarın tekneye gidiyoruz/)]).status).toBe(0)
+    await page.keyboard.press('Enter')
+    await expect(quote).toHaveCount(0)
+    await expect(page.getByRole('blockquote')).toHaveCount(0)
+    await expect(page.getByText('Yarın tekneye gidiyoruz, unutmayın')).toHaveCount(0)
+    await expect(archive).toBeFocused()
+    await archive.click()
+    await expect(page.getByRole('article').first()).toBeVisible()
+  } finally {
+    clearConstellationFixture()
+  }
 
   // The memory looks as if the photo was never sent: its address is now the next photo's.
   expect(await addressOf(ids[0]!)).not.toBe(july14)

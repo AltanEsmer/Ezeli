@@ -42,12 +42,11 @@
   font-size: var(--text-lg);
   font-weight: 600;
 }
-.bar .home,
 .bar .import-full {
   display: none;
 }
-@media (max-width: 359px) {
-  .bar { gap: 0; }
+@media (max-width: 399px) {
+  .bar { gap: 0; padding-inline: var(--space-2); font-size: var(--text-sm); }
   .bar a, .bar button { padding-inline: var(--space-1); }
 }
 .bar .menu {
@@ -92,7 +91,6 @@
     box-shadow: inset 2px 0 0 var(--mark);
     background: var(--surface);
   }
-  .bar .home,
   .bar .import-full {
     display: inline-flex;
   }
