@@ -68,19 +68,33 @@ test('a hidden photo and a hidden message are gone from the memory, and the link
   expect((await request.get(held!)).ok()).toBe(true)
 
   constellationFixture(`
-    select vault.create_secret(jsonb_build_object('featured', jsonb_build_object('memory', m.id, 'item', p.message_id))::text, 'ezeli_constellation')
-    from public.photos p join public.memories m on m.id = p.memory_id
-    where m.key = '${july14}' order by p.at, p.seq limit 1
+    with choices as (
+      select jsonb_agg(jsonb_build_object('kind', 'photo', 'memory', m.id, 'item', p.message_id)
+        order by p.at, p.seq) as stars
+      from public.photos p join public.memories m on m.id = p.memory_id
+      where m.key = '${july14}'
+    )
+    select vault.create_secret(jsonb_build_object('featured', stars -> 0, 'stars', stars)::text, 'ezeli_constellation')
+    from choices
   `)
   try {
     await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Open memory' })).toHaveAttribute('href', `/m/${july14}`)
+    const open = page.getByRole('link', { name: 'Open memory' })
+    const archive = page.getByRole('link', { name: 'All memories', exact: true })
+    const limon = page.getByRole('button', { name: /Star .*Limon/ })
+    await expect(open).toHaveAttribute('href', `/m/${july14}`)
+    await expect(limon).toBeVisible()
     const photo = ownerCommand(['hide', july14, numberOf(july14, /\[Photo\]/)])
     expect(photo.status).toBe(0)
-    await page.reload()
-    await expect(page.getByText('No featured memory')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open memory' })).toHaveCount(0)
-    await page.getByRole('link', { name: 'All memories', exact: true }).click()
+
+    // The friend stayed on the home while the owner hid the first photo.
+    await limon.focus()
+    await page.keyboard.press('Enter')
+    await expect(limon).toHaveCount(0)
+    await expect(archive).toBeFocused()
+    await expect(page.getByRole('img', { name: 'Photo sent by Karpuz' })).toBeVisible()
+    await expect(open).toHaveAttribute('href', `/m/${await addressOf(ids[0]!)}`)
+    await archive.click()
     await expect(page.getByRole('article').first()).toBeVisible()
   } finally {
     clearConstellationFixture()
