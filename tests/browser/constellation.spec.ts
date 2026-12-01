@@ -83,3 +83,64 @@ test('the archive stays available when a featured Memory is missing or the home 
   await archive.tap()
   await expect(page.getByRole('article').first()).toBeVisible()
 })
+
+test('a keyboard or touch selection opens its photo Memory and Back restores the same star', async ({ browser, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  constellationFixture(`
+    with photos as (
+      select m.id, p.message_id as item, pe.display_name
+      from public.photos p join public.memories m on m.id = p.memory_id
+      join public.chats c on c.id = m.chat_id
+      join public.people pe on pe.id = p.person_id
+      where c.name = 'Kaş Tatili'
+    ), refs as (
+      select display_name, jsonb_build_object('kind', 'photo', 'memory', id, 'item', item) as star from photos
+    )
+    select vault.create_secret(jsonb_build_object(
+      'featured', (select star from refs where display_name = 'Karpuz'),
+      'stars', jsonb_build_array(
+        (select star from refs where display_name = 'Fıstık'),
+        (select star from refs where display_name = 'Limon'),
+        (select star from refs where display_name = 'Limon')
+      )
+    )::text, 'ezeli_constellation')
+  `)
+  await page.goto(addPerson(fruit('Erik')))
+  const group = page.getByRole('group', { name: 'Memory stars' })
+  const stars = group.getByRole('button')
+  await expect(stars).toHaveCount(2)
+  await expect(stars.first()).toHaveAccessibleName(/Fıstık/)
+  await expect(page.getByRole('img', { name: 'Photo sent by Karpuz' })).toBeVisible()
+
+  const wide = await openWide(browser, addPerson(fruit('Ayva')), { locale: 'tr-TR' })
+  try {
+    const wideStars = wide.page.getByRole('group', { name: 'Anı yıldızları' }).getByRole('button')
+    await expect(wideStars.first()).toHaveAccessibleName(/Fıstık gönderdi · 15 Tem 2023/)
+    await expect(wideStars.first()).toBeInViewport()
+    await expect(wide.page.getByRole('link', { name: 'Tüm anılar', exact: true })).toBeInViewport()
+    await expectNoSidewaysScroll(wide.page)
+  } finally {
+    await wide.context.close()
+  }
+
+  const limon = stars.filter({ hasText: 'Limon' })
+  await limon.focus()
+  await page.keyboard.press('Enter')
+  await expect(limon).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('status')).toContainText('Photo sent by Limon')
+  await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+  await page.getByRole('link', { name: 'Open memory' }).click()
+  await expect(page.getByRole('heading', { name: 'Friday, July 14, 2023' })).toBeVisible()
+  await expect(page.getByRole('figure').getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+  await page.goBack()
+  await expect(limon).toBeFocused()
+  await expect(page.getByRole('img', { name: 'Photo sent by Limon' })).toBeVisible()
+
+  await stars.first().tap()
+  await expect(page.getByRole('img', { name: 'Photo sent by Fıstık' })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.reload()
+  await expect(page.getByRole('img', { name: 'Photo sent by Karpuz' })).toBeVisible()
+  await page.getByRole('link', { name: 'All memories', exact: true }).tap()
+  await expect(page).toHaveURL(/\/memories$/)
+})

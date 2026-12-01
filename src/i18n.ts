@@ -31,6 +31,8 @@ const en = {
   constellationFirst: 'Memory',
   constellationSecond: 'Constellation',
   constellationEmpty: 'No featured memory',
+  constellationStars: 'Memory stars',
+  constellationStar: (number: string) => `Star ${number}`,
   openMemory: 'Open memory',
   conversation: 'Conversation',
   earlierMemory: 'Earlier memory',
@@ -131,6 +133,8 @@ const tr: Labels = {
   constellationFirst: 'Anı',
   constellationSecond: 'Takımyıldızı',
   constellationEmpty: 'Öne çıkan anı yok',
+  constellationStars: 'Anı yıldızları',
+  constellationStar: (number: string) => `${number}. yıldız`,
   openMemory: 'Anıyı aç',
   conversation: 'Konuşma',
   earlierMemory: 'Önceki anı',
@@ -228,9 +232,10 @@ export const getLanguage = () => language
 // Every date and every list of names the app writes goes through here, so the language switch
 // (issue 9) has one place to reach. `zone` is the time zone of the chat the date comes from: a
 // memory is on the day it was sent there, wherever the reader is.
-export function formatDate(lang: Language, moment: string | number | Date, zone: string): string {
-  const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: zone }
-  return new Intl.DateTimeFormat(lang, options).format(new Date(moment))
+export function formatDate(lang: Language, moment: string | number | Date, zone: string, short = false): string {
+  const options: Intl.DateTimeFormatOptions = { day: 'numeric', year: 'numeric', timeZone: zone }
+  const style = short ? { month: 'short' as const } : { month: 'long' as const, weekday: 'long' as const }
+  return new Intl.DateTimeFormat(lang, { ...options, ...style }).format(new Date(moment))
 }
 
 // A date and time in the app's language, using the supplied zone or the reader's device zone.

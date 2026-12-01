@@ -52,11 +52,19 @@ export const cameFrom = (): From | null => (history.state as { from?: From } | n
 const searchJumps = new Map<string, SearchJump>()
 export const searchJump = () => searchJumps.get(history.state?.searchJump)
 
-export function navigate(path: string, options: { replace?: boolean; from?: From; jump?: SearchJump } = {}) {
+export const restoredConstellationItem = (): string | undefined =>
+  lastWasPop ? history.state?.constellationItem ?? undefined : undefined
+
+type Navigation = { replace?: boolean; from?: From; jump?: SearchJump; constellationItem?: string | null }
+
+export function navigate(path: string, options: Navigation = {}) {
   lastWasPop = false
   const from = options.from ?? (options.replace ? cameFrom() : null)
   if (options.replace) history.replaceState({ depth: depth(), from }, '', path)
   else {
+    if (options.constellationItem !== undefined) {
+      history.replaceState({ ...history.state, constellationItem: options.constellationItem }, '')
+    }
     const searchJump = options.jump ? crypto.randomUUID() : undefined
     if (searchJump) searchJumps.set(searchJump, options.jump!)
     // Only an opaque key goes in browser history. The signed-in screen keeps the camera in memory.
@@ -86,10 +94,10 @@ export function pushLayer() {
 if ((history.state as { layer?: boolean } | null)?.layer) history.back()
 
 // Leave modified clicks to the browser.
-export const follow = (path: string, from?: From) => (event: MouseEvent) => {
+export const follow = (path: string, from?: From, options?: Pick<Navigation, 'constellationItem'>) => (event: MouseEvent) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
-  navigate(path, { from })
+  navigate(path, { ...options, from })
 }
 
 export function goBack(fallback: string) {
