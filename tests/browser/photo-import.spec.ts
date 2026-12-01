@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide, ownerCommand } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, openWide, ownerCommand, timelineLink } from './support.ts'
 
 test.use({ locale: 'en-US', timezoneId: 'Europe/Amsterdam' })
 
@@ -42,7 +42,7 @@ test('a friend can retry a photo import and open the resulting memory', async ({
   await expect(page.getByText('Pine Grove')).toBeVisible()
   await expect(page.getByText(caption)).toBeVisible()
 
-  const friend = await openWide(browser, addPerson(fruit('Karpuz')))
+  const friend = await openWide(browser, timelineLink(addPerson(fruit('Karpuz'))))
   try {
     const card = friend.page.getByRole('article').first()
     await expect(card.getByText(/June 12, 2099/)).toBeVisible()
@@ -150,7 +150,7 @@ test('a standalone photo appears on the globe only after publication and disappe
     await save.click()
     const address = await page.getByRole('link', { name, exact: true }).getAttribute('href')
 
-    await friend.page.goto('/')
+    await friend.page.goto('/memories')
     await expect(friend.page.getByRole('article').filter({ hasText: /June 12, 2097/ })).toHaveCount(1)
     const located = friend.page.waitForResponse((response) => response.url().includes('/rest/v1/located_photos?'))
     await friend.page.getByRole('link', { name: 'Globe', exact: true }).click()

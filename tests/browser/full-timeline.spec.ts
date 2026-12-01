@@ -5,7 +5,7 @@
 // photo has a caption. Nothing here counts the memories of the others, so a new fixture elsewhere
 // changes nothing.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, commentCount, counts, fruit, ownerCommand, photoCount, quotedLine } from './support.ts'
+import { addPerson, commentCount, counts, fruit, ownerCommand, photoCount, quotedLine, timelineLink } from './support.ts'
 
 const fixtures = 'tests/fixtures/whatsapp-iphone'
 const memories = (page: Page) => page.getByRole('article')
@@ -21,7 +21,7 @@ test.beforeAll(() => {
 })
 
 async function openTimeline(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
+  await page.goto(timelineLink(addPerson(fruit('Karpuz'))))
   await expect(memories(page).first()).toBeVisible()
 }
 

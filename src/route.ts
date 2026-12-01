@@ -2,13 +2,15 @@ import type { SearchJump } from './searchMatch.tsx'
 import { type MouseEvent, useSyncExternalStore } from 'react'
 
 // Memory URLs use lasting keys. The host must serve index.html for app routes.
-export type Route = { name: 'timeline' } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' }
+export type Route = { name: 'home' } | { name: 'timeline' } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' }
 
+export const timelinePath = '/memories'
 export const globePath = '/globe'
 export const memoryPath = (key: string) => `/m/${encodeURIComponent(key)}`
 export const personPath = (id: string) => `/p/${encodeURIComponent(id)}`
 
 export function parse(pathname: string): Route {
+  if (pathname === '/') return { name: 'home' }
   if (/^\/people\/?$/.test(pathname)) return { name: 'people' }
   if (/^\/search\/?$/.test(pathname)) return { name: 'search' }
   if (/^\/globe\/?$/.test(pathname)) return { name: 'globe' }
@@ -59,7 +61,7 @@ export function navigate(path: string, options: { replace?: boolean; from?: From
     if (searchJump) searchJumps.set(searchJump, options.jump!)
     // Only an opaque key goes in browser history. The signed-in screen keeps the camera in memory.
     const globeEntry = path === globePath ? crypto.getRandomValues(new Uint32Array(4)).join('-') : undefined
-    history.pushState({ depth: depth() + 1, from, searchJump, openingPhoto: from?.photo, globeEntry }, '', path)
+    history.pushState({ depth: depth() + 1, from, searchJump, openingPhoto: from?.path === globePath ? from.photo : undefined, globeEntry }, '', path)
   }
   window.dispatchEvent(new Event(CHANGED))
 }
@@ -94,7 +96,7 @@ export function goBack(fallback: string) {
   if (depth() > 0) history.back()
   else navigate(fallback)
 }
-export const toTimeline = () => goBack('/')
+export const toTimeline = () => goBack(timelinePath)
 
 function subscribe(listener: () => void) {
   window.addEventListener('popstate', listener)

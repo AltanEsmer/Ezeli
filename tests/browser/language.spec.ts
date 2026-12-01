@@ -1,7 +1,7 @@
 // The language switch, as a friend uses it, on the memories the real import saved (import.setup.ts).
 import { type Browser, type Page, expect, test } from '@playwright/test'
 import { type Language, labels } from '../../src/i18n.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, sentBy } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, sentBy, timelineLink } from './support.ts'
 
 const memories = (page: Page) => page.getByRole('article')
 const names = { tr: 'Türkçe', en: 'English' }
@@ -61,7 +61,7 @@ for (const language of ['en', 'tr'] as const) {
     test('shows no label of the other language', async ({ browser: browserType }) => {
       const { context, page } = await device(browserType, locale)
       // An owner, so the owner stamp is on the menu that is walked.
-      await page.goto(addPerson(fruit('Karpuz'), { owner: true }))
+      await page.goto(timelineLink(addPerson(fruit('Karpuz'), { owner: true })))
       await expect(memories(page).first()).toBeVisible()
       await choose(page, browser, language)
       await page.keyboard.press('Escape')
@@ -96,7 +96,7 @@ for (const language of ['en', 'tr'] as const) {
       await expect(page.getByRole('heading', { name: labels[language].failedTitle })).toBeVisible()
       await expectOnly(page, language)
       await page.unroute(/\/rest\/v1\/rpc\/search_memories/)
-      await page.goto('/')
+      await page.goto('/memories')
       await expect(memories(page).first()).toBeVisible()
       // The people page, a person's page and one that is not there.
       await page.getByRole('link', { name: labels[language].people }).click()
@@ -120,7 +120,7 @@ for (const language of ['en', 'tr'] as const) {
       await expect(page.getByRole('heading', { name: labels[language].noPeople })).toBeVisible()
       await expectOnly(page, language)
       await page.unroute(/\/rpc\/people_page/)
-      await page.goto('/')
+      await page.goto('/memories')
       await expect(memories(page).first()).toBeVisible()
       // The timeline when it cannot load, and when it is empty.
       // (A network failure would be retried by the client for several seconds; a refusal is not.)
@@ -152,7 +152,7 @@ for (const language of ['en', 'tr'] as const) {
       await expectOnly(page, language)
 
       await page.route('**/auth/v1/token*', (route) => route.abort('connectionfailed'))
-      await page.goto(addPerson(fruit('Limon')))
+      await page.goto(timelineLink(addPerson(fruit('Limon'))))
       await expect(page.getByRole('heading', { name: labels[language].failedTitle })).toBeVisible()
       await expectOnly(page, language)
     })
@@ -161,7 +161,7 @@ for (const language of ['en', 'tr'] as const) {
 
 test.describe('switching', () => {
   test('changes every label and every date at once, with no reload', async ({ page }) => {
-    await page.goto(addPerson(fruit('Çilek')))
+    await page.goto(timelineLink(addPerson(fruit('Çilek'))))
     await expect(memories(page).first()).toBeVisible()
     await expect(memories(page).getByRole('heading')).toHaveText(['Saturday, July 15, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023', 'Sunday, January 22, 2023'])
     await page.evaluate(() => ((window as unknown as { stillHere: boolean }).stillHere = true))
@@ -187,12 +187,12 @@ test.describe('switching', () => {
   test('is remembered for the person, also on another device, and beats the browser', async ({ browser }) => {
     const link = addPerson(fruit('Fıstık'))
     const first = await device(browser, 'en-US')
-    await first.page.goto(link)
+    await first.page.goto(timelineLink(link))
     await choose(first.page, 'en', 'tr')
     await expect(first.page.getByRole('dialog', { name: 'Menü' })).toBeVisible()
 
     const second = await device(browser, 'en-US')
-    await second.page.goto(link)
+    await second.page.goto(timelineLink(link))
 
     await expect(memories(second.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
     await expectOnly(second.page, 'tr')
@@ -204,12 +204,12 @@ test.describe('switching', () => {
 
   test('follows the browser for a person who has not chosen, and another person is not affected', async ({ browser }) => {
     const chooser = await device(browser, 'en-US')
-    await chooser.page.goto(addPerson(fruit('Karpuz')))
+    await chooser.page.goto(timelineLink(addPerson(fruit('Karpuz'))))
     await choose(chooser.page, 'en', 'tr')
     await expect(chooser.page.getByRole('dialog', { name: 'Menü' })).toBeVisible()
 
     const other = await device(browser, 'tr-TR')
-    await other.page.goto(addPerson(fruit('Limon')))
+    await other.page.goto(timelineLink(addPerson(fruit('Limon'))))
 
     await expect(memories(other.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
     await chooser.context.close()
@@ -218,7 +218,7 @@ test.describe('switching', () => {
 
   test('a person signing out is shown the private page in the browser’s language again', async ({ browser }) => {
     const { context, page } = await device(browser, 'en-US')
-    await page.goto(addPerson(fruit('Limon')))
+    await page.goto(timelineLink(addPerson(fruit('Limon'))))
     await choose(page, 'en', 'tr')
 
     await page.getByRole('dialog', { name: 'Menü' }).getByRole('button', { name: 'Bu cihazdan çık' }).click()
@@ -232,7 +232,7 @@ test.describe('saving the choice', () => {
   test('two quick taps end with the last tapped language, on the screen and on the next load', async ({ browser }) => {
     const { context, page } = await device(browser, 'en-US')
     const link = addPerson(fruit('Limon'))
-    await page.goto(link)
+    await page.goto(timelineLink(link))
     await expect(memories(page).first()).toBeVisible()
     // The first save is slow: it would reach the server last.
     let calls = 0
@@ -254,7 +254,7 @@ test.describe('saving the choice', () => {
     await expect(page.getByRole('button', { name: /^Menu/ })).toBeVisible()
     await expectOnly(page, 'en')
     const other = await device(browser, 'tr-TR')
-    await other.page.goto(link)
+    await other.page.goto(timelineLink(link))
     // A Turkish browser, but the stored choice is the last tap: English.
     await expect(other.page.getByRole('button', { name: /^Menu/ })).toBeVisible()
     await expectOnly(other.page, 'en')
@@ -264,7 +264,7 @@ test.describe('saving the choice', () => {
 
   test('tells the friend in one line, in the current language, when it cannot be saved', async ({ browser }) => {
     const { context, page } = await device(browser, 'en-US')
-    await page.goto(addPerson(fruit('Limon')))
+    await page.goto(timelineLink(addPerson(fruit('Limon'))))
     await expect(memories(page).first()).toBeVisible()
     await page.route(/\/rpc\/set_my_language/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
 
@@ -282,7 +282,7 @@ test.describe('what the app may write about a person', () => {
   async function signedIn(browser: Browser) {
     const { context, page } = await device(browser, 'en-US')
     const name = fruit('Karpuz')
-    await page.goto(addPerson(name))
+    await page.goto(timelineLink(addPerson(name)))
     await expect(memories(page).first()).toBeVisible()
     const token = await page.evaluate(() => {
       const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'))!

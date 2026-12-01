@@ -5,14 +5,16 @@ import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
 import { type MemoryDetail, useMemory } from './memory.ts'
 import type { Person } from './session.ts'
-import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, pushLayer, searchJump, takeOpeningPhoto, viewed } from './route.ts'
+import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, pushLayer, searchJump, takeOpeningPhoto, timelinePath, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
+
+const constellationLabel = () => `${t.constellationFirst} ${t.constellationSecond}`
 
 export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: string; person: Person; onSessionLost: () => void }) {
   const { state, reload, relink } = useMemory(memoryKey)
   useEffect(() => {
-    viewed(memoryKey)
+    if (cameFrom()?.path !== '/') viewed(memoryKey)
     window.scrollTo(0, 0)
   }, [memoryKey])
 
@@ -24,6 +26,7 @@ export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: st
   if (state.status === 'loading' || state.status === 'gone') return <div aria-busy="true" aria-label={t.loading} />
   if (state.status !== 'ready') {
     const missing = state.status === 'missing'
+    const fromHome = cameFrom()?.path === '/'
     return (
       <div className="notice">
         <p className="brand">Ezeli</p>
@@ -34,8 +37,8 @@ export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: st
             {t.retry}
           </button>
         )}
-        <button className="btn" onClick={() => goBack('/')}>
-          {t.allMemories}
+        <button className="btn" onClick={() => goBack(fromHome ? '/' : timelinePath)}>
+          {fromHome ? constellationLabel() : t.allMemories}
         </button>
       </div>
     )
@@ -99,9 +102,9 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
   return (
     <div className="mem">
       <div className="mem-left">
-        <button className="mem-back" onClick={() => goBack(from?.path ?? '/')}>
+        <button className="mem-back" onClick={() => goBack(from?.path ?? timelinePath)}>
           <span aria-hidden="true">← </span>
-          {from?.path === globePath ? t.globe : from?.name ?? t.allMemories}
+          {from?.path === '/' ? constellationLabel() : from?.path === globePath ? t.globe : from?.name ?? t.allMemories}
         </button>
         <figure className="mem-stage">
           <button className="mem-shot" style={wide ? undefined : { aspectRatio: shape }} aria-label={t.openPhoto(String(selected + 1))} onClick={() => show(selected)}>
