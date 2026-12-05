@@ -7,13 +7,12 @@ import { supabase } from './supabase.ts'
 type Choice = { id: string; name: string }
 type Question = { play: string; id: string; quote: string; memory: string; author: string; choices: Choice[] }
 export type Playthrough = { guesses: Map<string, string>; reveal: string | null }
-
 function named(label: (name: string) => string, name: string) {
   const [before, after] = label('\0').split('\0')
   return <>{before}<span lang="tr">{name}</span>{after}</>
 }
 export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthrough; onSessionLost: () => void }) {
-  const [questions, setQuestions] = useState<Question[] | false>()
+  const [response, setResponse] = useState<{ request: number; questions: Question[] | false }>()
   const [requestNumber, refresh] = useReducer((n: number) => n + 1, 0)
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
@@ -21,10 +20,11 @@ export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthr
     void supabase.rpc('quote_questions').abortSignal(request.signal).then(({ data, error, status }) => {
       if (request.signal.aborted) return
       if (status === 401 || (!error && !data)) return onSessionLost()
-      setQuestions(error ? false : data.questions)
+      setResponse({ request: requestNumber, questions: error ? false : data.questions })
     })
     return () => request.abort()
   }, [onSessionLost, requestNumber])
+  const questions = response?.request === requestNumber ? response.questions : undefined
   const game = questions || []
   const question = game.find((q) => q.play === playthrough.reveal) ?? game.find((q) => !playthrough.guesses.has(q.play))
   const chosen = question?.choices.find(({ id }) => id === playthrough.guesses.get(question.play))
@@ -47,7 +47,7 @@ export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthr
         {chosen && author && <>
           <p role="status">{named(t.quoteReveal, author.name)} {named(t.quoteGuess, chosen.name)}</p>
           <MemoryLink question={question} label={t.quoteOpenMemory} />
-          <button className="btn" onClick={() => { playthrough.reveal = null; redraw() }}>{t.quoteContinue}</button>
+          <button className="btn" onClick={() => { playthrough.reveal = null; refresh() }}>{t.quoteContinue}</button>
         </>}
       </> : game.length > 0 ? <>
         <p role="status">{t.quoteScore(`${game.filter((q) => playthrough.guesses.get(q.play) === q.author).length} / ${game.length}`)}</p>

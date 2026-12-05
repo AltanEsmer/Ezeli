@@ -47,6 +47,7 @@ export default defineConfig({
     { name: 'clip-hiding', testMatch: 'clip-hiding.spec.ts', dependencies: ['clips'] },
     { name: 'quote-game', testMatch: 'quote-game.spec.ts', dependencies: ['clip-hiding'] },
     { name: 'three-quotes', testMatch: 'three-quotes.spec.ts', dependencies: ['quote-game'] },
+    { name: 'quote-visibility', testMatch: 'quote-visibility.spec.ts', dependencies: ['three-quotes'] },
   ],
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',
