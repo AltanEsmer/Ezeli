@@ -3,7 +3,7 @@
 // numbered; `show` removes a mark. The numbers are printed to the owner's terminal only.
 import { adminClient, type Db } from './supabase.ts'
 import { applyMarks, codeKey, codeOf, kindOf, loadMarks, matched, photoMatch, storedThings, type Kind } from './import/marks.ts'
-import { chunks } from './import/regroup.ts'
+import { chunks, pages, type StoredMessage } from './import/regroup.ts'
 import { createInterface } from 'node:readline'
 import { Stop } from './import/stop.ts'
 
@@ -30,7 +30,7 @@ export function keyOf(address: string): string {
 }
 
 // One plain line for a failed command, never a stack trace.
-async function plain(work: () => Promise<number>): Promise<number> {
+export async function plain(work: () => Promise<number>): Promise<number> {
   try {
     return await work()
   } catch (error) {
@@ -39,18 +39,19 @@ async function plain(work: () => Promise<number>): Promise<number> {
   }
 }
 
-async function find(db: Db, address: string): Promise<Found> {
+export async function findMemory(db: Db, address: string): Promise<Found> {
   const key = keyOf(address)
   if (!key) throw new Stop(USAGE)
   const memory = await db.from('memories').select('id, key, at, chats(id, key, name, timezone)').eq('key', key).maybeSingle()
   if (memory.error) throw memory.error
   if (!memory.data) throw new Stop('No memory has that address.')
-  const messages = await db.from('messages').select('key, at, seq, text, media_kind, clip_path, clip_source, clip_digest, people(id, display_name, slug)').eq('memory_id', memory.data.id).order('at').order('seq').order('key')
-  if (messages.error) throw messages.error
-  const items = messages.data.map((m, index) => {
-    const person = m.people as unknown as { id: string; display_name: string; slug: string | null }
-    return { n: index + 1, key: m.key, kind: m.media_kind, by: person.display_name, slug: person.slug ?? person.id, at: m.at, text: m.text, clip: Boolean(m.clip_path), clipSource: m.clip_source, clipDigest: m.clip_digest }
-  })
+  type Message = Pick<StoredMessage, 'key' | 'at' | 'text' | 'media_kind' | 'clip_path' | 'clip_source' | 'clip_digest' | 'people'>
+  const messages = db.from('messages').select('key, at, text, media_kind, clip_path, clip_source, clip_digest, people(id, display_name, slug)').eq('memory_id', memory.data.id).order('at').order('seq').order('key')
+  const rows = await pages<Message>((from, to) => messages.range(from, to))
+  const items = rows.map((m, index) => ({
+    n: index + 1, key: m.key, kind: m.media_kind, by: m.people.display_name, slug: m.people.slug ?? m.people.id,
+    at: m.at, text: m.text, clip: Boolean(m.clip_path), clipSource: m.clip_source, clipDigest: m.clip_digest,
+  }))
   return { memory: memory.data, chat: memory.data.chats as unknown as Found['chat'], items }
 }
 
@@ -61,7 +62,7 @@ const kindName = (kind: Kind) => (kind === 'photo' ? 'photo' : kind === 'text' ?
 export const runList = (args: string[]) =>
   plain(async () => {
     if (args.length !== 1) throw new Stop(USAGE)
-    const found = await find(adminClient(), args[0]!)
+    const found = await findMemory(adminClient(), args[0]!)
     console.log(`${new Intl.DateTimeFormat('en-GB', { timeZone: found.chat.timezone, dateStyle: 'full' }).format(new Date(found.memory.at))} (${found.chat.name})`)
     for (const item of found.items) {
       const what = item.kind === 'photo' ? '[Photo]' : item.kind ? `[${item.kind}]` : item.text.replace(/\s+/g, ' ').slice(0, 80)
@@ -87,7 +88,7 @@ export const runHide = (args: string[]) =>
     const [address, code, ...rest] = args.filter((arg) => arg !== '--yes')
     if (!address || rest.length > 0 || (code !== undefined && !/^[0-9a-f]{4,32}$/.test(code))) throw new Stop(USAGE)
     const db = adminClient()
-    const found = await find(db, address)
+    const found = await findMemory(db, address)
     const chosen = code === undefined ? found.items : found.items.filter((item) => codeKey(item.key).startsWith(code))
     if (chosen.length === 0) throw new Stop(`This memory has no item with the code ${code}. List it with: pnpm ezeli memory <address>`)
     if (code !== undefined && chosen.length > 1) throw new Stop(`More than one item of this memory starts with ${code}. Give more of the code.`)

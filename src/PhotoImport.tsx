@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { t } from './i18n.ts'
 import { follow, memoryPath } from './route.ts'
-import type { Person } from './session.ts'
+import { useSessionEnded, type Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
 type Draft = { id: string; file: File }
@@ -11,10 +11,7 @@ export function PhotoImport({ person, onSessionLost }: { person: Person; onSessi
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [saved, setSaved] = useState<{ id: string; name: string }[]>([])
 
-  async function checkSession() {
-    const who = await supabase.rpc('current_person')
-    if (!who.error && !who.data[0]) onSessionLost()
-  }
+  const checkSession = useSessionEnded(onSessionLost)
 
   return (
     <section className="photo-import">

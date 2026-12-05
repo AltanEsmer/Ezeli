@@ -215,8 +215,6 @@
   }
 }
 
-/* The private page, the bad-link page and the failed page: the name, a heading, one short
-   paragraph, centred, and a button where there is something to do. */
 .notice {
   display: grid;
   align-content: center;

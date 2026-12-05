@@ -1,8 +1,11 @@
+import { ListFailure } from './Retry.tsx'
+import { Notice } from './Notice.tsx'
 import { type CSSProperties, useCallback, useEffect, useState } from 'react'
 import { formatDate, language, t } from './i18n.ts'
 import { Memories } from './Memories.tsx'
 import { Shot, useLinks } from './MemoryItem.tsx'
 import { follow, personPath, toTimeline } from './route.ts'
+import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
 
 // What `people_page` and `person_page` return, each in one request. Nothing but the display name,
@@ -23,8 +26,7 @@ function useLoad<T>(fetch: () => PromiseLike<{ data: unknown; error: unknown }>,
       const found = await fetch()
       if (found.error) return setState({ status: 'failed' })
       if (empty(found.data)) {
-        const who = await supabase.rpc('current_person')
-        if (!who.error && !who.data[0]) return onSessionLost()
+        if (await sessionGone()) return onSessionLost()
         return setState(whenEmpty === 'ready' ? { status: 'ready', value: found.data as T } : { status: 'missing' })
       }
       setState({ status: 'ready', value: found.data as T })
@@ -32,18 +34,6 @@ function useLoad<T>(fetch: () => PromiseLike<{ data: unknown; error: unknown }>,
   }, [])
   useEffect(reload, [reload])
   return { state, reload }
-}
-
-function Failed({ reload }: { reload: () => void }) {
-  return (
-    <section className="tl-note" role="alert">
-      <h2>{t.failedTitle}</h2>
-      <p>{t.failedBody}</p>
-      <button className="btn" onClick={reload}>
-        {t.retry}
-      </button>
-    </section>
-  )
 }
 
 // Everyone of the group: the name set large and a strip of the photos they sent, all at one height.
@@ -62,7 +52,7 @@ export function PeoplePage({ onSessionLost }: { onSessionLost: () => void }) {
   return (
     <div className="pp">
       <h1>{t.people}</h1>
-      {state.status === 'failed' && <Failed reload={reload} />}
+      {state.status === 'failed' && <ListFailure retry={reload} />}
       {state.status === 'ready' && people.length === 0 && (
         <section className="tl-note">
           <h2>{t.noPeople}</h2>
@@ -111,18 +101,11 @@ export function PersonPage({ id, onSessionLost }: { id: string; onSessionLost: (
   }, [id])
 
   if (state.status === 'loading') return <div aria-busy="true" aria-label={t.loading} />
-  if (state.status === 'failed') return <div className="pp"><Failed reload={reload} /></div>
+  if (state.status === 'failed') return <div className="pp"><ListFailure retry={reload} /></div>
   if (state.status === 'missing') {
-    return (
-      <div className="notice">
-        <p className="brand">Ezeli</p>
-        <h1>{t.personMissingTitle}</h1>
-        <p>{t.personMissingBody}</p>
-        <button className="btn" onClick={toTimeline}>
-          {t.allMemories}
-        </button>
-      </div>
-    )
+    return <Notice title={t.personMissingTitle} body={t.personMissingBody}>
+      <button className="btn" onClick={toTimeline}>{t.allMemories}</button>
+    </Notice>
   }
   const person = state.value
   const day = (moment: Moment) => formatDate(language, moment.at, moment.timezone)

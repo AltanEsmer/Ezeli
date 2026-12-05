@@ -2,6 +2,11 @@
 // comments (later tickets) are never translated, so they do not live here.
 const en = {
   privateTitle: 'Ezeli is private',
+  quoteGame: 'Who said it?',
+  quoteUnavailable: 'This game is no longer available.',
+  quoteReveal: (author: string) => `${author} wrote this.`,
+  quoteGuess: (guess: string) => `You guessed ${guess}.`,
+  quoteOpenMemory: 'Open memory',
   privateBody: 'This place is only for our friends. Ask an owner for your personal link.',
   privateMemoryBody: 'Open your personal link first. After that, this address will work.',
   badLinkTitle: 'This link does not work',
@@ -98,6 +103,11 @@ export type Labels = typeof en
 
 const tr: Labels = {
   privateTitle: 'Ezeli özel',
+  quoteGame: 'Kim söyledi?',
+  quoteUnavailable: 'Bu oyun artık mevcut değil.',
+  quoteReveal: (author: string) => `Bunu ${author} yazdı.`,
+  quoteGuess: (guess: string) => `Tahminin: ${guess}.`,
+  quoteOpenMemory: 'Anıyı aç',
   privateBody: 'Burası sadece arkadaşlarımız için. Kişisel bağlantın için sahiplerden birine yaz.',
   privateMemoryBody: 'Önce kişisel bağlantını aç. Ondan sonra bu adres çalışacak.',
   badLinkTitle: 'Bu bağlantı çalışmıyor',

@@ -1,11 +1,13 @@
+import { Retry } from './Retry.tsx'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Language, formatDate, formatDateTime, formatNameParts, language, t } from './i18n.ts'
+import { Notice } from './Notice.tsx'
 import { Comments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
 import { type MemoryDetail, useMemory } from './memory.ts'
 import type { Person } from './session.ts'
-import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, pushLayer, searchJump, takeOpeningPhoto, viewed } from './route.ts'
+import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
@@ -24,27 +26,16 @@ export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: st
   if (state.status === 'loading' || state.status === 'gone') return <div aria-busy="true" aria-label={t.loading} />
   if (state.status !== 'ready') {
     const missing = state.status === 'missing'
-    return (
-      <div className="notice">
-        <p className="brand">Ezeli</p>
-        <h1>{missing ? t.memoryMissingTitle : t.failedTitle}</h1>
-        <p>{missing ? t.memoryMissingBody : t.failedBody}</p>
-        {!missing && (
-          <button className="btn" onClick={reload}>
-            {t.retry}
-          </button>
-        )}
-        <button className="btn" onClick={() => goBack('/')}>
-          {t.allMemories}
-        </button>
-      </div>
-    )
+    return <Notice title={missing ? t.memoryMissingTitle : t.failedTitle} body={missing ? t.memoryMissingBody : t.failedBody}>
+      {!missing && <Retry onClick={reload} />}
+      <button className="btn" onClick={() => goBack('/')}>{t.allMemories}</button>
+    </Notice>
   }
   return <Memory memory={state.memory} memoryKey={memoryKey} person={person} onSessionLost={onSessionLost} links={state.links} relink={relink} />
 }
 
 function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; relink: () => Promise<boolean> }) {
-  const [jump] = useState(searchJump)
+  const [jump] = useState(conversationJump)
   const wide = useWide()
   const from = cameFrom()
   const [selected, setSelected] = useState(() => Math.max(0, memory.photos.findIndex((photo) => photo.message === from?.photo)))
@@ -101,7 +92,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
       <div className="mem-left">
         <button className="mem-back" onClick={() => goBack(from?.path ?? '/')}>
           <span aria-hidden="true">← </span>
-          {from?.path === globePath ? t.globe : from?.name ?? t.allMemories}
+          {from?.path === globePath ? t.globe : from?.path === quotePath ? t.quoteGame : from?.name ?? t.allMemories}
         </button>
         <figure className="mem-stage">
           <button className="mem-shot" style={wide ? undefined : { aspectRatio: shape }} aria-label={t.openPhoto(String(selected + 1))} onClick={() => show(selected)}>

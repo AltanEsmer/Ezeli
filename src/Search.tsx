@@ -1,9 +1,11 @@
+import { ListFailure, PageStatus } from './Retry.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { language, t } from './i18n.ts'
 import { type Group, ChunkView } from './Memories.tsx'
 import { ListName, SearchQuery, useNear } from './MemoryItem.tsx'
 import type { Chunk, MemoryCard } from './memories.ts'
 import { takeReturnKeys } from './route.ts'
+import { useSessionEnded } from './session.ts'
 import { supabase } from './supabase.ts'
 
 const PAGE = 20
@@ -76,15 +78,7 @@ export function Search({ onSessionLost }: { onSessionLost: () => void }) {
     [],
   )
 
-  // An empty answer may be the end of the session (a replaced link shows nothing), not "no results".
-  const sessionEnded = useCallback(async () => {
-    const who = await supabase.rpc('current_person')
-    if (!who.error && !who.data[0]) {
-      onSessionLost()
-      return true
-    }
-    return false
-  }, [onSessionLost])
+  const sessionEnded = useSessionEnded(onSessionLost)
 
   const run = useCallback(
     async (typed: string, force = false, pages = 1) => {
@@ -174,15 +168,7 @@ export function Search({ onSessionLost }: { onSessionLost: () => void }) {
         {ready?.cut && <p>{t.searchCut}</p>}
       </div>
 
-      {state.status === 'failed' && (
-        <section className="tl-note" role="alert">
-          <h2>{t.failedTitle}</h2>
-          <p>{t.failedBody}</p>
-          <button className="btn" onClick={() => void run(text, true)}>
-            {t.retry}
-          </button>
-        </section>
-      )}
+      {state.status === 'failed' && <ListFailure retry={() => void run(text, true)} />}
       {ready && ready.chunks.length === 0 && (
         <section className="tl-note">
           <h2>{t.nothingFound}</h2>
@@ -233,15 +219,7 @@ function Results(props: { chunks: Chunk[]; more: boolean; busy: boolean; failed:
         <ChunkView key={chunk.id} chunk={chunk} groups={groups} heights={heights.current} lang={language} />
       ))}
       <div ref={end} className="tl-end">
-        {busy && <p role="status">{t.loading}</p>}
-        {failed && (
-          <div role="alert">
-            <p>{t.failedTitle}</p>
-            <button className="btn" onClick={onMore}>
-              {t.retry}
-            </button>
-          </div>
-        )}
+        <PageStatus busy={busy} failed={failed} retry={onMore} />
       </div>
     </>
   )
