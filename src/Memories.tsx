@@ -21,15 +21,9 @@ export function groupRows(chunks: Chunk[], headings: boolean) {
   })
 }
 
-// The memories of the timeline, newest first, under month headings that stay in view while their
-// month scrolls. The timeline holds a run of the archive and grows at both ends as the friend
-// scrolls; the list of years opens it around a month. Only the part near the screen is in the
-// page: the rest of the run keeps its height as an empty box.
-// With `person` (a lasting id) it holds only the memories that person took part in: the same
-// timeline, filtered by the database.
-// `listName` is what the memory screen calls this list in its back link (none: "All memories").
-export function Memories({ onSessionLost, person = null, listName }: { onSessionLost: () => void; person?: string | null; listName?: string }) {
-  const { timeline, reload, grow, retry, jump } = useTimeline(onSessionLost, person)
+// The archive grows as the friend scrolls. A person or month can scope the timeline.
+export function Memories({ onSessionLost, person = null, listName, month }: { onSessionLost: () => void; person?: string | null; listName?: string; month?: string }) {
+  const { timeline, reload, grow, retry, jump } = useTimeline(onSessionLost, person, month)
   const [current, setCurrent] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const heights = useRef(new Map<number, number>())
@@ -65,7 +59,7 @@ export function Memories({ onSessionLost, person = null, listName }: { onSession
 
   // The month whose heading is last above the top of the screen is the one the tabs show as open.
   useEffect(() => {
-    if (!ready) return
+    if (!ready || month) return
     let frame = 0
     const update = () => {
       frame = 0
@@ -85,7 +79,7 @@ export function Memories({ onSessionLost, person = null, listName }: { onSession
       window.removeEventListener('scroll', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [ready?.change.n])
+  }, [ready?.change.n, month])
 
   const rows = useMemo(() => groupRows(ready?.chunks ?? [], true), [ready?.chunks])
 
@@ -111,10 +105,10 @@ export function Memories({ onSessionLost, person = null, listName }: { onSession
   }
 
   return (
-    <ListName.Provider value={listName}>
+    <ListName.Provider value={month ? formatMonth(language, month) : listName}>
       <div className="tl" ref={list}>
         <End side="newer" timeline={timeline} grow={grow} retry={retry} />
-        <YearList months={timeline.months} current={current} busy={timeline.busy === 'jump'} onJump={jump} />
+        {!month && <YearList months={timeline.months} current={current} busy={timeline.busy === 'jump'} onJump={jump} />}
         {rows.map(({ chunk, groups }) => (
           <ChunkView key={chunk.id} chunk={chunk} groups={groups} heights={heights.current} lang={language} />
         ))}

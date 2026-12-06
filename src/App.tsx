@@ -43,18 +43,18 @@ function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOu
   const playthrough = useMemo<Playthrough>(() => ({ guesses: new Map(), reveal: null }), [])
   const globeViews = useMemo(() => new Map<string, GlobeView>(), [])
   // A path the app does not know is the timeline, and says so in the address bar.
-  const unknown = route.name === 'timeline' && location.pathname !== '/'
+  const unknown = route.name === 'timeline' && !route.month && location.pathname !== '/'
   useEffect(() => {
     if (unknown) navigate('/', { replace: true })
   }, [unknown])
   const place = route.name === 'quote-game' ? undefined : route.name === 'person' ? 'people' : route.name === 'memory' ? 'timeline' : route.name
-  const screen = route.name === 'memory' ? `m/${route.key}` : route.name === 'person' ? `p/${route.id}` : route.name
+  const screen = route.name === 'memory' ? `m/${route.key}` : route.name === 'person' ? `p/${route.id}` : route.name === 'timeline' && route.month ? route.month : route.name
   return (
     <Shell
       person={person} onSignOut={onSignOut} place={place} screen={screen} bare={route.name === 'memory'}
       photoImport={<PhotoImport person={person} onSessionLost={onSessionLost} />}
     >
-      {route.name === 'timeline' && <Memories onSessionLost={onSessionLost} />}
+      {route.name === 'timeline' && <Memories month={route.month} onSessionLost={onSessionLost} />}
       {route.name === 'memory' && <MemoryPage memoryKey={route.key} person={person} onSessionLost={onSessionLost} />}
       {route.name === 'quote-game' && <QuoteGame playthrough={playthrough} onSessionLost={onSessionLost} />}
       {route.name === 'search' && <Search onSessionLost={onSessionLost} />}
