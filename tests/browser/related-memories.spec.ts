@@ -1,29 +1,47 @@
 import { rmSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { makeSmallExport } from './large.ts'
 import { addPerson, fruit, ownerCommand } from './support.ts'
 
 test.use({ locale: 'en-US' })
 
-test('opens a nearby Memory from the same chat with no GPS and returns with Back', async ({ page }) => {
-  const chat = 'Paper kite picnic'
-  const folder = await makeSmallExport([
-    { when: '08.05.2002, 20:00:00', text: 'Packing paper kites' },
-    { when: '09.05.2002, 08:00:00', text: 'Flying paper kites' },
-  ])
+const runOwner = (args: string[]) => {
+  const result = ownerCommand(args)
+  expect(result.status, result.stderr).toBe(0)
+  return result.stdout
+}
+
+async function importChat(chat: string, memories: Parameters<typeof makeSmallExport>[0]) {
+  const folder = await makeSmallExport(memories)
   try {
-    const result = ownerCommand(['import', folder, '--people', 'tests/fixtures/whatsapp-iphone/people.json', '--timezone', 'UTC', '--chat', chat, '--date-order', 'day-first'])
-    expect(result.status, result.stderr).toBe(0)
+    runOwner(['import', folder, '--people', 'tests/fixtures/whatsapp-iphone/people.json', '--timezone', 'UTC', '--chat', chat, '--date-order', 'day-first'])
   } finally {
     rmSync(folder, { force: true, recursive: true })
   }
+}
+
+async function search(page: Page, query: string) {
+  await page.getByRole('link', { name: 'Search', exact: true }).click()
+  await page.getByRole('searchbox').fill(query)
+  await page.getByRole('searchbox').press('Enter')
+}
+
+const cardLink = (page: Page, caption: string) => page.getByRole('article').filter({ hasText: caption }).getByRole('link')
+const relatedMemories = (page: Page) => page.getByRole('region', { name: 'Related memories' })
+
+test('opens a nearby Memory from the same chat with no GPS and returns with Back', async ({ page }) => {
+  const chat = 'Paper kite picnic'
+  await importChat(chat, [
+    { when: '08.05.2002, 20:00:00', text: 'Packing paper kites' },
+    { when: '09.05.2002, 08:00:00', text: 'Flying paper kites' },
+  ])
 
   await page.goto(addPerson(fruit('Peach')))
-  const startingMemory = page.getByRole('article').filter({ hasText: 'Packing paper kites' })
-  await startingMemory.getByRole('link').click()
+  await search(page, 'Packing paper kites')
+  await cardLink(page, 'Packing paper kites').click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday, May 8, 2002')
   const origin = page.url()
-  const related = page.getByRole('region', { name: 'Related memories' })
+  const related = relatedMemories(page)
   await expect(related.getByRole('heading', { name: 'Related memories' })).toBeVisible()
   const nearby = related.getByRole('link')
   await expect(nearby).toHaveCount(1)
@@ -33,7 +51,85 @@ test('opens a nearby Memory from the same chat with no GPS and returns with Back
   await nearby.click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thursday, May 9, 2002')
   await expect(page.getByRole('region', { name: 'Conversation' }).getByText('Flying paper kites')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Earlier memory' })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(origin)
   await expect(nearby).toContainText('May 9, 2002')
+  await expect(page.getByRole('link', { name: 'Later memory' })).toBeVisible()
+
+  await page.goBack()
+  await page.getByRole('button', { name: /^Menu/ }).click()
+  const savedLanguage = page.waitForResponse((response) => response.url().includes('/rpc/set_my_language'))
+  await page.getByRole('button', { name: 'Türkçe' }).click()
+  expect((await savedLanguage).ok()).toBe(true)
+  await page.goto(origin)
+  const turkish = page.getByRole('region', { name: 'Bağlantılı anılar' })
+  await expect(turkish.getByRole('heading', { name: 'Bağlantılı anılar' })).toBeVisible()
+  await expect(turkish.getByRole('link')).toContainText('Aynı sohbet, 24 saat içinde')
+  await expect(turkish.getByRole('link')).toContainText('9 May 2002')
+})
+
+test('orders and caps eligible Memories, then removes the section when only ineligible Memories remain', async ({ page }) => {
+  const source = 'Glider at dusk'
+  const close = 'Glider night flight'
+  const earlierTie = 'Glider afternoon flight'
+  const laterTie = 'Glider early flight'
+  const boundary = 'Glider previous dusk'
+  const tooLate = 'Glider just too late'
+  const hidden = 'Glider private flight'
+  const noPhoto = 'Glider without photos'
+  const otherChat = 'Glider in another chat'
+  const captions = [source, close, earlierTie, laterTie, boundary, tooLate, hidden, noPhoto, otherChat]
+  await importChat('Glider club', [
+    { when: '09.04.2003, 20:00:00', text: boundary },
+    { when: '10.04.2003, 14:00:00', text: earlierTie },
+    { when: '10.04.2003, 18:59:00', text: hidden },
+    { when: '10.04.2003, 19:29:00', text: noPhoto },
+    { when: '10.04.2003, 20:00:00', text: source },
+    { when: '10.04.2003, 22:00:00', text: close },
+    { when: '11.04.2003, 02:00:00', text: laterTie },
+    { when: '11.04.2003, 20:00:01', text: tooLate },
+  ])
+  await importChat('Another glider club', [{ when: '10.04.2003, 20:00:00', text: otherChat }])
+
+  await page.goto(addPerson(fruit('Plum')))
+  await search(page, 'Glider')
+  const paths = Object.fromEntries(await Promise.all(captions.map(async (caption) => {
+    const path = await cardLink(page, caption).getAttribute('href')
+    expect(path).toMatch(/^\/m\//)
+    return [caption, path!] as const
+  })))
+  const hide = (caption: string) => runOwner(['hide', paths[caption]!, '--yes'])
+  const photoCode = runOwner(['memory', paths[noPhoto]!]).split('\n').find((line) => line.endsWith('[Photo]'))?.trim().split(/\s+/)[0]
+  expect(photoCode).toBeTruthy()
+  runOwner(['hide', paths[noPhoto]!, photoCode!, '--yes'])
+  hide(hidden)
+
+  const links = relatedMemories(page).getByRole('link')
+  const suggestions = async (expected: string[]) => {
+    await expect(links).toHaveCount(expected.length)
+    for (const [index, path] of expected.entries()) await expect(links.nth(index)).toHaveAttribute('href', path)
+  }
+  const ties = [paths[earlierTie]!, paths[laterTie]!].sort()
+  await page.goto(paths[source]!)
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText(source)).toBeVisible()
+  await suggestions([paths[close]!, ...ties])
+
+  hide(close)
+  await page.reload()
+  await suggestions([...ties, paths[boundary]!])
+
+  for (const caption of [earlierTie, laterTie, boundary]) hide(caption)
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText(source)).toBeVisible()
+  await expect(relatedMemories(page)).toHaveCount(0)
+  for (const caption of [tooLate, otherChat]) {
+    await page.goto(paths[caption]!)
+    await expect(page.getByRole('region', { name: 'Conversation' }).getByText(caption)).toBeVisible()
+    await expect(page.getByRole('figure').getByText('Karpuz')).toBeVisible()
+  }
+  for (const caption of [hidden, noPhoto]) {
+    await page.goto(paths[caption]!)
+    await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
+  }
 })
