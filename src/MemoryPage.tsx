@@ -11,6 +11,8 @@ import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, 
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
+const relatedLabel = { same_chat: 'relatedSameChat' } as const
+
 export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: string; person: Person; onSessionLost: () => void }) {
   const { state, reload, relink } = useMemory(memoryKey)
   useEffect(() => {
@@ -102,11 +104,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
             <span>
               <span lang="tr">{named(photo.by, photo.by_id)}</span>, {formatTime(language, sentAt, memory.timezone)}
             </span>
-            {count > 1 && (
-              <span>
-                {selected + 1} / {count}
-              </span>
-            )}
+            {count > 1 && <span>{selected + 1} / {count}</span>}
           </figcaption>
         </figure>
         {count > 1 && (
@@ -125,9 +123,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
           <h1>{memory.place != null
             ? formatDateTime(language, memory.at, memory.timezone)
             : formatDate(language, memory.at, memory.timezone)}</h1>
-          <p className="mem-sub" lang="tr">
-            {memory.place || memory.chat_name}
-          </p>
+          <p className="mem-sub" lang="tr">{memory.place || memory.chat_name}</p>
           <p className="mem-sub">{t.photoCount(String(count))}</p>
           <p className="mem-sub">
             {before}
@@ -140,21 +136,21 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
 
         <Comments jump={jump?.kind === 'comment' ? jump : undefined} memoryKey={memoryKey} person={person} onSessionLost={onSessionLost} />
 
+        {!!memory.related?.length && <section className="mem-related" aria-labelledby="related-memories">
+          <h2 id="related-memories">{t.relatedMemories}</h2>
+          {memory.related.map((candidate) => {
+            const path = memoryPath(candidate.key)
+            return <a key={candidate.key} href={path} onClick={follow(path, { path: memoryPath(memoryKey), name: t.relatedMemories })}>
+              <span>
+                <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone)}</time> · <span lang="tr">{candidate.place || candidate.chat_name}</span>
+              </span>
+              <small>{t[relatedLabel[candidate.reason]]}</small>
+            </a>
+          })}
+        </section>}
         <nav className="mem-pn">
-          {memory.before ? (
-            <a href={memoryPath(memory.before)} onClick={go(memory.before)}>
-              <span aria-hidden="true">← </span>
-              {t.earlierMemory}
-            </a>
-          ) : (
-            <span />
-          )}
-          {memory.after && (
-            <a href={memoryPath(memory.after)} onClick={go(memory.after)}>
-              {t.laterMemory}
-              <span aria-hidden="true"> →</span>
-            </a>
-          )}
+          {memory.before && <a href={memoryPath(memory.before)} onClick={go(memory.before)}><span aria-hidden="true">← </span>{t.earlierMemory}</a>}
+          {memory.after && <a rel="next" href={memoryPath(memory.after)} onClick={go(memory.after)}>{t.laterMemory}<span aria-hidden="true"> →</span></a>}
         </nav>
       </div>
 
@@ -239,14 +235,11 @@ function Clip({ src, video, relink }: { src: string; video: boolean; relink: () 
   return video ? <video key={attempt} {...props} playsInline /> : <audio key={attempt} {...props} />
 }
 
-const named = (name: string, id: string | null) =>
-  id ? (
-    <a className="nm" href={personPath(id)} onClick={follow(personPath(id))}>
-      {name}
-    </a>
-  ) : (
-    name
-  )
+function named(name: string, id: string | null) {
+  if (!id) return name
+  const path = personPath(id)
+  return <a className="nm" href={path} onClick={follow(path)}>{name}</a>
+}
 
 const go = (key: string) => (event: React.MouseEvent) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return

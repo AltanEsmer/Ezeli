@@ -1,5 +1,3 @@
-// Labels in English and Turkish. A screen uses one language only. Messages and
-// comments (later tickets) are never translated, so they do not live here.
 const en = {
   privateTitle: 'Ezeli is private',
   quoteGame: 'Who said it?',
@@ -38,6 +36,8 @@ const en = {
   conversation: 'Conversation',
   earlierMemory: 'Earlier memory',
   laterMemory: 'Later memory',
+  relatedMemories: 'Related memories',
+  relatedSameChat: 'Same chat, within 24 hours',
   memoryMissingTitle: 'This memory is not here',
   memoryMissingBody: 'The address may be wrong, or the memory is not there any more.',
   photo: 'Photo',
@@ -141,6 +141,8 @@ const tr: Labels = {
   conversation: 'Konuşma',
   earlierMemory: 'Önceki anı',
   laterMemory: 'Sonraki anı',
+  relatedMemories: 'Bağlantılı anılar',
+  relatedSameChat: 'Aynı sohbet, 24 saat içinde',
   memoryMissingTitle: 'Bu anı burada yok',
   memoryMissingBody: 'Adres yanlış olabilir ya da anı artık yerinde değil.',
   photo: 'Fotoğraf',

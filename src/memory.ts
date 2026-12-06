@@ -6,6 +6,7 @@ export type MemoryDetail = {
   at: string
   chat_name: string
   place?: string | null
+  related?: { key: string; at: string; chat_name: string; place: string | null; timezone: string; reason: 'same_chat' }[]
   timezone: string
   photos: { message: string; by_id: string | null; view: string; thumb: string; width: number; height: number; by: string }[]
   messages: { id: string; by: string; by_id: string | null; at: string; text: string; clip?: string | null; kind: 'photo' | 'video' | 'gif' | 'voice' | 'document' | 'media' | null }[]
@@ -13,7 +14,7 @@ export type MemoryDetail = {
   after: string | null
 }
 
-export type MemoryState =
+type MemoryState =
   | { status: 'loading' }
   | { status: 'failed' }
   | { status: 'missing' }
