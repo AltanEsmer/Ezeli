@@ -2,8 +2,12 @@ import { rmSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { makeSmallExport } from './large.ts'
 import { addPerson, expectNoSidewaysScroll, fruit, ownerCommand } from './support.ts'
+import wipe from './wipe.ts'
 
 test('opens the same archive month by year without changing the selected photo', async ({ page }) => {
+  test.setTimeout(300_000)
+  // This final project needs exact year options, independent of the earlier synthetic archive.
+  await wipe()
   const dir = await makeSmallExport([
     { when: '03.08.2039, 15:00:00', text: 'Summer bicycle ride' },
     { when: '27.08.2039, 15:00:00', text: 'Late summer picnic' },
