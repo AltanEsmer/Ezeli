@@ -1,7 +1,8 @@
 import { rmSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { createClient } from '@supabase/supabase-js'
 import { makeSmallExport } from './large.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, secretKey } from './support.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -132,4 +133,51 @@ test('orders and caps eligible Memories, then removes the section when only inel
     await page.goto(paths[caption]!)
     await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
   }
+})
+
+const owner = createClient(apiUrl, secretKey, { auth: { persistSession: false } })
+const memoryKey = (path: string) => decodeURIComponent(path.slice('/m/'.length))
+
+async function setRecordedPlace(path: string, place: string) {
+  const written = await owner.from('memories').update({ place }).eq('key', memoryKey(path)).select('id').single()
+  expect(written.error).toBeNull()
+}
+
+test('matches trimmed recorded place names across dates and chats and prefers place over date', async ({ page }) => {
+  const first = 'Umbrellas at the station'
+  const nearbyDate = 'Umbrellas return that evening'
+  const anotherYear = 'Umbrellas return in spring'
+  const otherPlace = 'Umbrellas at a different station'
+  await importChat('Umbrella outings', [
+    { when: '07.05.2006, 09:00:00', text: first },
+    { when: '07.05.2006, 17:00:00', text: nearbyDate },
+  ])
+  await importChat('Umbrella visits', [
+    { when: '17.04.2009, 09:00:00', text: anotherYear },
+    { when: '17.04.2009, 19:00:00', text: otherPlace },
+  ])
+
+  await page.goto(addPerson(fruit('Cherry')))
+  await search(page, 'Umbrellas')
+  const origin = (await cardLink(page, first).getAttribute('href'))!
+  const local = (await cardLink(page, nearbyDate).getAttribute('href'))!
+  const distant = (await cardLink(page, anotherYear).getAttribute('href'))!
+  const different = (await cardLink(page, otherPlace).getAttribute('href'))!
+  await setRecordedPlace(origin, '  Maple Station\t')
+  await setRecordedPlace(local, 'maple station')
+  await setRecordedPlace(distant, 'MAPLE STATION')
+  await setRecordedPlace(different, 'Maplé Station')
+
+  await page.goto(origin)
+  const links = relatedMemories(page).getByRole('link')
+  await expect(links).toHaveCount(2)
+  await expect(links).toContainText(['Same recorded place', 'Same recorded place'])
+  await expect(links.nth(0)).toHaveAttribute('href', local)
+  await expect(links.nth(1)).toHaveAttribute('href', distant)
+  await expect(links.nth(1)).toContainText('Apr 17, 2009')
+  await expect(links.nth(1)).toContainText('MAPLE STATION')
+  await links.nth(1).click()
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText(anotherYear)).toBeVisible()
+  await page.goBack()
+  await expect(links).toHaveCount(2)
 })
