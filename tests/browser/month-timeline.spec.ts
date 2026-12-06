@@ -26,6 +26,11 @@ test('opens the whole chat-local month and keeps it when returning from a Memory
   await page.goto(monthPath)
   await expect(month).toBeVisible()
   await expect(page.getByRole('article').first()).toContainText('Last moment')
+  await expect.poll(async () => {
+    const heading = (await month.boundingBox())!
+    const first = (await page.getByRole('article').first().boundingBox())!
+    return Math.round(heading.y + heading.height - first.y)
+  }).toBeLessThanOrEqual(0)
 
   // Scrolling into the end of the first page loads the last two Memories.
   await page.getByText('“Synthetic Memory 2”', { exact: true }).scrollIntoViewIfNeeded()

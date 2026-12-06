@@ -106,7 +106,7 @@ export function Memories({ onSessionLost, person = null, listName, month }: { on
 
   return (
     <ListName.Provider value={month ? formatMonth(language, month) : listName}>
-      <div className="tl" ref={list}>
+      <div className={month ? 'tl tl-month' : 'tl'} ref={list}>
         <End side="newer" timeline={timeline} grow={grow} retry={retry} />
         {!month && <YearList months={timeline.months} current={current} busy={timeline.busy === 'jump'} onJump={jump} />}
         {rows.map(({ chunk, groups }) => (
