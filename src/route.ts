@@ -2,10 +2,11 @@ import type { SearchJump } from './searchMatch.tsx'
 import { type MouseEvent, useSyncExternalStore } from 'react'
 
 // Memory URLs use lasting keys. The host must serve index.html for app routes.
-export type Route = { name: 'timeline' } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' } | { name: 'quote-game' }
+export type Route = { name: 'timeline'; month?: string } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' } | { name: 'quote-game' }
 
 export const quotePath = '/who-said-it'
 export const globePath = '/globe'
+export const monthPath = (month: string) => `/timeline/${month}`
 export const memoryPath = (key: string) => `/m/${encodeURIComponent(key)}`
 export const personPath = (id: string) => `/p/${encodeURIComponent(id)}`
 
@@ -15,6 +16,8 @@ export function parse(pathname: string): Route {
   if (/^\/search\/?$/.test(pathname)) return { name: 'search' }
   if (/^\/globe\/?$/.test(pathname)) return { name: 'globe' }
   if (/^\/import\/?$/.test(pathname)) return { name: 'photo-import' }
+  const month = pathname.match(/^\/timeline\/(\d{4}-(?:0[1-9]|1[0-2]))\/?$/)?.[1]
+  if (month) return { name: 'timeline', month }
   const match = pathname.match(/^\/([pm])\/([^/]+)\/?$/)
   if (!match) return { name: 'timeline' }
   let id = ''

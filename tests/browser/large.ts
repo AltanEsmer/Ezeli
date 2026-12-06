@@ -59,15 +59,19 @@ export async function makeLargeExport(): Promise<string> {
   return dir
 }
 
-// A chat of single memories, each `[clock time as written, text after the photo]`.
-export async function makeSmallExport(memories: { when: string; text: string }[]): Promise<string> {
+// A chat of memories with one or more simultaneous photos.
+export async function makeSmallExport(memories: { when: string; text: string; photos?: number }[]): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'ezeli-small-'))
   mkdirSync(dir, { recursive: true })
-  const [shot] = await pictures()
-  const lines = memories.flatMap(({ when, text }, i) => {
-    const name = `${String(i + 1).padStart(8, '0')}-PHOTO.jpg`
-    writeFileSync(join(dir, name), shot!)
-    return [`${LRM}[${when}] ${people[0]}: ${LRM}<attached: ${name}>`, `[${when}] ${people[1]}: ${text}`]
+  const shots = await pictures()
+  let file = 0
+  const lines = memories.flatMap(({ when, text, photos = 1 }) => {
+    const attachments = Array.from({ length: photos }, (_, i) => {
+      const name = `${String(++file).padStart(8, '0')}-PHOTO.jpg`
+      writeFileSync(join(dir, name), shots[i % shots.length]!)
+      return `${LRM}[${when}] ${people[0]}: ${LRM}<attached: ${name}>`
+    })
+    return [...attachments, `[${when}] ${people[1]}: ${text}`]
   })
   writeFileSync(join(dir, '_chat.txt'), `${lines.join('\n')}\n`)
   return dir
