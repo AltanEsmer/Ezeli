@@ -74,9 +74,10 @@ test('opens the same archive month by year without changing the selected photo',
   await expect(page.getByText('Diğer yıllar', { exact: true })).toBeVisible()
 
   await page.goto('/timeline/2040-07')
-  const monthLookup = page.waitForResponse((response) => response.url().includes('/rest/v1/timeline_months'))
-  await page.getByRole('article').filter({ hasText: 'The neighboring month' }).getByRole('link').click()
-  await monthLookup
+  const julyMemory = page.getByRole('article').filter({ hasText: 'The neighboring month' }).getByRole('link')
+  // Finish loading optional archive data before checking that the disclosure stays hidden.
+  await page.goto((await julyMemory.getAttribute('href'))!, { waitUntil: 'networkidle' })
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
   await expect(page.getByText('Diğer yıllar', { exact: true })).toHaveCount(0)
 })
