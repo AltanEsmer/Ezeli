@@ -10,6 +10,7 @@ language sql stable security invoker set search_path = '' as $$
     join public.memories o on o.chat_id = m.chat_id and o.id <> m.id
     join public.chats c on c.id = o.chat_id
     where m.id = p_memory_id
+      and c.app in ('whatsapp', 'discord')
       and o.at between m.at - interval '24 hours' and m.at + interval '24 hours'
       and exists (select 1 from public.photos p where p.memory_id = m.id)
       and exists (select 1 from public.photos p where p.memory_id = o.id)
