@@ -48,7 +48,7 @@ export default defineConfig({
     { name: 'quote-game', testMatch: 'quote-game.spec.ts', dependencies: ['clip-hiding'] },
     { name: 'three-quotes', testMatch: 'three-quotes.spec.ts', dependencies: ['quote-game'] },
     { name: 'quote-visibility', testMatch: 'quote-visibility.spec.ts', dependencies: ['three-quotes'] },
-    { name: 'related-memories', testMatch: 'related-memories.spec.ts', dependencies: ['quote-visibility'] },
+    { name: 'related-memories', testMatch: 'related-memories.spec.ts', dependencies: ['quote-visibility'], fullyParallel: false },
   ],
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',
