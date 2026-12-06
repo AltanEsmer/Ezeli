@@ -11,7 +11,7 @@ import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, 
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
-const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace' } as const
+const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace', nearby_photos: 'relatedNearbyPhotos' } as const
 
 export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: string; person: Person; onSessionLost: () => void }) {
   const { state, reload, relink } = useMemory(memoryKey)

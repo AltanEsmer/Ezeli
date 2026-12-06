@@ -39,6 +39,7 @@ const en = {
   relatedMemories: 'Related memories',
   relatedSameChat: 'Same chat, within 24 hours',
   relatedSamePlace: 'Same recorded place',
+  relatedNearbyPhotos: 'Photos taken nearby',
   memoryMissingTitle: 'This memory is not here',
   memoryMissingBody: 'The address may be wrong, or the memory is not there any more.',
   photo: 'Photo',
@@ -145,6 +146,7 @@ const tr: Labels = {
   relatedMemories: 'Bağlantılı anılar',
   relatedSameChat: 'Aynı sohbet, 24 saat içinde',
   relatedSamePlace: 'Kayıtlı yer aynı',
+  relatedNearbyPhotos: 'Fotoğraflar yakın konumlarda çekilmiş',
   memoryMissingTitle: 'Bu anı burada yok',
   memoryMissingBody: 'Adres yanlış olabilir ya da anı artık yerinde değil.',
   photo: 'Fotoğraf',
@@ -234,9 +236,7 @@ export function subscribeLanguage(listener: () => void) {
 }
 export const getLanguage = () => language
 
-// Every date and every list of names the app writes goes through here, so the language switch
-// (issue 9) has one place to reach. `zone` is the time zone of the chat the date comes from: a
-// memory is on the day it was sent there, wherever the reader is.
+// Use the chat's time zone so the displayed day stays the same wherever the reader is.
 export function formatDate(lang: Language, moment: string | number | Date, zone: string): string {
   const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: zone }
   return new Intl.DateTimeFormat(lang, options).format(new Date(moment))
