@@ -49,6 +49,7 @@ export default defineConfig({
     { name: 'three-quotes', testMatch: 'three-quotes.spec.ts', dependencies: ['quote-game'] },
     { name: 'quote-visibility', testMatch: 'quote-visibility.spec.ts', dependencies: ['three-quotes'] },
     { name: 'month-timeline', testMatch: 'month-timeline.spec.ts', dependencies: ['quote-visibility'] },
+    { name: 'memory-years', testMatch: 'memory-years.spec.ts', dependencies: ['month-timeline'] },
   ],
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',
