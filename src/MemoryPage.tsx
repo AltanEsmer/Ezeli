@@ -1,5 +1,5 @@
 import { Retry } from './Retry.tsx'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Language, formatDate, formatDateTime, formatNameParts, language, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
 import { Comments } from './Comments.tsx'
@@ -7,7 +7,7 @@ import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
 import { type MemoryDetail, useMemory } from './memory.ts'
 import type { Person } from './session.ts'
-import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, viewed } from './route.ts'
+import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, navigate, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
@@ -31,10 +31,10 @@ export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: st
       <button className="btn" onClick={() => goBack('/')}>{t.allMemories}</button>
     </Notice>
   }
-  return <Memory memory={state.memory} memoryKey={memoryKey} person={person} onSessionLost={onSessionLost} links={state.links} relink={relink} />
+  return <Memory memory={state.memory} memoryKey={memoryKey} person={person} onSessionLost={onSessionLost} links={state.links} otherMonths={state.otherMonths} relink={relink} />
 }
 
-function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; relink: () => Promise<boolean> }) {
+function Memory({ memory, memoryKey, person, onSessionLost, links, otherMonths, relink }: { memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; otherMonths: string[]; relink: () => Promise<boolean> }) {
   const [jump] = useState(conversationJump)
   const wide = useWide()
   const from = cameFrom()
@@ -102,11 +102,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
             <span>
               <span lang="tr">{named(photo.by, photo.by_id)}</span>, {formatTime(language, sentAt, memory.timezone)}
             </span>
-            {count > 1 && (
-              <span>
-                {selected + 1} / {count}
-              </span>
-            )}
+            {count > 1 && <span>{selected + 1} / {count}</span>}
           </figcaption>
         </figure>
         {count > 1 && (
@@ -122,12 +118,21 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
 
       <div className="mem-col">
         <header>
-          <h1>{memory.place != null
-            ? formatDateTime(language, memory.at, memory.timezone)
-            : formatDate(language, memory.at, memory.timezone)}</h1>
-          <p className="mem-sub" lang="tr">
-            {memory.place || memory.chat_name}
-          </p>
+          <div className="mem-date">
+            <h1>{(memory.place != null ? formatDateTime : formatDate)(language, memory.at, memory.timezone)}</h1>
+            {otherMonths.length > 0 && (
+              <details className="mem-years" onKeyDown={yearMenuKeys}>
+                <summary>{t.otherYears}</summary>
+                <div>
+                  {otherMonths.map((month) => {
+                    const path = monthPath(month)
+                    return <a key={month} href={path} onClick={follow(path)}>{month.slice(0, 4)}</a>
+                  })}
+                </div>
+              </details>
+            )}
+          </div>
+          <p className="mem-sub" lang="tr">{memory.place || memory.chat_name}</p>
           <p className="mem-sub">{t.photoCount(String(count))}</p>
           <p className="mem-sub">
             {before}
@@ -135,20 +140,15 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
             {after}
           </p>
         </header>
-
         <Talk jump={jump?.kind === 'message' ? jump : undefined} memory={memory} links={links} relink={relink} onPhoto={(index) => (wide ? setSelected(index) : show(index))} />
-
         <Comments jump={jump?.kind === 'comment' ? jump : undefined} memoryKey={memoryKey} person={person} onSessionLost={onSessionLost} />
-
         <nav className="mem-pn">
           {memory.before ? (
             <a href={memoryPath(memory.before)} onClick={go(memory.before)}>
               <span aria-hidden="true">← </span>
               {t.earlierMemory}
             </a>
-          ) : (
-            <span />
-          )}
+          ) : <span />}
           {memory.after && (
             <a href={memoryPath(memory.after)} onClick={go(memory.after)}>
               {t.laterMemory}
@@ -157,10 +157,17 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
           )}
         </nav>
       </div>
-
       {open !== null && <Viewer photos={memory.photos} links={links} relink={relink} start={open} leaving={leaving} onClose={() => history.back()} />}
     </div>
   )
+}
+
+function yearMenuKeys(event: ReactKeyboardEvent<HTMLDetailsElement>) {
+  event.stopPropagation()
+  if (event.key === 'Escape' && event.currentTarget.open) {
+    event.currentTarget.open = false
+    event.currentTarget.querySelector('summary')?.focus()
+  }
 }
 
 function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; memory: MemoryDetail; links: Map<string, string>; relink: () => Promise<boolean>; onPhoto: (index: number) => void }) {
@@ -182,15 +189,9 @@ function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; mem
       )}
       {groups(memory, range.from, range.to).map((group) => (
         <div className="mem-grp" key={group.messages[0]!.id}>
-          {group.day && (
-            <p className="mem-day" role="heading" aria-level={3}>
-              {formatDate(language, group.day, memory.timezone)}
-            </p>
-          )}
+          {group.day && <p className="mem-day" role="heading" aria-level={3}>{formatDate(language, group.day, memory.timezone)}</p>}
           <div className="mem-who">
-            <span role="heading" aria-level={4} lang="tr">
-              {named(group.by, group.messages[0]!.by_id)}
-            </span>
+            <span role="heading" aria-level={4} lang="tr">{named(group.by, group.messages[0]!.by_id)}</span>
             <time dateTime={group.messages[0]!.at}>{formatTime(language, group.messages[0]!.at, memory.timezone)}</time>
           </div>
           {group.messages.map((message) => {
@@ -208,11 +209,7 @@ function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; mem
                 {clip && <Clip src={clip} video={message.clip!.endsWith('.mp4')} relink={relink} />}
                 {!photo && !clip && (!message.text || message.kind === 'video' || message.kind === 'voice') &&
                   <p className="mem-gone">{placeholder(message.kind)}</p>}
-                {message.text && (
-                  <p dir="auto" lang="tr">
-                    {linkify(message.text, active ? jump.query : '')}
-                  </p>
-                )}
+                {message.text && <p dir="auto" lang="tr">{linkify(message.text, active ? jump.query : '')}</p>}
               </div>
             )
           })}
@@ -240,13 +237,7 @@ function Clip({ src, video, relink }: { src: string; video: boolean; relink: () 
 }
 
 const named = (name: string, id: string | null) =>
-  id ? (
-    <a className="nm" href={personPath(id)} onClick={follow(personPath(id))}>
-      {name}
-    </a>
-  ) : (
-    name
-  )
+  id ? <a className="nm" href={personPath(id)} onClick={follow(personPath(id))}>{name}</a> : name
 
 const go = (key: string) => (event: React.MouseEvent) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
