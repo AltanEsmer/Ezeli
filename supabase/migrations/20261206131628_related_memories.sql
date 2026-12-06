@@ -18,7 +18,7 @@ language sql stable security invoker set search_path = '' as $$
   ) ranked
 $$;
 revoke all on function private.related_memories(uuid) from public;
-grant execute on function private.related_memories(uuid) to authenticated;
+grant execute on function private.related_memories(uuid) to authenticated, service_role;
 
 create or replace function public.memory_detail(p_key text) returns jsonb
 language sql stable security invoker set search_path = '' as $$
