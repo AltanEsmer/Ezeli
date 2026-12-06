@@ -242,8 +242,8 @@ export function formatDate(lang: Language, moment: string | number | Date, zone:
   return new Intl.DateTimeFormat(lang, options).format(new Date(moment))
 }
 
-export function formatDateTime(lang: Language, moment: string | number | Date, zone?: string): string {
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(moment))
+export function formatDateTime(lang: Language, moment: string | number | Date, zone?: string, timeStyle: 'short' | 'long' = 'short'): string {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle, timeZone: zone }).format(new Date(moment))
 }
 
 // "Karpuz, Limon and Fıstık" / "Karpuz, Limon ve Fıstık", in parts: the names are the chats' own

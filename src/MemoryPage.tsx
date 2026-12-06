@@ -142,7 +142,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
             const path = memoryPath(candidate.key)
             return <a key={candidate.key} href={path} onClick={follow(path, { path: memoryPath(memoryKey), name: t.relatedMemories })}>
               <span>
-                <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone)}</time> · <span lang="tr">{candidate.place?.trim() || candidate.chat_name}</span>
+                <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone, 'long')}</time> · <span lang="tr">{candidate.place?.trim() || candidate.chat_name}</span>
               </span>
               <small>{t[relatedLabel[candidate.reason]]}</small>
             </a>
