@@ -32,10 +32,13 @@ test('opens the whole chat-local month and keeps it when returning from a Memory
     return Math.round(heading.y + heading.height - first.y)
   }).toBeLessThanOrEqual(0)
 
-  // Scrolling into the end of the first page loads the last two Memories.
-  await page.getByText('“Synthetic Memory 2”', { exact: true }).scrollIntoViewIfNeeded()
   const first = page.getByRole('article').filter({ hasText: 'First moment' })
-  await expect(first).toBeVisible()
+  // Earlier fixtures can add Memories to this month, so keep scrolling as each page loads.
+  await expect.poll(async () => {
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    return first.isVisible()
+  }).toBe(true)
+  await expect(page.getByRole('article').last()).toContainText('First moment')
   await expect(page.getByText('“Previous month”')).toHaveCount(0)
   await expect(page.getByText('“Next month”')).toHaveCount(0)
 
