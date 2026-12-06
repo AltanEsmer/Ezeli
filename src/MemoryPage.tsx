@@ -11,7 +11,7 @@ import { cameFrom, follow, globePath, goBack, memoryPath, navigate, personPath, 
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
-const relatedLabel = { same_chat: 'relatedSameChat' } as const
+const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace' } as const
 
 export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: string; person: Person; onSessionLost: () => void }) {
   const { state, reload, relink } = useMemory(memoryKey)
@@ -142,7 +142,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, relink }: { m
             const path = memoryPath(candidate.key)
             return <a key={candidate.key} href={path} onClick={follow(path, { path: memoryPath(memoryKey), name: t.relatedMemories })}>
               <span>
-                <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone)}</time> · <span lang="tr">{candidate.place || candidate.chat_name}</span>
+                <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone)}</time> · <span lang="tr">{candidate.place?.trim() || candidate.chat_name}</span>
               </span>
               <small>{t[relatedLabel[candidate.reason]]}</small>
             </a>

@@ -38,6 +38,7 @@ const en = {
   laterMemory: 'Later memory',
   relatedMemories: 'Related memories',
   relatedSameChat: 'Same chat, within 24 hours',
+  relatedSamePlace: 'Same recorded place',
   memoryMissingTitle: 'This memory is not here',
   memoryMissingBody: 'The address may be wrong, or the memory is not there any more.',
   photo: 'Photo',
@@ -143,6 +144,7 @@ const tr: Labels = {
   laterMemory: 'Sonraki anı',
   relatedMemories: 'Bağlantılı anılar',
   relatedSameChat: 'Aynı sohbet, 24 saat içinde',
+  relatedSamePlace: 'Kayıtlı yer aynı',
   memoryMissingTitle: 'Bu anı burada yok',
   memoryMissingBody: 'Adres yanlış olabilir ya da anı artık yerinde değil.',
   photo: 'Fotoğraf',
@@ -209,7 +211,6 @@ const tr: Labels = {
 export type Language = 'tr' | 'en'
 export const labels: Record<Language, Labels> = { en, tr }
 
-// Turkish when the browser is set to Turkish, English otherwise.
 export function browserLanguage(): Language {
   return navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en'
 }
@@ -241,7 +242,6 @@ export function formatDate(lang: Language, moment: string | number | Date, zone:
   return new Intl.DateTimeFormat(lang, options).format(new Date(moment))
 }
 
-// A date and time in the app's language, using the supplied zone or the reader's device zone.
 export function formatDateTime(lang: Language, moment: string | number | Date, zone?: string): string {
   return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(moment))
 }
