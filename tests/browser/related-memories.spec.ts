@@ -181,3 +181,94 @@ test('matches trimmed recorded place names across dates and chats and prefers pl
   await page.goBack()
   await expect(links).toHaveCount(2)
 })
+
+async function setCoordinates(path: string, latitude: number, longitude: number, photoIndex = 0) {
+  const memory = await owner.from('memories').select('id').eq('key', memoryKey(path)).single()
+  expect(memory.error).toBeNull()
+  const photos = await owner.from('photos').select('id').eq('memory_id', memory.data!.id).order('at').order('seq')
+  expect(photos.error).toBeNull()
+  const photo = photos.data![photoIndex]
+  expect(photo).toBeDefined()
+  const saved = await owner.from('photos').update({ latitude, longitude }).eq('id', photo!.id)
+  expect(saved.error).toBeNull()
+}
+
+test('ranks visible nearby photos between named place and date and drops evidence when a photo is hidden', async ({ page }) => {
+  const source = 'Lantern survey'
+  const allClues = 'Lantern at the same shelter'
+  const dateOnly = 'Lantern at midday'
+  const near = 'Lantern across the meridian'
+  const tooFar = 'Lantern just beyond reach'
+  const partlyHidden = 'Lantern by a locked room'
+  await importChat('Lantern watch', [
+    { when: '14.07.2014, 08:00:00', text: source },
+    { when: '14.07.2014, 11:00:00', text: dateOnly },
+    { when: '14.07.2014, 19:00:00', text: allClues },
+  ])
+  await importChat('Lantern trips', [
+    { when: '14.07.2010, 08:00:00', text: near },
+    { when: '14.07.2012, 08:00:00', text: tooFar },
+    { when: '14.07.2013, 08:00:00', text: partlyHidden },
+    { when: '14.07.2013, 08:05:00', text: 'Closing the locked room' },
+  ])
+
+  await page.goto(addPerson(fruit('Fig')))
+  await search(page, 'Lantern')
+  const captions = [source, allClues, dateOnly, near, tooFar, partlyHidden]
+  const paths = Object.fromEntries(await Promise.all(captions.map(async (caption) => {
+    const path = await cardLink(page, caption).getAttribute('href')
+    expect(path).toMatch(/^\/m\//)
+    return [caption, path!] as const
+  })))
+  const origin = paths[source]!
+  const hidden = paths[partlyHidden]!
+  const named = paths[allClues]!
+  await setRecordedPlace(origin, 'Willow Shelter')
+  await setRecordedPlace(named, 'Willow Shelter')
+  await setRecordedPlace(paths[near]!, '  ')
+  await setRecordedPlace(paths[dateOnly]!, '\t')
+  await setCoordinates(origin, 0, 179.999)
+  await setCoordinates(named, 0, 179.999)
+  // 499 m across the antimeridian and just over 500 m in the other direction.
+  await setCoordinates(paths[near]!, 0, -179.99651)
+  await setCoordinates(paths[tooFar]!, 0, 179.9945)
+  await setCoordinates(hidden, 0, 179.9995, 1)
+
+  await page.goto(origin)
+  const links = relatedMemories(page).getByRole('link')
+  await expect(links).toHaveCount(3)
+  await expect(links).toContainText(['Same recorded place', 'Photos taken nearby', 'Photos taken nearby'])
+  for (const [index, path] of [named, hidden, paths[near]!].entries()) {
+    await expect(links.nth(index)).toHaveAttribute('href', path)
+  }
+  await expect(links.nth(2)).toContainText('Lantern trips')
+  await links.nth(2).click()
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText(near)).toBeVisible()
+  await expect(relatedMemories(page).getByRole('link', { name: /Lantern watch/ })).toHaveCount(0)
+  await page.goBack()
+  await expect(links).toHaveCount(3)
+
+  const locatedPhoto = runOwner(['memory', hidden]).split('\n').filter((line) => line.endsWith('[Photo]')).at(-1)?.trim().split(/\s+/)[0]
+  expect(locatedPhoto).toBeTruthy()
+  runOwner(['hide', hidden, locatedPhoto!, '--yes'])
+  await page.reload()
+  await expect(links).toContainText(['Same recorded place', 'Photos taken nearby', 'Same chat, within 24 hours'])
+  for (const [index, path] of [named, paths[near]!, paths[dateOnly]!].entries()) {
+    await expect(links.nth(index)).toHaveAttribute('href', path)
+  }
+
+  await page.goto(hidden)
+  await expect(page.getByRole('region', { name: 'Conversation' }).getByText(partlyHidden)).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Photos' })).toHaveCount(0)
+  await expect(page.getByRole('figure').getByRole('img')).toBeVisible()
+  await expect(relatedMemories(page)).toHaveCount(0)
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Menu/ }).click()
+  const savedLanguage = page.waitForResponse((response) => response.url().includes('/rpc/set_my_language'))
+  await page.getByRole('button', { name: 'Türkçe' }).click()
+  expect((await savedLanguage).ok()).toBe(true)
+  await page.goto(origin)
+  const turkish = page.getByRole('region', { name: 'Bağlantılı anılar' }).getByRole('link')
+  await expect(turkish).toContainText(['Kayıtlı yer aynı', 'Fotoğraflar yakın konumlarda çekilmiş', 'Aynı sohbet, 24 saat içinde'])
+})
