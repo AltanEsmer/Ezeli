@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { makeSmallExport } from './large.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, secretKey } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, ownerCommand, secretKey } from './support.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -12,10 +12,10 @@ const runOwner = (args: string[]) => {
   return result.stdout
 }
 
-async function importChat(chat: string, memories: Parameters<typeof makeSmallExport>[0]) {
+async function importChat(chat: string, memories: Parameters<typeof makeSmallExport>[0], ...options: string[]) {
   const folder = await makeSmallExport(memories)
   try {
-    runOwner(['import', folder, '--people', 'tests/fixtures/whatsapp-iphone/people.json', '--timezone', 'UTC', '--chat', chat, '--date-order', 'day-first'])
+    runOwner(['import', folder, '--people', 'tests/fixtures/whatsapp-iphone/people.json', '--timezone', 'UTC', '--chat', chat, '--date-order', 'day-first', ...options])
   } finally {
     rmSync(folder, { force: true, recursive: true })
   }
@@ -68,6 +68,33 @@ test('opens a nearby Memory from the same chat with no GPS and returns with Back
   await expect(turkish.getByRole('heading', { name: 'Bağlantılı anılar' })).toBeVisible()
   await expect(turkish.getByRole('link')).toContainText('Aynı sohbet, 24 saat içinde')
   await expect(turkish.getByRole('link')).toContainText('9 May 2002')
+})
+
+test('distinguishes related Memories recorded in the same minute', async ({ page }) => {
+  await importChat('Model railway outing', [
+    { when: '22.08.2004, 10:00:00', text: 'Railway outing starts' },
+    { when: '22.08.2004, 11:15:12', text: 'Railway arrival at the platform' },
+    { when: '22.08.2004, 11:15:30', text: 'Railway departure from the platform' },
+  ], '--photo-gap', '0', '--before', '0')
+
+  await page.goto(addPerson(fruit('Apple')))
+  await search(page, 'Railway outing starts')
+  await cardLink(page, 'Railway outing starts').click()
+  const origin = page.url()
+  const related = relatedMemories(page)
+  await expect(related.getByRole('link')).toHaveCount(2)
+  await expectNoSidewaysScroll(page)
+  for (const [time, caption] of [
+    [/11:15:12 AM UTC/, 'Railway arrival at the platform'],
+    [/11:15:30 AM UTC/, 'Railway departure from the platform'],
+  ] as const) {
+    const destination = related.getByRole('link', { name: time })
+    await expect(destination).toBeVisible()
+    await destination.click()
+    await expect(page.getByRole('region', { name: 'Conversation' }).getByText(caption)).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(origin)
+  }
 })
 
 test('orders and caps eligible Memories, then removes the section when only ineligible Memories remain', async ({ page }) => {
