@@ -1,5 +1,4 @@
-/* The memory screen and the full-screen photo. Narrow: the back link, the stage, the squares, then
-   the column. Wide: the stage stays on the left, a column of 420px scrolls on the right. */
+/* The Memory detail stacks on phones and keeps the photo stage pinned on wide screens. */
 .mem { padding-bottom: var(--space-6); }
 .mem-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--space-4); font-size: var(--text-md); color: var(--muted); }
 .mem-back:hover { color: var(--ink); }
@@ -11,12 +10,17 @@
 .mem-thumbs button[aria-pressed='true'] { opacity: 1; outline: 2px solid var(--ink); outline-offset: -2px; }
 .mem-thumbs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* A name that leads to a person: a target of 44px that takes no more room than the text. */
 .nm { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .nm:hover { text-decoration-color: currentColor; }
 
 .mem-col { padding: var(--space-5) var(--space-4) 0; overflow-x: clip; }
 .mem-col h1 { margin-bottom: 6px; font-size: var(--text-xl); font-weight: 600; line-height: 1.2; letter-spacing: -0.012em; text-wrap: balance; }
+.mem-date { display: flex; justify-content: space-between; align-items: start; gap: var(--space-2); }
+.mem-years { position: relative; font-size: var(--text-sm); flex: none; }
+.mem-years summary { min-height: 44px; padding: 11px var(--space-2); border-radius: var(--radius); cursor: pointer; white-space: nowrap; color: var(--muted); }
+.mem-years > div { position: absolute; z-index: 4; inset-inline-end: 0; min-width: 100%; max-height: min(45vh, 264px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.mem-years a { display: grid; place-items: center; min-height: 44px; padding: 0 var(--space-4); text-decoration: none; }
+.mem-years a:hover, .mem-years a:focus-visible { background: var(--tint); outline-offset: -2px; }
 .mem-sub { margin-top: 2px; font-size: var(--text-sm); color: var(--muted); }
 .mem-talk { margin-top: 28px; }
 .mem-day { display: flex; align-items: center; gap: var(--space-3); margin: 22px 0 14px; font-size: var(--text-sm); color: var(--muted); }
@@ -41,7 +45,6 @@
 .mem-related a { display: grid; align-content: center; min-height: 44px; padding-block: var(--space-2); overflow-wrap: anywhere; color: var(--accent); }
 .mem-related small { color: var(--muted); }
 
-/* Squares and small photos fill their box; a photo that could not load is a plain box in its shape. */
 .pic { opacity: 0; transition: opacity var(--fade) ease-out; }
 .pic.on { opacity: 1; }
 .mem-thumbs img, .mem-mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -61,7 +64,6 @@
   .mem-col { min-height: 100vh; padding: 58px var(--space-5) var(--space-6) var(--space-5); border-left: 1px solid var(--line); }
 }
 
-/* The photo full screen: black, plain controls, fading in and out. */
 .viewer { position: fixed; z-index: 8; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #000; color: #ececea; --accent: #ffb59d; }
 .viewer header { grid-row: 1; grid-column: 1; display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) var(--space-4); padding-top: max(var(--space-2), env(safe-area-inset-top)); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .viewer header button { min-height: 44px; padding: 0 var(--space-3); font-weight: 600; }

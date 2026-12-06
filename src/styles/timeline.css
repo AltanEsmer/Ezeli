@@ -1,6 +1,7 @@
 /* The timeline's own frame: the month headings, the list of years, the ends and the notes. The
    memories in it are drawn by memoryitem.css. */
 .tl { --strip: 44px; --lift: var(--strip); position: relative; padding-bottom: var(--space-6); overflow-anchor: none; }
+.tl-month { --strip: 0px; }
 /* A page of memories. Far from the screen it is an empty box of the same height. */
 .tl-chunk { display: flow-root; }
 

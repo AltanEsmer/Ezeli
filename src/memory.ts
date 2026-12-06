@@ -19,7 +19,7 @@ type MemoryState =
   | { status: 'failed' }
   | { status: 'missing' }
   | { status: 'gone' }
-  | { status: 'ready'; memory: MemoryDetail; links: Map<string, string> }
+  | { status: 'ready'; memory: MemoryDetail; links: Map<string, string>; otherMonths: string[] }
 
 const LINK_SECONDS = 3600
 
@@ -36,26 +36,31 @@ async function sign(memory: MemoryDetail): Promise<Map<string, string> | null> {
   return links
 }
 
+async function otherYearMonths({ at, timezone }: MemoryDetail): Promise<string[]> {
+  const parts = new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: '2-digit' }).formatToParts(new Date(at))
+  const year = parts.find(({ type }) => type === 'year')!.value.padStart(4, '0')
+  const month = parts.find(({ type }) => type === 'month')!.value
+  const { data } = await supabase.from('timeline_months').select('month').like('month', `%-${month}`).neq('month', `${year}-${month}`).order('month', { ascending: false })
+  return (data as { month: string }[] | null)?.map((row) => row.month) ?? []
+}
+
 export function useMemory(key: string): { state: MemoryState; reload: () => void; relink: () => Promise<boolean> } {
   const [state, setState] = useState<MemoryState>({ status: 'loading' })
   const fresh = useRef<{ memory: MemoryDetail; response: Promise<boolean> } | null>(null)
 
-  const reload = useCallback(() => {
+  const reload = useCallback(async () => {
     setState({ status: 'loading' })
-    void (async () => {
-      const found = await supabase.rpc('memory_detail', { p_key: key })
-      if (found.error) return setState({ status: 'failed' })
-      // A memory that is not there and one the reader may not see both come back as null.
-      const memory = found.data as MemoryDetail | null
-      if (!memory) {
-        // Null is also what a session that has ended gets, so ask whose session this is.
-        return setState({ status: await sessionGone() ? 'gone' : 'missing' })
-      }
-
-      const links = await sign(memory)
-      if (!links) return setState({ status: 'failed' })
-      setState({ status: 'ready', memory, links })
-    })()
+    const found = await supabase.rpc('memory_detail', { p_key: key })
+    if (found.error) return setState({ status: 'failed' })
+    const memory = found.data as MemoryDetail | null
+    // A missing Memory and an ended session both return null.
+    if (!memory) return setState({ status: await sessionGone() ? 'gone' : 'missing' })
+    const years = otherYearMonths(memory).catch(() => [])
+    const links = await sign(memory)
+    if (!links) return setState({ status: 'failed' })
+    setState({ status: 'ready', memory, links, otherMonths: [] })
+    void years.then((otherMonths) => setState((current) => current.status === 'ready' && current.memory === memory
+      ? { ...current, otherMonths } : current))
   }, [key])
 
   // A loaded memory shares one refresh across media that fail while its links are being replaced.
@@ -73,6 +78,6 @@ export function useMemory(key: string): { state: MemoryState; reload: () => void
     return fresh.current.response
   }, [state])
 
-  useEffect(reload, [reload])
+  useEffect(() => { void reload() }, [reload])
   return { state, reload, relink }
 }
