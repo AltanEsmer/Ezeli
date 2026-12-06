@@ -11,6 +11,8 @@ import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, navigate, p
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
+const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace', nearby_photos: 'relatedNearbyPhotos' } as const
+
 export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: string; person: Person; onSessionLost: () => void }) {
   const { state, reload, relink } = useMemory(memoryKey)
   useEffect(() => {
@@ -99,38 +101,31 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, otherMonths, 
             <Pic key={photo.view} src={links.get(photo.view)} alt={t.photoBy(photo.by)} width={photo.width} height={photo.height} relink={relink} loading="eager" />
           </button>
           <figcaption className="mem-under">
-            <span>
-              <span lang="tr">{named(photo.by, photo.by_id)}</span>, {formatTime(language, sentAt, memory.timezone)}
-            </span>
+            <span><span lang="tr">{named(photo.by, photo.by_id)}</span>, {formatTime(language, sentAt, memory.timezone)}</span>
             {count > 1 && <span>{selected + 1} / {count}</span>}
           </figcaption>
         </figure>
-        {count > 1 && (
-          <div className="mem-thumbs" role="group" aria-label={t.photos}>
-            {memory.photos.map((each, index) => (
-              <button key={each.view} aria-pressed={index === selected} aria-label={t.openPhoto(String(index + 1))} onClick={() => setSelected(index)}>
-                <Pic src={links.get(each.thumb)} alt={t.photoBy(each.by)} width={each.width} height={each.height} relink={relink} loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
+        {count > 1 && <div className="mem-thumbs" role="group" aria-label={t.photos}>
+          {memory.photos.map((each, index) => (
+            <button key={each.view} aria-pressed={index === selected} aria-label={t.openPhoto(String(index + 1))} onClick={() => setSelected(index)}>
+              <Pic src={links.get(each.thumb)} alt={t.photoBy(each.by)} width={each.width} height={each.height} relink={relink} loading="lazy" />
+            </button>
+          ))}
+        </div>}
       </div>
-
       <div className="mem-col">
         <header>
           <div className="mem-date">
             <h1>{(memory.place != null ? formatDateTime : formatDate)(language, memory.at, memory.timezone)}</h1>
-            {otherMonths.length > 0 && (
-              <details className="mem-years" onKeyDown={yearMenuKeys}>
-                <summary>{t.otherYears}</summary>
-                <div>
-                  {otherMonths.map((month) => {
-                    const path = monthPath(month)
-                    return <a key={month} href={path} onClick={follow(path)}>{month.slice(0, 4)}</a>
-                  })}
-                </div>
-              </details>
-            )}
+            {otherMonths.length > 0 && <details className="mem-years" onKeyDown={yearMenuKeys}>
+              <summary>{t.otherYears}</summary>
+              <div>
+                {otherMonths.map((month) => {
+                  const path = monthPath(month)
+                  return <a key={month} href={path} onClick={follow(path)}>{month.slice(0, 4)}</a>
+                })}
+              </div>
+            </details>}
           </div>
           <p className="mem-sub" lang="tr">{memory.place || memory.chat_name}</p>
           <p className="mem-sub">{t.photoCount(String(count))}</p>
@@ -142,19 +137,21 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, otherMonths, 
         </header>
         <Talk jump={jump?.kind === 'message' ? jump : undefined} memory={memory} links={links} relink={relink} onPhoto={(index) => (wide ? setSelected(index) : show(index))} />
         <Comments jump={jump?.kind === 'comment' ? jump : undefined} memoryKey={memoryKey} person={person} onSessionLost={onSessionLost} />
+        {!!memory.related?.length && <section className="mem-related" aria-labelledby="related-memories">
+          <h2 id="related-memories">{t.relatedMemories}</h2>
+          {memory.related.map((candidate) => {
+            const path = memoryPath(candidate.key)
+            return <a key={candidate.key} href={path} onClick={follow(path, { path: memoryPath(memoryKey), name: t.relatedMemories })}>
+              <span>
+                <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone, 'long')}</time> · <span lang="tr">{candidate.place?.trim() || candidate.chat_name}</span>
+              </span>
+              <small>{t[relatedLabel[candidate.reason]]}</small>
+            </a>
+          })}
+        </section>}
         <nav className="mem-pn">
-          {memory.before ? (
-            <a href={memoryPath(memory.before)} onClick={go(memory.before)}>
-              <span aria-hidden="true">← </span>
-              {t.earlierMemory}
-            </a>
-          ) : <span />}
-          {memory.after && (
-            <a href={memoryPath(memory.after)} onClick={go(memory.after)}>
-              {t.laterMemory}
-              <span aria-hidden="true"> →</span>
-            </a>
-          )}
+          {memory.before && <a href={memoryPath(memory.before)} onClick={go(memory.before)}><span aria-hidden="true">← </span>{t.earlierMemory}</a>}
+          {memory.after && <a rel="next" href={memoryPath(memory.after)} onClick={go(memory.after)}>{t.laterMemory}<span aria-hidden="true"> →</span></a>}
         </nav>
       </div>
       {open !== null && <Viewer photos={memory.photos} links={links} relink={relink} start={open} leaving={leaving} onClose={() => history.back()} />}
@@ -182,11 +179,9 @@ function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; mem
 
   return (
     <section className="mem-talk" aria-label={t.conversation}>
-      {range.from > 0 && (
-        <button className="mem-more" onClick={() => setRange({ ...range, from: 0 })}>
-          {t.earlierMessages(String(range.from))}
-        </button>
-      )}
+      {range.from > 0 && <button className="mem-more" onClick={() => setRange({ ...range, from: 0 })}>
+        {t.earlierMessages(String(range.from))}
+      </button>}
       {groups(memory, range.from, range.to).map((group) => (
         <div className="mem-grp" key={group.messages[0]!.id}>
           {group.day && <p className="mem-day" role="heading" aria-level={3}>{formatDate(language, group.day, memory.timezone)}</p>}
@@ -201,11 +196,9 @@ function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; mem
             const active = jump?.id === message.id
             return (
               <div ref={active ? target : undefined} tabIndex={active ? -1 : undefined} className={photo && !message.text ? 'mem-msg solo' : 'mem-msg'} key={message.id}>
-                {photo && (
-                  <button className="mem-mini" aria-label={t.openPhoto(String(index! + 1))} onClick={() => onPhoto(index!)}>
-                    <Pic src={links.get(photo.thumb)} alt={t.photoBy(photo.by)} width={photo.width} height={photo.height} relink={relink} loading="lazy" />
-                  </button>
-                )}
+                {photo && <button className="mem-mini" aria-label={t.openPhoto(String(index! + 1))} onClick={() => onPhoto(index!)}>
+                  <Pic src={links.get(photo.thumb)} alt={t.photoBy(photo.by)} width={photo.width} height={photo.height} relink={relink} loading="lazy" />
+                </button>}
                 {clip && <Clip src={clip} video={message.clip!.endsWith('.mp4')} relink={relink} />}
                 {!photo && !clip && (!message.text || message.kind === 'video' || message.kind === 'voice') &&
                   <p className="mem-gone">{placeholder(message.kind)}</p>}
@@ -215,11 +208,9 @@ function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; mem
           })}
         </div>
       ))}
-      {range.to < total && (
-        <button className="mem-more" onClick={() => setRange({ ...range, to: total })}>
-          {t.laterMessages(String(total - range.to))}
-        </button>
-      )}
+      {range.to < total && <button className="mem-more" onClick={() => setRange({ ...range, to: total })}>
+        {t.laterMessages(String(total - range.to))}
+      </button>}
     </section>
   )
 }
@@ -236,8 +227,11 @@ function Clip({ src, video, relink }: { src: string; video: boolean; relink: () 
   return video ? <video key={attempt} {...props} playsInline /> : <audio key={attempt} {...props} />
 }
 
-const named = (name: string, id: string | null) =>
-  id ? <a className="nm" href={personPath(id)} onClick={follow(personPath(id))}>{name}</a> : name
+function named(name: string, id: string | null) {
+  if (!id) return name
+  const path = personPath(id)
+  return <a className="nm" href={path} onClick={follow(path)}>{name}</a>
+}
 
 const go = (key: string) => (event: React.MouseEvent) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return

@@ -66,7 +66,7 @@ test('a friend can retry a photo import and open the resulting memory', async ({
   await expect(page.getByRole('button', { name: `Photo sent by ${uploader}`, exact: true })).toHaveCount(0)
 })
 
-test('the owner can hide one of two photos from the same uploader and minute', async ({ page, request }) => {
+test('two standalone photos in the same minute are unrelated and the owner can hide one', async ({ page, request }) => {
   await page.goto(addPerson(fruit('Erik')))
   await page.getByRole('link', { name: 'Import photos' }).click()
   await page.getByLabel('Choose photos').setInputFiles([album + '/' + photo, album + '/' + otherPhoto])
@@ -82,6 +82,7 @@ test('the owner can hide one of two photos from the same uploader and minute', a
   await page.goto(target)
   const held = (await page.getByRole('figure').locator('img').first().getAttribute('src'))!
   expect((await request.get(held)).ok()).toBe(true)
+  await expect(page.getByRole('region', { name: 'Related memories' })).toHaveCount(0)
 
   const listing = ownerCommand(['memory', target])
   expect(listing.status, listing.stderr).toBe(0)

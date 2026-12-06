@@ -1,5 +1,3 @@
-// Labels in English and Turkish. A screen uses one language only. Messages and
-// comments (later tickets) are never translated, so they do not live here.
 const en = {
   privateTitle: 'Ezeli is private',
   quoteGame: 'Who said it?',
@@ -39,6 +37,10 @@ const en = {
   conversation: 'Conversation',
   earlierMemory: 'Earlier memory',
   laterMemory: 'Later memory',
+  relatedMemories: 'Related memories',
+  relatedSameChat: 'Same chat, within 24 hours',
+  relatedSamePlace: 'Same recorded place',
+  relatedNearbyPhotos: 'Photos taken nearby',
   memoryMissingTitle: 'This memory is not here',
   memoryMissingBody: 'The address may be wrong, or the memory is not there any more.',
   photo: 'Photo',
@@ -143,6 +145,10 @@ const tr: Labels = {
   conversation: 'Konuşma',
   earlierMemory: 'Önceki anı',
   laterMemory: 'Sonraki anı',
+  relatedMemories: 'Bağlantılı anılar',
+  relatedSameChat: 'Aynı sohbet, 24 saat içinde',
+  relatedSamePlace: 'Kayıtlı yer aynı',
+  relatedNearbyPhotos: 'Fotoğraflar yakın konumlarda çekilmiş',
   memoryMissingTitle: 'Bu anı burada yok',
   memoryMissingBody: 'Adres yanlış olabilir ya da anı artık yerinde değil.',
   photo: 'Fotoğraf',
@@ -209,7 +215,6 @@ const tr: Labels = {
 export type Language = 'tr' | 'en'
 export const labels: Record<Language, Labels> = { en, tr }
 
-// Turkish when the browser is set to Turkish, English otherwise.
 export function browserLanguage(): Language {
   return navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en'
 }
@@ -233,17 +238,14 @@ export function subscribeLanguage(listener: () => void) {
 }
 export const getLanguage = () => language
 
-// Every date and every list of names the app writes goes through here, so the language switch
-// (issue 9) has one place to reach. `zone` is the time zone of the chat the date comes from: a
-// memory is on the day it was sent there, wherever the reader is.
+// Use the chat's time zone so the displayed day stays the same wherever the reader is.
 export function formatDate(lang: Language, moment: string | number | Date, zone: string): string {
   const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: zone }
   return new Intl.DateTimeFormat(lang, options).format(new Date(moment))
 }
 
-// A date and time in the app's language, using the supplied zone or the reader's device zone.
-export function formatDateTime(lang: Language, moment: string | number | Date, zone?: string): string {
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(moment))
+export function formatDateTime(lang: Language, moment: string | number | Date, zone?: string, timeStyle: 'short' | 'long' = 'short'): string {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle, timeZone: zone }).format(new Date(moment))
 }
 
 // "Karpuz, Limon and Fıstık" / "Karpuz, Limon ve Fıstık", in parts: the names are the chats' own

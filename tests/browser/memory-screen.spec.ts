@@ -84,7 +84,7 @@ test.describe('on a phone', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sunday, June 12, 2016')
     const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!
-    const chat = (await page.getByText('Yaz Albümü', { exact: true }).boundingBox())!
+    const chat = (await page.getByRole('paragraph').filter({ hasText: /^Yaz Albümü$/ }).boundingBox())!
     const count = (await page.getByText('8 photos', { exact: true }).boundingBox())!
     const by = (await page.getByText(/^Sent by/).boundingBox())!
     expect(heading.y).toBeLessThan(chat.y)
