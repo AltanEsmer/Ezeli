@@ -1,5 +1,5 @@
 import { Retry } from './Retry.tsx'
-import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Language, formatDate, formatDateTime, formatNameParts, language, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
 import { Comments } from './Comments.tsx'
@@ -12,6 +12,7 @@ import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMat
 import { Pic, Viewer } from './Viewer.tsx'
 
 const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace', nearby_photos: 'relatedNearbyPhotos' } as const
+const ArchiveAI = lazy(() => import('./ArchiveAI.tsx'))
 
 export function MemoryPage({ memoryKey, person, onSessionLost }: { memoryKey: string; person: Person; onSessionLost: () => void }) {
   const { state, reload, relink } = useMemory(memoryKey)
@@ -112,6 +113,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, otherMonths, 
             </button>
           ))}
         </div>}
+        <Suspense><ArchiveAI photoId={photo.message} onSessionLost={onSessionLost} /></Suspense>
       </div>
       <div className="mem-col">
         <header>
