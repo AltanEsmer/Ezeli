@@ -1,10 +1,11 @@
 import { Buffer } from 'node:buffer'
+import { setTimeout as wait } from 'node:timers/promises'
 import { failure, headers, openArchive, postOnly } from '../_shared/archive.ts'
 import { generateJson } from '../_shared/groq.ts'
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const prompt = 'Ezeli için gündelik ve akıcı Türkçeyle kısa bir alternatif hikâye yaz. Fotoğrafta açıkça seçilebilen bir nesneyi herkesin bildiği adıyla söyle. Bu nesne olayları etkilesin. Varsayım verilmişse hikâyeyi ona göre kur. Uydurma sözcük ve kimlik tahmini kullanma. Yalnızca JSON döndür. "visualDetail" nesneyi tarif eden kısa bir isim tamlaması, "title" bir “Ya …?” başlığı, "story" birbiriyle bağlantılı üç kurgu cümlesi olsun. Nesnenin tarifini hikâyede aynen kullan.'
-const verifyPrompt = 'Bir fotoğraf ve kısa bir Türkçe kurgu alacaksın. "visible" yalnızca nesne türü ve belirtilen rengin fotoğrafta açıkça göründüğü durumda true olsun. "coherent" yalnızca hikâye doğal, anlaşılır Türkçeyle yazılmışsa, belirtilen nesne olayları etkiliyorsa ve varsa kullanıcının varsayımı hikâyede gerçekleşiyorsa true olsun. Kurgudaki hayalî olayların fotoğrafta görünmesi gerekmez. Emin değilsen ilgili alana false yaz. Yalnızca visible ve coherent alanları olan, ikisi de boolean bir JSON nesnesi döndür.'
+const prompt = 'Ezeli için gündelik ve akıcı Türkçeyle kısa bir alternatif hikâye yaz. Varsayım verilmişse başlık ve ilk cümle, varsayımda değişen olayı Türkçe olarak açıkça anlatsın. Sonraki cümlelerde bu olayın sonucu görülsün. Fotoğraftan açıkça seçilebilen ayrı bir nesneyi olaylara kat ve herkesin bildiği adıyla an. Fotoğraftaki nesne, kullanıcının belirttiği olayın yerine geçmesin. Uydurma sözcük ve kimlik tahmini kullanma. Yalnızca JSON döndür. "visualDetail" nesneyi tarif eden kısa bir isim tamlaması, "title" bir “Ya …?” başlığı, "story" birbiriyle bağlantılı üç kurgu cümlesi olsun. Nesnenin tarifini hikâyede aynen kullan.'
+const verifyPrompt = 'Bir fotoğraf ve kısa bir Türkçe kurgu alacaksın. "visible" yalnızca nesne türü ve belirtilen rengin fotoğrafta açıkça göründüğü durumda true olsun. "coherent" yalnızca hikâye doğal, anlaşılır Türkçeyle yazılmışsa, belirtilen nesne olayları etkiliyorsa ve varsa kullanıcının varsayımı hikâyede gerçekleşiyorsa true olsun. Varsayımı yazıldığı dilde anla. Fotoğrafı yalnızca "visible" için kullan. "coherent" için hikâyeyi varsayımla karşılaştır ve hayalî olayların fotoğraftan farklı olmasına izin ver. Emin değilsen ilgili alana false yaz. Yalnızca visible ve coherent alanları olan, ikisi de boolean bir JSON nesnesi döndür.'
 const sentences = new Intl.Segmenter('tr', { granularity: 'sentence' })
 
 Deno.serve(async (request) => {
@@ -23,20 +24,22 @@ Deno.serve(async (request) => {
   }
 
   try {
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(58_000)])
     const supabase = await openArchive(authorization, 'what_if_unavailable')
     if (supabase instanceof Response) return supabase
 
     // The UI's photo identifier is its message UUID. Hidden photos lose their rows.
-    const findPhoto = () => supabase.from('photos').select('view_path').eq('message_id', photoId).maybeSingle()
+    const findPhoto = () => supabase.from('photos').select('thumb_path').eq('message_id', photoId).maybeSingle()
     const photo = await findPhoto()
     if (photo.error) return failure(503, 'what_if_unavailable')
     if (!photo.data) return failure(404, 'photo_not_found')
-    const viewPath = photo.data.view_path
+    const thumbnailPath = photo.data.thumb_path
 
     const groqKey = Deno.env.get('GROQ_API_KEY')
     if (!groqKey) return failure(503, 'what_if_unavailable')
 
-    const image = await supabase.storage.from('photos').download(viewPath)
+    // Both model calls need the chosen photo. Use its archive thumbnail to keep their combined image tokens low.
+    const image = await supabase.storage.from('photos').download(thumbnailPath)
     if (image.error) return failure(503, 'what_if_unavailable')
     const bytes = Buffer.from(await image.data.arrayBuffer())
     if (!bytes.length) return failure(503, 'what_if_unavailable')
@@ -46,19 +49,37 @@ Deno.serve(async (request) => {
     const checkPhoto = async () => {
       const current = await findPhoto()
       if (current.error) return failure(503, 'what_if_unavailable')
-      if (current.data?.view_path !== viewPath) return failure(404, 'photo_not_found')
+      if (current.data?.thumb_path !== thumbnailPath) return failure(404, 'photo_not_found')
     }
     const beforeDraft = await checkPhoto()
     if (beforeDraft) return beforeDraft
 
+    // Keep a finished draft when verification hits a brief provider cooldown.
+    let retried = false
+    const generate = async (messages: Parameters<typeof generateJson>[1], options: Parameters<typeof generateJson>[2]) => {
+      const requestOptions = { ...options, signal }
+      const result = await generateJson(groqKey, messages, requestOptions)
+      if (retried || !(result instanceof Response) || result.status !== 429) return result
+      const retryAfter = result.headers.get('Retry-After') ?? ''
+      if (!/^\d+$/.test(retryAfter)) return result
+      const seconds = Number(retryAfter)
+      if (seconds < 1 || seconds > 25) return result
+
+      retried = true
+      await wait(seconds * 1_000 + 250, undefined, { signal })
+      const unavailable = await checkPhoto()
+      if (unavailable) return unavailable
+      return generateJson(groqKey, messages, requestOptions)
+    }
+
     const premise = typeof question === 'string' ? question.trim() : ''
-    const story = await generateJson(groqKey, [
+    const story = await generate([
       { role: 'system', content: prompt },
       {
         role: 'user',
         content: [
-          { type: 'text', text: premise ? `Hikâye varsayımı: ${premise}` : 'Hikâyeyi yalnızca fotoğraftan hareketle yaz.' },
           imagePart,
+          { type: 'text', text: premise ? `Kullanıcının hikâye varsayımı: ${JSON.stringify(premise)}` : 'Hikâyeyi yalnızca fotoğraftan hareketle yaz.' },
         ],
       },
     ], { temperature: 0.3 })
@@ -73,7 +94,7 @@ Deno.serve(async (request) => {
 
     const beforeVerification = await checkPhoto()
     if (beforeVerification) return beforeVerification
-    const verification = await generateJson(groqKey, [
+    const verification = await generate([
       { role: 'system', content: verifyPrompt },
       { role: 'user', content: [{ type: 'text', text: JSON.stringify({ visualDetail, story: draft, premise: premise || undefined }) }, imagePart] },
     ], { temperature: 0, maxCompletionTokens: 48 })

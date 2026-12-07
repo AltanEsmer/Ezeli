@@ -8,13 +8,14 @@ type Message = {
 export async function generateJson(
   key: string,
   messages: Message[],
-  options: { temperature?: number; maxCompletionTokens?: number } = {},
+  options: { temperature?: number; maxCompletionTokens?: number; signal?: AbortSignal } = {},
 ): Promise<Record<string, unknown> | Response> {
+  const timeout = AbortSignal.timeout(25_000)
   const result = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     redirect: 'error',
-    signal: AbortSignal.timeout(25_000),
+    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
     body: JSON.stringify({
       model: 'qwen/qwen3.8-27b',
       reasoning_effort: 'none',
