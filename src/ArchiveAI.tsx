@@ -12,6 +12,8 @@ const labels = {
     aiQuestion: 'Ask about your memories',
     aiGenerate: 'Generate story',
     aiAsk: 'Ask',
+    aiPhotoSharing: 'Generating sends your premise and the selected photo’s thumbnail to Groq.',
+    aiArchiveSharing: 'Asking sends your question and matching archive excerpts with author names to Groq.',
     aiWait: (seconds: string) => `AI is busy. Try again in ${seconds}s.`,
     aiSources: 'Sources',
     aiSource: (n: string) => `Open source memory ${n}`,
@@ -23,6 +25,8 @@ const labels = {
     aiQuestion: 'Anılar hakkında soru sor',
     aiGenerate: 'Hikâye üret',
     aiAsk: 'Sor',
+    aiPhotoSharing: 'Hikâye üretirken varsayımın ve seçili fotoğrafın küçük resmi Groq’a gönderilir.',
+    aiArchiveSharing: 'Soru sorduğunda sorun ve eşleşen arşiv alıntıları, yazar adlarıyla birlikte Groq’a gönderilir.',
     aiWait: (seconds: string) => `Yapay zekâ meşgul. ${seconds} sn sonra tekrar dene.`,
     aiSources: 'Kaynaklar',
     aiSource: (n: string) => `${n}. kaynak anıyı aç`,
@@ -116,6 +120,7 @@ function AIForm({ photoId, onSessionLost }: Props) {
           {photoId ? copy.aiPremise : copy.aiQuestion}
           <textarea maxLength={500} required={!photoId} value={question} onChange={(event) => setQuestion(event.target.value)} />
         </label>
+        <p>{photoId ? copy.aiPhotoSharing : copy.aiArchiveSharing}</p>
         <button className="btn" disabled={waiting || state.status === 'pending'}>
           {state.status === 'failed' || state.status === 'limited' ? t.retry : photoId ? copy.aiGenerate : copy.aiAsk}
         </button>

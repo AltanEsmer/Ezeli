@@ -41,6 +41,7 @@ test('on a phone both AI tools work, source memories open and rate limits leave 
   await page.locator(`a[href="${path}"]`).click()
   expect(new URL(page.url()).pathname).toBe(path)
   await page.getByText('What if?', { exact: true }).click()
+  await expect(page.getByText('Generating sends your premise and the selected photo’s thumbnail to Groq.')).toBeVisible()
   await page.getByRole('button', { name: 'Generate story' }).click()
   await expect(page.getByRole('heading', { name: 'Ya termos zamanı durdursaydı?' })).toBeVisible()
   expect(storyBodies[0]).toEqual({ photoId: photos[0]!.message_id })
@@ -57,6 +58,7 @@ test('on a phone both AI tools work, source memories open and rate limits leave 
   await page.goto('/search')
   const ask = async () => {
     await page.getByText('Archive assistant', { exact: true }).click()
+    await expect(page.getByText('Asking sends your question and matching archive excerpts with author names to Groq.')).toBeVisible()
     await page.getByLabel('Ask about your memories').fill('Piknikte ne içtik?')
     await page.getByRole('button', { name: 'Ask', exact: true }).click()
   }
