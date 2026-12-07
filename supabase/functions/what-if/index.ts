@@ -6,6 +6,7 @@ import { generateJson } from '../_shared/groq.ts'
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const prompt = 'Ezeli için gündelik ve akıcı Türkçeyle kısa bir alternatif hikâye yaz. Varsayım verilmişse başlık ve ilk cümle, varsayımda değişen olayı Türkçe olarak açıkça anlatsın. Sonraki cümlelerde bu olayın sonucu görülsün. Fotoğraftan açıkça seçilebilen ayrı bir nesneyi olaylara kat ve herkesin bildiği adıyla an. Fotoğraftaki nesne, kullanıcının belirttiği olayın yerine geçmesin. Uydurma sözcük ve kimlik tahmini kullanma. Yalnızca JSON döndür. "visualDetail" nesneyi tarif eden kısa bir isim tamlaması, "title" bir “Ya …?” başlığı, "story" birbiriyle bağlantılı üç kurgu cümlesi olsun. Nesnenin tarifini hikâyede aynen kullan.'
 const verifyPrompt = 'Bir fotoğraf ve kısa bir Türkçe kurgu alacaksın. "visible" yalnızca nesne türü ve belirtilen rengin fotoğrafta açıkça göründüğü durumda true olsun. "coherent" yalnızca hikâye doğal, anlaşılır Türkçeyle yazılmışsa, belirtilen nesne olayları etkiliyorsa ve varsa kullanıcının varsayımı hikâyede gerçekleşiyorsa true olsun. Varsayımı yazıldığı dilde anla. Fotoğrafı yalnızca "visible" için kullan. "coherent" için hikâyeyi varsayımla karşılaştır ve hayalî olayların fotoğraftan farklı olmasına izin ver. Emin değilsen ilgili alana false yaz. Yalnızca visible ve coherent alanları olan, ikisi de boolean bir JSON nesnesi döndür.'
+const requestTimeoutMs = 58_000
 const sentences = new Intl.Segmenter('tr', { granularity: 'sentence' })
 
 Deno.serve(async (request) => {
@@ -24,7 +25,9 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(58_000)])
+    const deadline = performance.now() + requestTimeoutMs
+    const timeout = AbortSignal.timeout(requestTimeoutMs)
+    const signal = AbortSignal.any([request.signal, timeout])
     const supabase = await openArchive(authorization, 'what_if_unavailable')
     if (supabase instanceof Response) return supabase
 
@@ -63,13 +66,19 @@ Deno.serve(async (request) => {
       const retryAfter = result.headers.get('Retry-After') ?? ''
       if (!/^\d+$/.test(retryAfter)) return result
       const seconds = Number(retryAfter)
-      if (seconds < 1 || seconds > 25) return result
+      const delay = seconds * 1_000 + 250
+      if (seconds < 1 || seconds > 25 || delay >= deadline - performance.now()) return result
 
       retried = true
-      await wait(seconds * 1_000 + 250, undefined, { signal })
-      const unavailable = await checkPhoto()
-      if (unavailable) return unavailable
-      return generateJson(groqKey, messages, requestOptions)
+      try {
+        await wait(delay, undefined, { signal })
+        const unavailable = await checkPhoto()
+        if (unavailable) return unavailable
+        return await generateJson(groqKey, messages, requestOptions)
+      } catch (error) {
+        if (timeout.aborted && !request.signal.aborted) return result
+        throw error
+      }
     }
 
     const premise = typeof question === 'string' ? question.trim() : ''
