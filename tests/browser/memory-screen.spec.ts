@@ -204,6 +204,10 @@ test.describe('on a PC', () => {
     expect(photo.x + photo.width).toBeLessThanOrEqual(column.x)
     expect(Math.abs(photo.y - column.y)).toBeLessThan(200)
     const beforeScroll = (await squares(page).first().boundingBox())!
+    await page.getByText('What if?', { exact: true }).click()
+    await expect(page.getByLabel('What if? (optional)')).toBeVisible()
+    expect((await squares(page).first().boundingBox())!.y).toBe(beforeScroll.y)
+
     await page.mouse.move(1200, 500)
     await page.mouse.wheel(0, 400)
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
