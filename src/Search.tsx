@@ -1,5 +1,6 @@
 import { ListFailure, PageStatus } from './Retry.tsx'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import ArchiveAI from './ArchiveAI.tsx'
 import { language, t } from './i18n.ts'
 import { ChunkView, groupRows } from './Memories.tsx'
 import { ListName, SearchQuery, useNear } from './MemoryItem.tsx'
@@ -7,8 +8,6 @@ import type { Chunk, MemoryCard } from './memories.ts'
 import { takeReturnKeys } from './route.ts'
 import { useSessionEnded } from './session.ts'
 import { supabase } from './supabase.ts'
-
-const ArchiveAI = lazy(() => import('./ArchiveAI.tsx'))
 
 const PAGE = 20
 // The database uses this many words; the rest are left out, and the friend is told.
@@ -168,7 +167,7 @@ export function Search({ onSessionLost }: { onSessionLost: () => void }) {
         {state.status === 'idle' && <p>{t.searchHint}</p>}
         {state.status === 'searching' && <p role="status">{t.searching}</p>}
         {ready?.cut && <p>{t.searchCut}</p>}
-        <Suspense><ArchiveAI onSessionLost={onSessionLost} /></Suspense>
+        <ArchiveAI onSessionLost={onSessionLost} />
       </div>
 
       {state.status === 'failed' && <ListFailure retry={() => void run(text, true)} />}
