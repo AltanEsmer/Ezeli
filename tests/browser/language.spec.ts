@@ -1,7 +1,7 @@
 // The language switch, as a friend uses it, on the memories the real import saved (import.setup.ts).
 import { type Browser, type Page, expect, test } from '@playwright/test'
 import { type Language, labels } from '../../src/i18n.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, sentBy } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, sentBy, stageDate } from './support.ts'
 
 const memories = (page: Page) => page.getByRole('article')
 const names = { tr: 'Türkçe', en: 'English' }
@@ -62,12 +62,12 @@ for (const language of ['en', 'tr'] as const) {
       const { context, page } = await device(browserType, locale)
       // An owner, so the owner stamp is on the menu that is walked.
       await page.goto(addPerson(fruit('Karpuz'), { owner: true }))
-      await expect(memories(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
       await choose(page, browser, language)
       await page.keyboard.press('Escape')
 
       // The timeline.
-      await expect(sentBy(memories(page)).first()).toContainText(language === 'tr' ? 'gönderdi' : 'Sent by')
+      await expect(page.getByText(language === 'tr' ? /gönderdi$/ : /^Sent by /)).toBeVisible()
       await expectOnly(page, language)
       // The menu.
       const menu = await openMenu(page, language)
@@ -97,7 +97,7 @@ for (const language of ['en', 'tr'] as const) {
       await expectOnly(page, language)
       await page.unroute(/\/rest\/v1\/rpc\/search_memories/)
       await page.goto('/')
-      await expect(memories(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
       // The people page, a person's page and one that is not there.
       await page.getByRole('link', { name: labels[language].people }).click()
       await expect(page.getByRole('list', { name: labels[language].people })).toBeVisible()
@@ -121,7 +121,7 @@ for (const language of ['en', 'tr'] as const) {
       await expectOnly(page, language)
       await page.unroute(/\/rpc\/people_page/)
       await page.goto('/')
-      await expect(memories(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
       // The timeline when it cannot load, and when it is empty.
       // (A network failure would be retried by the client for several seconds; a refusal is not.)
       await page.route(/\/rest\/v1\/(rpc\/)?timeline/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
@@ -162,8 +162,8 @@ for (const language of ['en', 'tr'] as const) {
 test.describe('switching', () => {
   test('changes every label and every date at once, with no reload', async ({ page }) => {
     await page.goto(addPerson(fruit('Çilek')))
-    await expect(memories(page).first()).toBeVisible()
-    await expect(memories(page).getByRole('heading')).toHaveText(['Saturday, July 15, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023', 'Sunday, January 22, 2023'])
+    await expect(stageDate(page)).toBeVisible()
+    await expect(stageDate(page)).toHaveText('Saturday, July 15, 2023')
     await page.evaluate(() => ((window as unknown as { stillHere: boolean }).stillHere = true))
     const menu = await openMenu(page, 'en')
     // Until the person chooses, the circled one is the browser's.
@@ -174,13 +174,13 @@ test.describe('switching', () => {
 
     await expect(page.getByRole('dialog', { name: 'Menü' }).getByRole('button', { name: 'Bu cihazdan çık' })).toBeVisible()
     await expectOnly(page, 'tr')
-    await expect(memories(page).getByRole('heading')).toHaveText(['15 Temmuz 2023 Cumartesi', '14 Temmuz 2023 Cuma', '5 Mart 2023 Pazar', '22 Ocak 2023 Pazar'])
-    await expect(sentBy(memories(page)).first()).toHaveText('Fıstık gönderdi')
+    await expect(stageDate(page)).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(page.getByText('Fıstık gönderdi')).toBeVisible()
     expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(true)
 
     await page.getByRole('dialog', { name: 'Menü' }).getByRole('button', { name: 'English' }).click()
 
-    await expect(memories(page).getByRole('heading')).toHaveText(['Saturday, July 15, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023', 'Sunday, January 22, 2023'])
+    await expect(stageDate(page)).toHaveText('Saturday, July 15, 2023')
     await expectOnly(page, 'en')
   })
 
@@ -194,10 +194,10 @@ test.describe('switching', () => {
     const second = await device(browser, 'en-US')
     await second.page.goto(link)
 
-    await expect(memories(second.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(stageDate(second.page)).toHaveText('15 Temmuz 2023 Cumartesi')
     await expectOnly(second.page, 'tr')
     await first.page.reload()
-    await expect(memories(first.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(stageDate(first.page)).toHaveText('15 Temmuz 2023 Cumartesi')
     await first.context.close()
     await second.context.close()
   })
@@ -211,7 +211,7 @@ test.describe('switching', () => {
     const other = await device(browser, 'tr-TR')
     await other.page.goto(addPerson(fruit('Limon')))
 
-    await expect(memories(other.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(stageDate(other.page)).toHaveText('15 Temmuz 2023 Cumartesi')
     await chooser.context.close()
     await other.context.close()
   })
@@ -233,7 +233,7 @@ test.describe('saving the choice', () => {
     const { context, page } = await device(browser, 'en-US')
     const link = addPerson(fruit('Limon'))
     await page.goto(link)
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     // The first save is slow: it would reach the server last.
     let calls = 0
     await page.route(/\/rpc\/set_my_language/, async (route) => {
@@ -265,7 +265,7 @@ test.describe('saving the choice', () => {
   test('tells the friend in one line, in the current language, when it cannot be saved', async ({ browser }) => {
     const { context, page } = await device(browser, 'en-US')
     await page.goto(addPerson(fruit('Limon')))
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     await page.route(/\/rpc\/set_my_language/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
 
     await (await openMenu(page, 'en')).getByRole('button', { name: 'Türkçe' }).click()
@@ -283,7 +283,7 @@ test.describe('what the app may write about a person', () => {
     const { context, page } = await device(browser, 'en-US')
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     const token = await page.evaluate(() => {
       const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'))!
       return JSON.parse(localStorage.getItem(key)!).access_token as string

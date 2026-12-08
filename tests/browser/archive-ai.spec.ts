@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
-import { addPerson, apiUrl, fruit, ownerCommand, secretKey } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, secretKey, stageDate } from './support.ts'
 
 test('on a phone both AI tools work, source memories open and rate limits leave the archive usable', async ({ page }) => {
   const name = fruit('AI Picnic')
@@ -38,7 +38,8 @@ test('on a phone both AI tools work, source memories open and rate limits leave 
   })
 
   await page.goto(addPerson(fruit('AI Reader')))
-  await page.locator(`a[href="${path}"]`).click()
+  await expect(stageDate(page)).toBeVisible()
+  await page.goto(path)
   expect(new URL(page.url()).pathname).toBe(path)
   await page.getByText('What if?', { exact: true }).click()
   await expect(page.getByText('Generating sends your premise and the selected photo’s thumbnail to Groq.')).toBeVisible()
@@ -72,7 +73,7 @@ test('on a phone both AI tools work, source memories open and rate limits leave 
   await expect(page.getByRole('status')).toHaveText(/AI is busy\. Try again in [1-4]s\./)
   await expect(page.getByRole('button', { name: 'Try again' })).toBeDisabled()
   await page.getByRole('link', { name: 'Ezeli', exact: true }).click()
-  await page.locator(`a[href="${path}"]`).click()
+  await page.goto(path)
   await expect(page.getByText(name, { exact: true })).toBeVisible()
   expect(questions).toBe(2)
 })

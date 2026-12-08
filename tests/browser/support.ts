@@ -76,3 +76,34 @@ export async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 }
+
+// The stage, found as a friend finds it: the date is its heading, and older and newer are buttons.
+export const stageDate = (page: Page) => page.getByRole('heading', { level: 1 })
+// The photo on show: the first button of the figure is the photo itself, the small ones follow it.
+export const stagePhoto = (page: Page) => page.getByRole('figure').getByRole('button', { name: /^(Open photo \d+|\d+\. fotoğrafı aç)$/ }).first()
+export const older = (page: Page) => page.getByRole('button', { name: /^(Older memory|Daha eski anı)$/ })
+export const newer = (page: Page) => page.getByRole('button', { name: /^(Newer memory|Daha yeni anı)$/ })
+
+// Opens the stage on the newest memory with a fresh friend and waits until it shows.
+export async function openStage(page: Page, link = addPerson(fruit('Karpuz'))) {
+  await page.goto(link)
+  await expect(stageDate(page)).toBeVisible()
+}
+
+// Steps to older memories until the date reads `date` (a short archive: never more than 30 steps).
+export async function stepTo(page: Page, date: string | RegExp) {
+  const heading = stageDate(page)
+  for (let i = 0; i < 30; i += 1) {
+    const now = (await heading.textContent()) ?? ''
+    if (typeof date === 'string' ? now === date : date.test(now)) return
+    const before = page.url()
+    await older(page).click()
+    // Two memories can share a date: the address changes at once, the stage says when it is done loading.
+    await expect.poll(() => page.url()).not.toBe(before)
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+  }
+  await expect(heading).toHaveText(date)
+}
+
+// Waits until everything that moves has stopped (a step slides the memory in), so a measure is of the resting stage.
+export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))

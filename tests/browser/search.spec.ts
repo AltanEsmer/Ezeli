@@ -1,7 +1,7 @@
 // Search, as friends use it on a phone. The owner import seeds the memories and people,
 // and comments are written through the app.
 import { type Browser, type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, openWide, ownerCommand, photoCount, publishableKey, sentBy } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, openWide, ownerCommand, photoCount, publishableKey, sentBy, stageDate, stepTo } from './support.ts'
 
 const results = (page: Page) => page.getByRole('article')
 const box = (page: Page) => page.getByRole('searchbox')
@@ -17,7 +17,7 @@ async function device(browser: Browser, locale = 'en-US') {
 // Signs in and opens the search screen from the timeline's header.
 async function openSearch(page: Page, link = addPerson(fruit('Karpuz'))) {
   await page.goto(link)
-  await expect(results(page).first()).toBeVisible()
+  await expect(stageDate(page)).toBeVisible()
   await page.getByRole('link', { name: 'Search', exact: true }).click()
   await expect(box(page)).toBeVisible()
 }
@@ -67,7 +67,8 @@ test.describe('search', () => {
     await expect(nothing(page)).toBeVisible()
 
     await page.goto('/')
-    await results(page).filter({ hasText: 'Çok güzel çıkmış' }).click()
+    await expect(stageDate(page)).toBeVisible()
+    await stepTo(page, JULY14)
     await page.getByRole('textbox').fill(comment)
     await page.getByRole('button', { name: 'Add comment' }).click()
     await expect(page.getByText(comment, { exact: true })).toBeVisible()
@@ -316,7 +317,7 @@ test.describe('search', () => {
   test('the box sits above the hint, and the screen does not scroll sideways at any width', async ({ browser }) => {
     for (const width of [390, 900, 1440, 1920]) {
       const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
-      await expect(results(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
       await page.goto('/search')
       const hint = page.getByText(/Type a word from the messages or comments, or a name\./)
       await expect(hint).toBeVisible()
@@ -334,15 +335,15 @@ test.describe('search', () => {
     }
   })
 
-  test('on a wide window the results sit beside the bar as rows, and the states are in Turkish with Turkish labels', async ({ browser }) => {
+  test('on a wide window the results sit under the header as rows, and the states are in Turkish with Turkish labels', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { locale: 'tr-TR' })
-    await expect(results(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     await page.getByRole('navigation', { name: 'Sayfalar' }).getByRole('link', { name: 'Ara', exact: true }).click()
     await expect(page.getByText(/Mesajlardan ya da yorumlardan/)).toBeVisible()
     await page.getByRole('searchbox').fill('tekneye')
     await expect(results(page)).toHaveCount(1)
     const [card, bar] = [await results(page).boundingBox(), await page.getByRole('navigation', { name: 'Sayfalar' }).boundingBox()]
-    expect(card!.x).toBeGreaterThanOrEqual(bar!.x + bar!.width)
+    expect(card!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height)
     expect(card!.height).toBeLessThan(400)
     await page.getByRole('searchbox').fill('zzzyyy')
     await expect(page.getByRole('heading', { name: 'Hiçbir şey bulunamadı' })).toBeVisible()

@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { makeSmallExport } from './large.ts'
-import { addPerson, expectNoSidewaysScroll, fruit, ownerCommand } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, ownerCommand, stageDate, stagePhoto } from './support.ts'
 import wipe from './wipe.ts'
 
 test('opens the same archive month by year without changing the selected photo', async ({ page }) => {
@@ -25,14 +25,12 @@ test('opens the same archive month by year without changing the selected photo',
   }
 
   await page.goto(addPerson(fruit('Erik')))
-  await expect(page.getByRole('article').first()).toBeVisible()
+  await expect(stageDate(page)).toBeVisible()
   await page.goto('/timeline/2041-08')
   await page.getByRole('article').filter({ hasText: 'Midnight garden' }).getByRole('link').click()
   const detailUrl = page.url()
-  const stage = page.getByRole('figure').getByRole('button')
-  await stage.focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(stage).toHaveAccessibleName('Open photo 2')
+  await page.getByRole('group', { name: 'Photos' }).getByRole('button').nth(1).click()
+  await expect(stagePhoto(page)).toHaveAccessibleName('Open photo 2')
 
   const menu = page.getByText('Other years', { exact: true })
   await expect(menu).toBeVisible()
@@ -41,16 +39,12 @@ test('opens the same archive month by year without changing the selected photo',
   const years = page.getByRole('link', { name: /^\d{4}$/ })
   await expect(years).toHaveText(['2045', '2039'])
   await expectNoSidewaysScroll(page)
-  await page.keyboard.press('ArrowLeft')
-  await expect(stage).toHaveAccessibleName('Open photo 2')
   await page.keyboard.press('Tab')
   await expect(years.first()).toBeFocused()
-  await page.keyboard.press('ArrowLeft')
-  await expect(stage).toHaveAccessibleName('Open photo 2')
   await page.keyboard.press('Escape')
   await expect(years).toHaveCount(0)
   await expect(menu).toBeFocused()
-  await expect(stage).toHaveAccessibleName('Open photo 2')
+  await expect(stagePhoto(page)).toHaveAccessibleName('Open photo 2')
 
   await page.keyboard.press('Space')
   await page.keyboard.press('Tab')
