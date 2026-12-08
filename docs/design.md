@@ -9,17 +9,17 @@ All in `src/styles/`. The shell and timeline styles load in order from `src/main
 | File | Holds | Who edits it |
 |---|---|---|
 | `tokens.css` | the tokens below, the base (reset, body, focus, `.btn`, the fade) | anyone adding a token |
-| `shell.css` | the bar, the menu, the small pages | the shell only |
+| `shell.css` | the header, the menu, the small pages | the shell only |
 | `memoryitem.css` | a memory on a list and the place of a photo (ticket 53) | the memory on a list |
 | `timeline.css` | the timeline's frame: month headings, list of years, ends, notes (ticket 53) | the timeline |
-| `memory.css` | the memory screen and the full-screen photo (ticket 54) | the memory screen |
+| `stage.css` | the stage, the steps and the full-screen photo (ticket 118) | the stage |
 | `comments.css` | the comments under a memory (ticket 55) | the comments |
 | `people.css` | the people page and a person's page (ticket 56) | the people screens |
 | `search.css` | the search screen's header (ticket 57) | the search screen |
 | `globe.css` | the map, controls and photo choices (tickets 73 and 74) | the globe |
 | `quote-game.css` | the quoted line and result links (tickets 88–90) | Who said it? |
 
-A rebuilt screen gets its own file (for example `timeline.css`), imported in `main.tsx`, named for the screen and using only tokens. Class names of a screen are its own; shared names are only those in `tokens.css` and `shell.css` (`.btn`, `.bar`, `.sheet`, `.notice`, `.fade-in`).
+A rebuilt screen gets its own file (for example `timeline.css`), imported in `main.tsx`, named for the screen and using only tokens. Class names of a screen are its own; shared names are only those in `tokens.css` and `shell.css` (`.btn`, `.top`, `.sheet`, `.notice`, `.fade-in`).
 
 ## Colour tokens
 
@@ -59,59 +59,32 @@ Steps: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16 (the page gu
 
 Wide is a window of 900 px or more, narrow is less. In CSS it is `@media (min-width: 900px)`; there is no JavaScript for it. The wide layout is designed at 1440 px and must hold from 900 to 1920 px. No screen scrolls sideways at 390, 900, 1440 and 1920 px.
 
-## The shell and the bar (ticket 52)
+## The shell and the header (ticket 118)
 
-One `<nav class="bar" aria-label="Pages">` and one `<main class="content">` in `src/Shell.tsx`. The bar is the same markup at both sizes; CSS moves it.
+One `<header class="top">` with `<nav aria-label="Pages">` and one `<main class="content">` in `src/Shell.tsx`. The header is `--bar-h` high (64px; 72px from 900 px) with a 1px `--s4` line under it. From the left: the name Ezeli (opens the newest memory), then temporary links to the old pages (People, Search, Globe, Import photos), and at the right the signed-in person's name, which opens the menu (`Menu: <name>`, a sheet under the header, 64px from the right side when wide).
 
-- Wide: fixed on the left, `--side` (208px) wide. From the top: the name Ezeli (a link to the timeline), Memories, People, Search, Globe, Import photos, and at the bottom the signed-in person's name, which opens the menu. The page has `padding-left: var(--side)`.
-- Narrow: a sticky strip `--bar-h` (52px) high at the top: Ezeli on the left (a link to the timeline), then People, Search, Globe, Import and Menu. Memories is not shown: Ezeli leads there.
-- The current place has `aria-current="page"`: marked by an accent rule (under the link on narrow, beside it on wide) and ink text. Memories is current on the timeline and a memory, People on people and a person, Search on search, Globe on the globe and Import on the standalone photo form.
-- A memory on a narrow window has no bar, only its own back link, so the photo gets the room (`.shell.bare`). On a wide window the bar stays.
-- A screen change is a new `<main>` that fades in (`.fade-in`, 160 ms, `--fade`). With the device set to less motion nothing animates.
+- The current place has `aria-current="page"` (accent rule under the link). Ezeli is current on the stage.
+- A screen change is a new `<main>` that fades in (`.fade-in`, 160 ms, `--fade`). Stepping between memories keeps the same `<main>`. With the device set to less motion nothing animates.
 - Every control shows the keyboard focus: a 2px accent outline, 2px offset.
-
-## The menu
-
-A dialog (`role="dialog"`, `aria-modal`) card of 360px at most, over a dimmed page: centred under the top on a phone, and on a PC beside the person's name at the bottom of the bar (its left edge 8px right of the bar, 16px above the window's bottom), opened by the bar's person button (accessible name `Menu: <name>`). It holds, in order: "Signed in as", the name, the owner mark for an owner, the language switch (Türkçe and English, each in its own language, `aria-pressed`), and the sign-out button. The close button is first; Tab stays inside; Escape and the dimmed page close it and the focus goes back to the button. It fades in and out (`--fade`, 160 ms); with less motion it just appears and goes. Closing it twice is one close.
-
-## The small pages
-
-The private page, the bad-link page and the failed page (`.notice`, a `<main>` with no bar): the name Ezeli in muted 18px, a heading (`--text-xxl`), one short paragraph in muted text (36 characters wide at most), all centred in the window, both sizes the same. One `.btn` under it where there is something to do (the failed page: Try again). No card, no decoration. A loading screen is an empty `<main aria-busy>` on the page background.
-
-## A memory on a list, and the timeline (ticket 53)
-
-One part draws a memory wherever a list of memories is shown: `MemoryItem` (`src/MemoryItem.tsx`, styles `memoryitem.css`). The timeline, a person's page and search results all use it; nothing else draws a memory. The timeline's own frame (month headings, list of years, ends, notes) is `src/Memories.tsx` with `timeline.css`.
-
-**A memory (`article`, one link to the memory's address).** Date as a heading (15px, 600), the line of conversation (Newsreader italic, 18px narrow and 21px wide, 2 lines narrow and 4 wide, left out when the memory has no text), "Sent by" with the names, and the counts (13px, muted). The comment count is in the accent and is not there at all when there are none. Names and the line carry `lang="tr"`.
-
-- Narrow: the block of photos, then the words, 38px between memories, about two to a screen. The block has 2px gaps and a 6px corner. One photo: as wide as the block, in its own shape from 1 to 1.6 (wide, never tall). Two: halves, 1.6 to 1. Three: one large on the left (2/3), two stacked. Four or more: two by two, 1.4 to 1; with more than four, the fourth carries "+N" (the photos not shown).
-- Wide: one row, 46px apart. The words in a column of 280px, 40px gap, the photos on the right in a box 224px high, each at its own shape (0.4 to 3), 2px gaps. When all photos nearly fit, the row gives up height to show all, down to 188px. Otherwise as many as fit at 224px, then one more cut to what is left of the row (when at least 96px; when less is left the last photo grows to fill it), so a row is always full, and the last carries "+N". A single photo wider than the row (a narrow window) fills the row, cropped around its centre, instead of running off it. A memory carries at most six photos from the database; "+N" counts from the full count.
-- A photo's place (`Shot`) holds its shape while loading and when failed (muted "Photo could not load"), on `--line`. The photo fades in (`--fade`) once loaded; with less motion it simply shows.
-- The part reads the 900px rule with `matchMedia` (the same query as the CSS), because wide shows a different number of photos, not only a different layout.
-
-**Month headings** (`h2`) are sticky: under the bar and the strip of years when narrow (`--bar-h` + 44px), at the top when wide. A jump scrolls the heading to exactly that place and focuses it. A month split across two loaded pages shows its heading once, with the first page.
-
-**The list of years** (`navigation` named "Jump to a year or month", the year in view is `aria-current`, its months follow it as buttons named "March 2023"). Wide: fixed down the right edge, `--rail` (64px) wide, years and months 13px, vertical, centred, scrolls when long. Narrow: a sticky strip 44px high under the top bar, years and months in one row that scrolls along; the open year is scrolled to the start. The year in view is the last month heading above the top of the screen. Pressing a year opens its newest month, pressing a month opens it; both load around it in both directions and say "Loading" or "Could not load, Try again" near the bottom edge while a jump runs or after it failed.
-
-**Wide frame.** The page is the content area right of the bar: 40px left, `--rail` + 24px right for the list of years, months at most 1180px wide. Narrow: 16px gutter on each memory and heading, the strip of years edge to edge.
+- The stage sets `--bg: var(--graphite-bg)` through `.shell.on-stage`. The old pages keep their old tokens; the Graphite tokens (`--s1` to `--s4`, `--mut`, `--soft`, `--text`, `--graphite-bg`, `--font`, `--ease`, `--spring`) sit beside them, dark and light, following the device. Inter 400, 500 and 600 come from `@fontsource/inter`, packaged with the app. Text pairs are 4.5 to 1 or more in both themes; `--s4` is for lines and bars only.
 
 **Empty and failed** timeline: a centred heading (24px), one muted sentence, and Try again where it helps (`.tl-note`; the people screens and search use the same one).
 
-## The memory screen (ticket 54)
+## The stage (ticket 118)
 
-`src/MemoryPage.tsx` with `memory.css` (classes `mem-*`, `nm`, `pic`, `gone`, `viewer`, `strip`, `slide`). The photo parts (`Pic`, `Viewer`) are in `src/Viewer.tsx`.
+`src/Stage.tsx` with `stage.css` (classes `stage`, `scene`, `steps`, `frame`, `photo`, `shot`, `set`, `talk`, `panels`, `acts`, `mem-*`, `nm`, `pic`, `gone`, `viewer`). The photo parts (`Pic`, `Viewer`) are in `src/Viewer.tsx`. The root opens the newest memory (`timeline_page` with a limit of 1); `/m/<key>` opens that memory; a missing one shows the missing page. The old memory screen and the home list are gone; the list part (`Memories.tsx`, `MemoryItem.tsx`) stays for a person's page, a month and search.
 
-**Parts, in order:** the back link (a button: the list the friend came from, else "All memories"), the stage (a `figure`: one photo, a caption "Name, time" and "n / N"), the squares (a group labelled Photos; one button per photo, the shown one `aria-pressed`; none for a memory of one photo), then the column: the date as `h1` (with the weekday), the chat's name, the photo count, "Sent by" with names as links, the conversation (region "Conversation"), the comments, Earlier and Later memory.
-
-- Narrow: one column, no bar (`.shell.bare`). The stage is edge to edge, at the shape of the first photo kept between 0.8 and 1.5 (it does not change when another photo is shown), photo contained on `--stage`. Squares 52px, 3px apart, in a row that scrolls along; the unshown ones at 45% opacity, the shown one with a 2px ink outline. Column gutter 16px.
-- Wide: the bar stays. A grid of the stage side (left, sticky, as high as the window, on `--stage`, 40px sides, squares 48px centred) and a column of 420px (border on the left, 24px padding) that scrolls with the page. The left and right arrow keys move between the photos (not with Alt, Ctrl, Meta or Shift held, and not while a dialog, the menu or the full-screen view, is open or a box has the focus).
-- Pressing the stage opens the full-screen view on that photo. A small photo in the conversation (a 64px square) opens the full-screen view on a phone and shows the photo on the stage on a PC, where the stage is in sight.
-- The conversation is plain lines: a heading (level 4) per run of one sender with the time beside it (13px, name 600), the lines in 15px, links in the accent, no bubbles. Where the day changes a day line (level 3) with rules on both sides. A video, voice message, document, GIF or media not in the export is a muted italic line with the words used before. A conversation of more than twelve messages opens on nine (three before the first photo and the ones after it); a button above and one below, each naming how many messages it shows, open the rest.
+- **Wide (900 px up):** two columns of 1.2 to 0.8 (the right at least 340px), 88px apart, 64px from the sides. The photo is whole, in its own shape, never cropped, inside a 48px padded frame. The right column (`.talk`) scrolls on its own and fades over its last 56px while there is more; it holds a Conversation panel, a Comments panel and the related memories on separate `--s2` panels, and the comment row (`.acts`) is fixed under it.
+- **Narrow:** 64px header, the page scrolls, the photo is edge to edge at the first photo's shape (0.8 to 1.5), the panels follow, and Older and Newer are text buttons in a fixed row at the bottom (no arrows beside the photo).
+- **Steps:** the older and newer buttons (`nav` named "Move between memories") are 48px, in the same place for every memory, disabled at the ends. Left and right arrow keys do the same, and do nothing with a modifier held, in a field, or while a dialog is open. Stepping replaces the history entry (the way back is kept); the full-screen photo is one Back step. The neighbours and their first photos are fetched ahead (`prefetch`, 60 s), so the next memory shows without a wait; the scene slides in from the side of travel in 400 ms (`slide-in`, `side-in`), and with less motion nothing slides.
+- **Photos:** several photos show small versions along the lower edge of the photo (group "Photos", `aria-pressed`); pressing one shows it. Pressing the photo opens the full-screen view with swipe. The caption names the sender of the photo on show with the time and "n / N".
+- The head of the column: the back button (only when a list or the quote game sent the friend), the date as `h1`, the chat's name, then the photo count, "Sent by" names and "Other years".
+- The conversation is plain lines: a heading (level 4) per run of one sender with the time beside it, lines in 15px, links in the accent, no bubbles. Where the day changes a day line (level 3). A video, voice message, document, GIF or media not in the export is a muted italic line. A conversation of more than twelve messages opens on nine (or around the line a search found, which is marked and scrolled into view); buttons above and below open the rest.
 - Names, the chat's name and messages carry `lang="tr"`; a name is a link of 44px (`.nm`) when the person has a lasting id.
-- Comments (`Comments.tsx`, ticket 55) sit in the column after the conversation; see "Comments" below.
-- A photo fades in when it has loaded (`Pic`); one that cannot load is a plain `--line` box in its shape (on the stage it keeps the shape inside the stage).
-- The full-screen view: black, whatever the theme (contrast: ink on black 17.8 to 1, accent `#FFB59D` on black 12.4). A header with "n / N" and a Close button, arrows (a glyph, no circle) on both sides, the photos in a strip that snaps (swipe), Escape and the back button close it, Tab stays inside. It fades in and out (`--fade`, 160ms); with less motion it just appears and goes. The delay before it goes is read from `--fade` by `src/fade.ts`, which the menu uses too. A photo left full screen at a reload is not full screen after it, and the first Back leaves the screen.
-- A memory that is not there, or failed to load: a small page in the `.notice` style (name, heading, one paragraph, buttons "Try again" where it helps and "All memories").
+- Comments (`Comments.tsx`, ticket 55) are a panel after the conversation; see "Comments" below.
+- A photo fades in when it has loaded (`Pic`); one that cannot load is a plain box in its shape.
+- The full-screen view: black, whatever the theme. A header with "n / N" and a Close button, arrows on both sides, the photos in a strip that snaps (swipe), Escape and the back button close it, Tab stays inside. With less motion it just appears and goes.
+- A memory that is not there, or failed to load: a small page in the `.notice` style.
 
 ## Comments (ticket 55)
 
