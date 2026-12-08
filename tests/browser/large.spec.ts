@@ -12,8 +12,9 @@ test.setTimeout(300_000)
 const stack = localStack()
 const memories = (page: Page) => page.getByRole('article')
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Jump to a year or month' })
-// The most memories the page may hold at once: a screen or two of them, not thousands.
+// The most memories (and photos) the page may hold at once: a screen or two of them, not thousands.
 const MOST_MEMORIES = 80
+const MOST_PHOTOS = 120
 
 // The root is the stage now, so the long list is the page of a person who sent through the whole chat.
 async function open(page: Page, name = fruit('Karpuz')) {
@@ -33,6 +34,7 @@ async function sweep(page: Page, direction: 'down' | 'up') {
     const order: string[] = []
     const seen = new Set<string>()
     let mostMemories = 0
+    let mostPhotos = 0
     let steady = 0
     let before = ''
     for (let step = 0; step < 6000; step += 1) {
@@ -41,6 +43,7 @@ async function sweep(page: Page, direction: 'down' | 'up') {
       const months = [...document.querySelectorAll<HTMLElement>('section[data-month]')].map((section) => section.dataset.month!).filter((month, i, all) => month !== all[i - 1])
       if (new Set(months).size !== months.length) throw new Error(`a month comes back: ${months.join(' ')}`)
       mostMemories = Math.max(mostMemories, keys.length)
+      mostPhotos = Math.max(mostPhotos, document.querySelectorAll('img').length)
       const fresh = keys.filter((key) => !seen.has(key))
       for (const key of fresh) seen.add(key)
       if (way === 'down') order.push(...fresh)
@@ -62,7 +65,7 @@ async function sweep(page: Page, direction: 'down' | 'up') {
         held = now
       }
     }
-    return { order, mostMemories }
+    return { order, mostMemories, mostPhotos }
   }, direction)
 }
 
@@ -179,9 +182,10 @@ test("a person's page scrolls through only their memories, once each and in orde
   await expect(memories(page).first()).toBeVisible({ timeout: 2000 })
   console.log(`person page: first memory after ${Date.now() - first} ms`)
 
-  const { order, mostMemories } = await sweep(page, 'down')
+  const { order, mostMemories, mostPhotos } = await sweep(page, 'down')
   expect(differs(order, expected)).toBe('same')
   expect(mostMemories).toBeLessThan(MOST_MEMORIES)
+  expect(mostPhotos).toBeLessThan(MOST_PHOTOS)
 })
 
 test("a jump on a person's page opens around one of their older months, and scrolling up reaches their newest", async ({ page }) => {
@@ -190,7 +194,10 @@ test("a jump on a person's page opens around one of their older months, and scro
 
   await tabs(page).getByRole('button', { name: '2017', exact: true }).click()
   await tabs(page).getByRole('button', { name: 'March 2017' }).click()
-  await expect(page.getByRole('heading', { name: 'March 2017' })).toBeInViewport()
+  const heading = page.getByRole('heading', { name: 'March 2017' })
+  await expect(heading).toBeInViewport()
+  // Keyboard focus is on the month it jumped to.
+  await expect(heading).toBeFocused()
   expect(await memories(page).count()).toBeLessThan(MOST_MEMORIES)
 
   const { order, mostMemories } = await sweep(page, 'up')

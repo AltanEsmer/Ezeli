@@ -39,8 +39,13 @@ test('opens the same archive month by year without changing the selected photo',
   const years = page.getByRole('link', { name: /^\d{4}$/ })
   await expect(years).toHaveText(['2045', '2039'])
   await expectNoSidewaysScroll(page)
+  // Inside the list of years the arrow keys do not step to another memory.
+  await page.keyboard.press('ArrowLeft')
+  await expect(page).toHaveURL(detailUrl)
   await page.keyboard.press('Tab')
   await expect(years.first()).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page).toHaveURL(detailUrl)
   await page.keyboard.press('Escape')
   await expect(years).toHaveCount(0)
   await expect(menu).toBeFocused()

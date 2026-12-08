@@ -398,6 +398,21 @@ test.describe('a friend on a memory', () => {
     await expect(page.getByText('Open your personal link first. After that, this address will work.')).toBeVisible()
   })
 
+  test('is shown the private page, not an empty archive, when the link was replaced and Ezeli is pressed', async ({ page }) => {
+    const name = fruit('Karpuz')
+    await page.goto(addPerson(name))
+    await expect(heading(page)).toBeVisible()
+    await page.getByRole('link', { name: 'People', exact: true }).click()
+    await expect(page).toHaveURL(/\/people$/)
+    await expect(page.getByRole('list', { name: 'People' }).getByRole('listitem').first()).toBeVisible()
+
+    expect(ownerCommand(['person', 'relink', '--name', name]).status).toBe(0)
+
+    await page.getByRole('link', { name: 'Ezeli', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'No memories yet' })).toHaveCount(0)
+  })
+
   test('gets each sender\'s lasting person id with the display name, in the one request', async ({ page }) => {
     await openNewest(page)
     const key = (await newestAddress(page)).split('/m/')[1]!

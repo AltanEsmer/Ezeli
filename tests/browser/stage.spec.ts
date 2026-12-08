@@ -31,6 +31,16 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
     await expect(stageDate(page)).toHaveCount(1)
     await expect(older(page)).toHaveCount(0)
+
+    // An address that cannot be read is the same missing page, not an endless wait.
+    await page.goto(address)
+    await expect(stageDate(page)).toHaveText(SECOND)
+    await page.evaluate(() => {
+      history.pushState(null, '', '/m/%E0%A4%A')
+      dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
+    await expect(older(page)).toHaveCount(0)
   })
 
   test('the photo is edge to edge under a 64 px header, and older and newer are buttons in a row at the bottom, not beside the photo', async ({ page }) => {
