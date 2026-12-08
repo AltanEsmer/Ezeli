@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { makeSmallExport } from './large.ts'
-import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, ownerCommand, secretKey } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, newer, older, ownerCommand, secretKey } from './support.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -52,11 +52,11 @@ test('opens a nearby Memory from the same chat with no GPS and returns with Back
   await nearby.click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thursday, May 9, 2002')
   await expect(page.getByRole('region', { name: 'Conversation' }).getByText('Flying paper kites')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Earlier memory' })).toBeVisible()
+  await expect(older(page)).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(origin)
   await expect(nearby).toContainText('May 9, 2002')
-  await expect(page.getByRole('link', { name: 'Later memory' })).toBeVisible()
+  await expect(newer(page)).toBeVisible()
 
   await page.goBack()
   await page.getByRole('button', { name: /^Menu/ }).click()

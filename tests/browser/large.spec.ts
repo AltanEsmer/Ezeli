@@ -16,19 +16,11 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'Jump to a yea
 const MOST_MEMORIES = 80
 const MOST_PHOTOS = 120
 
-// Every memory of the archive in the timeline's order, as the database has them.
-async function expectedKeys(): Promise<string[]> {
-  const keys: string[] = []
-  for (let from = 0; ; from += 1000) {
-    const read = await fetch(`${stack.apiUrl}/rest/v1/timeline?select=key&order=local_at.desc,key.desc&limit=1000&offset=${from}`, { headers: { apikey: stack.secretKey } })
-    const rows = (await read.json()) as { key: string }[]
-    keys.push(...rows.map((row) => row.key))
-    if (rows.length < 1000) return keys
-  }
-}
-
+// The root is the stage now, so the long list is the page of a person who sent through the whole chat.
 async function open(page: Page, name = fruit('Karpuz')) {
   await page.goto(addPerson(name))
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.goto('/p/limon')
   await expect(memories(page).first()).toBeVisible()
 }
 
@@ -82,43 +74,6 @@ function differs(found: string[], expected: string[]): string {
   return at < 0 && found.length === expected.length ? 'same' : `first difference at ${at} of ${expected.length} (found ${found.length}): expected ${expected.slice(at, at + 3)}, found ${found.slice(at, at + 3)}`
 }
 
-test('scrolling from the newest to the oldest meets every memory once, in order, with few in the page', async ({ page }) => {
-  const expected = await expectedKeys()
-  // The big chat, the memories at one moment, and the others the earlier tests imported.
-  expect(expected.length).toBeGreaterThan(large.memories + large.ties)
-  await open(page)
-  expect(await memories(page).count()).toBeLessThan(MOST_MEMORIES)
-
-  const { order, mostMemories, mostPhotos } = await sweep(page, 'down')
-  expect(differs(order, expected)).toBe('same')
-  expect(mostMemories).toBeLessThan(MOST_MEMORIES)
-  expect(mostPhotos).toBeLessThan(MOST_PHOTOS)
-  // At the very end: the oldest memory of the big chat's first month, under its own heading.
-  await expect(page.locator('section[data-month]').last()).toHaveAttribute('data-month', '2017-01')
-  expect(await memories(page).count()).toBeLessThan(MOST_MEMORIES)
-  console.log(`memories ${expected.length}, most memories in the page at once ${mostMemories}, most photos ${mostPhotos}, elements now ${await page.evaluate(() => document.getElementsByTagName('*').length)}`)
-})
-
-test('a jump opens around the month, and scrolling back up reaches the newest memory, none skipped or doubled', async ({ page }) => {
-  const expected = await expectedKeys()
-  await open(page)
-
-  // The oldest year is thousands of memories away: the jump loads around it only.
-  await tabs(page).getByRole('button', { name: '2017', exact: true }).click()
-  await tabs(page).getByRole('button', { name: 'March 2017' }).click()
-  const heading = page.getByRole('heading', { name: 'March 2017' })
-  await expect(heading).toBeInViewport()
-  // Keyboard focus is on the month it jumped to.
-  await expect(heading).toBeFocused()
-  expect(await memories(page).count()).toBeLessThan(MOST_MEMORIES)
-
-  const { order, mostMemories } = await sweep(page, 'up')
-  expect(differs(order, expected.slice(0, order.length))).toBe('same')
-  // Scrolling up to the top reaches the newest memory.
-  expect(order[0]).toBe(expected[0])
-  expect(mostMemories).toBeLessThan(MOST_MEMORIES)
-})
-
 test('the list of years reaches every year of eleven on a small screen, though the strip must scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 })
   await open(page)
@@ -156,7 +111,7 @@ test('coming back from a memory returns to it, though it is far from the newest'
 
   // By the button too, and the memories above and below it load as they are reached.
   await same.getByRole('link').click()
-  await page.getByRole('button', { name: 'All memories' }).click()
+  await page.getByRole('button', { name: 'Limon', exact: true }).click()
   await expect(page.locator(`article[data-key="${key}"]`)).toBeInViewport({ ratio: 0.5 })
   await page.evaluate(() => scrollBy(0, -5000))
   await expect.poll(() => memories(page).count()).toBeGreaterThan(0)
@@ -227,20 +182,22 @@ test("a person's page scrolls through only their memories, once each and in orde
   await expect(memories(page).first()).toBeVisible({ timeout: 2000 })
   console.log(`person page: first memory after ${Date.now() - first} ms`)
 
-  const { order, mostMemories } = await sweep(page, 'down')
+  const { order, mostMemories, mostPhotos } = await sweep(page, 'down')
   expect(differs(order, expected)).toBe('same')
   expect(mostMemories).toBeLessThan(MOST_MEMORIES)
+  expect(mostPhotos).toBeLessThan(MOST_PHOTOS)
 })
 
 test("a jump on a person's page opens around one of their older months, and scrolling up reaches their newest", async ({ page }) => {
   const expected = await expectedPersonKeys('limon')
   await open(page)
-  await page.goto('/p/limon')
-  await expect(memories(page).first()).toBeVisible()
 
   await tabs(page).getByRole('button', { name: '2017', exact: true }).click()
   await tabs(page).getByRole('button', { name: 'March 2017' }).click()
-  await expect(page.getByRole('heading', { name: 'March 2017' })).toBeInViewport()
+  const heading = page.getByRole('heading', { name: 'March 2017' })
+  await expect(heading).toBeInViewport()
+  // Keyboard focus is on the month it jumped to.
+  await expect(heading).toBeFocused()
   expect(await memories(page).count()).toBeLessThan(MOST_MEMORIES)
 
   const { order, mostMemories } = await sweep(page, 'up')

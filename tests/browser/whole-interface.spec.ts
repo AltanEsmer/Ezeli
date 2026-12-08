@@ -1,17 +1,13 @@
 // The whole interface as one thing: every screen, the private page and the menu, at the four widths
 // a friend's window can have, and with the device set to less motion.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, openWide, stageDate } from './support.ts'
 
-const memories = (page: Page) => page.getByRole('article')
 
-// Visits the five screens (timeline, memory, people, a person, search), then the menu. Each screen
+// Visits the screens (the stage, people, a person, search), then the menu. Each screen
 // is awaited until it shows its content, so a wrong width is measured on the real thing.
 async function visitAll(page: Page, check: () => Promise<void>) {
-  await expect(memories(page).first()).toBeVisible()
-  await check()
-
-  await memories(page).first().getByRole('link').first().click()
+  await expect(stageDate(page)).toBeVisible()
   await expect(page.getByRole('region', { name: 'Conversation' })).toBeVisible()
   await check()
 

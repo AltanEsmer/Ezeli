@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide, ownerCommand } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, openWide, ownerCommand, stageDate, stagePhoto } from './support.ts'
 
 test.use({ locale: 'en-US', timezoneId: 'Europe/Amsterdam' })
 
@@ -44,10 +44,8 @@ test('a friend can retry a photo import and open the resulting memory', async ({
 
   const friend = await openWide(browser, addPerson(fruit('Karpuz')))
   try {
-    const card = friend.page.getByRole('article').first()
-    await expect(card.getByText(/June 12, 2099/)).toBeVisible()
-    await card.getByRole('link').first().click()
-    await expect(friend.page).toHaveURL(page.url())
+    // The newest memory is the one just saved: the root opens on it.
+    await expect(stageDate(friend.page)).toContainText(/Jun 12, 2099/)
     await expect(friend.page.getByText(caption)).toBeVisible()
   } finally {
     await friend.context.close()
@@ -80,7 +78,7 @@ test('two standalone photos in the same minute are unrelated and the owner can h
   }
   const target = addresses.get(photo)!
   await page.goto(target)
-  const held = (await page.getByRole('figure').locator('img').first().getAttribute('src'))!
+  const held = (await stagePhoto(page).locator('img').getAttribute('src'))!
   expect((await request.get(held)).ok()).toBe(true)
   await expect(page.getByRole('region', { name: 'Related memories' })).toHaveCount(0)
 
@@ -151,8 +149,8 @@ test('a standalone photo appears on the globe only after publication and disappe
     await save.click()
     const address = await page.getByRole('link', { name, exact: true }).getAttribute('href')
 
-    await friend.page.goto('/')
-    await expect(friend.page.getByRole('article').filter({ hasText: /June 12, 2097/ })).toHaveCount(1)
+    await friend.page.goto(address!)
+    await expect(stageDate(friend.page)).toContainText(/Jun 12, 2097/)
     const located = friend.page.waitForResponse((response) => response.url().includes('/rest/v1/located_photos?'))
     await friend.page.getByRole('link', { name: 'Globe', exact: true }).click()
     const photos = await (await located).json()

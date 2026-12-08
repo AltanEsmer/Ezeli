@@ -1,36 +1,37 @@
-// The look's ground: the bar, the menu, the small pages, language marks, motion, and the two sizes.
+// The look's ground: the header, the menu, the small pages, language marks, motion, and the two sizes.
 // Phone size is the default of the setup; a wide window comes from openWide (support.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, older, openWide, stageDate } from './support.ts'
 
 const bar = (page: Page) => page.getByRole('navigation', { name: /^(Pages|Sayfalar)$/ })
-const memories = (page: Page) => page.getByRole('article')
 const path = (page: Page) => page.evaluate(() => location.pathname)
 
 async function signedIn(page: Page, name = fruit('Karpuz'), options: { owner?: boolean } = {}) {
   await page.goto(addPerson(name, options))
-  await expect(memories(page).first()).toBeVisible()
+  await expect(stageDate(page)).toBeVisible()
   return name
 }
 
 test.describe('on a phone', () => {
-  test('the top bar holds Ezeli, People, Search and the menu button, and Ezeli leads to the timeline', async ({ page }) => {
+  test('the header is 64 px high with a line under it, and holds Ezeli, the temporary links and the menu button', async ({ page }) => {
     await signedIn(page)
 
-    await expect(bar(page).getByRole('link', { name: 'Ezeli' })).toBeVisible()
-    await expect(bar(page).getByRole('link', { name: 'People' })).toBeVisible()
-    await expect(bar(page).getByRole('link', { name: 'Search' })).toBeVisible()
+    const header = page.getByRole('banner')
+    const box = (await header.boundingBox())!
+    expect(box.height).toBe(64)
+    expect(await header.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
+    for (const name of ['Ezeli', 'People', 'Search', 'Globe', 'Import photos']) await expect(bar(page).getByRole('link', { name })).toBeVisible()
     await expect(bar(page).getByRole('button', { name: /^Menu/ })).toBeVisible()
-    await expect(bar(page).getByRole('link', { name: 'Memories' })).toBeHidden()
+    await expect(bar(page).getByRole('link', { name: 'Memories' })).toHaveCount(0)
 
     await bar(page).getByRole('link', { name: 'People' }).click()
     await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible()
     await bar(page).getByRole('link', { name: 'Ezeli' }).click()
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     expect(await path(page)).toBe('/')
   })
 
-  test('the bar leads to people and search from the person screen and marks the place', async ({ page }) => {
+  test('the header leads to people and search from the person screen and marks the place', async ({ page }) => {
     await signedIn(page)
     await bar(page).getByRole('link', { name: 'People' }).click()
     await expect(bar(page).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page')
@@ -46,12 +47,10 @@ test.describe('on a phone', () => {
     await expect(bar(page).getByRole('link', { name: 'People' })).not.toHaveAttribute('aria-current', 'page')
   })
 
-  test('a memory has only its back link', async ({ page }) => {
+  test('the stage keeps the header and nothing on it scrolls sideways', async ({ page }) => {
     await signedIn(page)
-    await memories(page).first().getByRole('link').first().click()
 
-    await expect(page.getByRole('button', { name: /All memories/ })).toBeVisible()
-    await expect(bar(page)).toBeHidden()
+    await expect(bar(page)).toBeVisible()
     await expectNoSidewaysScroll(page)
   })
 
@@ -123,7 +122,7 @@ test.describe('on a phone', () => {
       const page = await context.newPage()
       const name = fruit('Çilek')
       await page.goto(addPerson(name))
-      await expect(memories(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
 
       await expect(page.locator('html')).toHaveAttribute('lang', lang)
       await page.getByRole('button', { name: new RegExp(`^${menu}`) }).click()
@@ -168,86 +167,87 @@ test.describe('on a phone', () => {
     expect(outline.width).toBeGreaterThan(0)
   })
 
-  test('the timeline has a different background when the device is dark and when it is light', async ({ browser }) => {
+  test('the stage has the dark colours when the device is dark and the light colours when it is light', async ({ browser }) => {
     const link = addPerson(fruit('Karpuz'))
     const backgrounds: string[] = []
     for (const colorScheme of ['dark', 'light'] as const) {
       const context = await browser.newContext({ colorScheme, viewport: { width: 390, height: 844 } })
       const page = await context.newPage()
       await page.goto(link)
-      await expect(memories(page).first()).toBeVisible()
-      backgrounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      await expect(stageDate(page)).toBeVisible()
+      // The page behind the stage, and a panel on it (the conversation).
+      backgrounds.push(await page.evaluate(() => getComputedStyle(document.querySelector('main:not([hidden])')!.parentElement!).backgroundColor))
+      backgrounds.push(await page.getByRole('region', { name: 'Conversation' }).evaluate((element) => getComputedStyle(element).backgroundColor))
       await context.close()
     }
 
-    expect(backgrounds[0]).not.toBe(backgrounds[1])
+    expect(backgrounds).toEqual(['rgb(8, 9, 10)', 'rgb(22, 23, 26)', 'rgb(247, 248, 248)', 'rgb(238, 239, 241)'])
   })
 })
 
 test.describe('in a wide window', () => {
-  test('the bar on the left leads to memories, people and search, and marks the current place', async ({ browser }) => {
+  test('the header is 72 px high with a line under it, leads to people and search, and marks the current place', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
 
-    const box = (await bar(page).boundingBox())!
-    expect(box.x).toBe(0)
-    expect(box.width).toBeLessThan(300)
-    await expect(bar(page).getByRole('link', { name: 'Memories' })).toHaveAttribute('aria-current', 'page')
+    const box = (await page.getByRole('banner').boundingBox())!
+    expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 1440, 72])
+    expect(await page.getByRole('banner').evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
     await bar(page).getByRole('link', { name: 'People' }).click()
     expect(await path(page)).toBe('/people')
     await expect(bar(page).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page')
-    await expect(bar(page).getByRole('link', { name: 'Memories' })).not.toHaveAttribute('aria-current', 'page')
     await bar(page).getByRole('link', { name: 'Search' }).click()
     expect(await path(page)).toBe('/search')
     await expect(bar(page).getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page')
-    await bar(page).getByRole('link', { name: 'Memories' }).click()
-    await expect(memories(page).first()).toBeVisible()
+    await expect(bar(page).getByRole('link', { name: 'People' })).not.toHaveAttribute('aria-current', 'page')
+    await bar(page).getByRole('link', { name: 'Ezeli' }).click()
+    await expect(stageDate(page)).toBeVisible()
     expect(await path(page)).toBe('/')
     await context.close()
   })
 
-  test('the name at the bottom opens the menu, and the bar stays on a memory', async ({ browser }) => {
+  test('the person\'s name opens the menu under the header, and the header stays on a memory', async ({ browser }) => {
     const name = fruit('Limon')
     const { context, page } = await openWide(browser, addPerson(name))
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
 
     const me = bar(page).getByRole('button', { name: /^Menu/ })
     await expect(me).toContainText(name)
-    const where = (await me.boundingBox())!
-    expect(where.y).toBeGreaterThan(450)
     await me.click()
     const menu = page.getByRole('dialog', { name: 'Menu' })
     await expect(menu.getByText(name)).toBeVisible()
-    // It opens beside the name, to the right of the bar and level with it, not in the middle of the page.
+    // It opens under the header, at the right, level with the name.
     await expect(async () => {
       const card = (await menu.boundingBox())!
-      expect(card.x).toBeGreaterThanOrEqual(200)
-      expect(card.x).toBeLessThan(260)
-      expect(card.y + card.height).toBeGreaterThan(where.y + where.height - 10)
-      expect(card.y + card.height).toBeLessThanOrEqual(900)
+      const where = (await me.boundingBox())!
+      expect(card.y).toBeGreaterThanOrEqual(72)
+      expect(card.x + card.width).toBeGreaterThan(where.x)
+      expect(card.x + card.width).toBeLessThanOrEqual(1440 - 56)
     }).toPass()
     await page.keyboard.press('Escape')
     await expect(menu).toBeHidden()
 
-    await memories(page).first().getByRole('link').first().click()
-    await expect(page.getByRole('button', { name: /All memories/ })).toBeVisible()
+    await older(page).click()
+    await expect(stageDate(page)).toHaveText('Friday, July 14, 2023')
     await expect(bar(page).getByRole('link', { name: 'Search' })).toBeVisible()
     await context.close()
   })
 
-  test('the labels of the bar are Turkish when the device is', async ({ browser }) => {
+  test('the labels of the header are Turkish when the device is', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Çilek')), { locale: 'tr-TR' })
-    await expect(bar(page).getByRole('link', { name: 'Anılar' })).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Kişiler' })).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Ara' })).toBeVisible()
+    await expect(bar(page).getByRole('link', { name: 'Küre' })).toBeVisible()
+    await expect(bar(page).getByRole('link', { name: 'Fotoğraf aktar' })).toBeVisible()
     await context.close()
   })
 
-  test('one pixel under 900 px the bar is at the top', async ({ browser }) => {
+  test('one pixel under 900 px the header is the 64 px one and the menu says Menu', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 899 })
-    await expect(memories(page).first()).toBeVisible()
-    expect((await bar(page).boundingBox())!.y).toBe(0)
-    expect((await bar(page).boundingBox())!.width).toBeGreaterThan(800)
+    await expect(stageDate(page)).toBeVisible()
+    expect((await page.getByRole('banner').boundingBox())!.height).toBe(64)
+    expect(await bar(page).getByRole('button', { name: /^Menu/ }).innerText()).toBe('Menu')
     await context.close()
   })
 })

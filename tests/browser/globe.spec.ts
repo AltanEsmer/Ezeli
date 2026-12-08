@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, ownerCommand, publishableKey, stagePhoto } from './support.ts'
 
 test.use({ locale: 'en-US' })
 test.describe.configure({ mode: 'serial' })
@@ -66,6 +66,11 @@ test('a friend explores a region, opens the exact photo and returns to its conve
   await page.getByRole('button', { name: 'Photo sent by Karpuz' }).click()
   const choice = page.getByRole('link', { name: 'Open photo sent by Karpuz' })
   await expect(choice.getByRole('img')).toBeVisible()
+  // The photo sits inside its own choice, cut to four by three; it does not lie over the page.
+  const [frame, picture] = [(await choice.boundingBox())!, (await choice.getByRole('img').boundingBox())!]
+  expect(picture.y).toBeGreaterThanOrEqual(frame.y - 1)
+  expect(picture.y + picture.height).toBeLessThanOrEqual(frame.y + frame.height + 1)
+  expect(picture.width / picture.height).toBeCloseTo(4 / 3, 1)
 
   // A browser opening the anchor in another tab uses its address directly.
   const address = await choice.getAttribute('href')
@@ -76,7 +81,7 @@ test('a friend explores a region, opens the exact photo and returns to its conve
     await expect(photo.getByText('2 / 2')).toBeVisible()
     expect(new URL(tab.url()).hash).toBe('')
     await photo.getByRole('button', { name: 'Close' }).click()
-    await expect(tab.getByRole('figure').getByRole('button', { name: 'Open photo 2' })).toBeVisible()
+    await expect(stagePhoto(tab)).toHaveAccessibleName('Open photo 2')
   } finally {
     await tab.close()
   }

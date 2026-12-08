@@ -49,6 +49,13 @@ test('restores playback in place, retains an omitted file, and hides one same-mi
       await element.play()
     })
     await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.duration)).toBeGreaterThan(120)
+    // Left and right belong to a player while it has the focus: the memory on show stays.
+    for (const player of [audio, video]) {
+      await player.focus()
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowRight')
+      await expect(page).toHaveURL(memory)
+    }
     const url = (await video.getAttribute('src'))!
 
     const guest = await browser.newPage()

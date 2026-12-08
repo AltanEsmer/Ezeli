@@ -1,11 +1,12 @@
-// What the full timeline shows for a memory, on small made-up data: the headings, the line of the
+// What a list of memories shows for a memory (here a person's page, which has the whole list and its list
+// of years; the stage replaced the timeline at the root), on small made-up data: the headings, the line of the
 // conversation, the counts, the tabs and the photo places. The data is what the earlier projects
 // imported (July, March, January and February 2023, September 2023) plus two chats imported here:
 // one on 1 December 2022 whose messages all come before its photo, one on 10 November 2022 whose
 // photo has a caption. Nothing here counts the memories of the others, so a new fixture elsewhere
 // changes nothing.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, commentCount, counts, fruit, ownerCommand, photoCount, quotedLine } from './support.ts'
+import { addPerson, commentCount, counts, fruit, ownerCommand, photoCount, quotedLine, stageDate } from './support.ts'
 
 const fixtures = 'tests/fixtures/whatsapp-iphone'
 const memories = (page: Page) => page.getByRole('article')
@@ -20,8 +21,11 @@ test.beforeAll(() => {
   }
 })
 
+// Karpuz is in every one of the made-up chats, so their page lists every memory.
 async function openTimeline(page: Page) {
   await page.goto(addPerson(fruit('Karpuz')))
+  await expect(stageDate(page)).toBeVisible()
+  await page.goto('/p/karpuz')
   await expect(memories(page).first()).toBeVisible()
 }
 
@@ -75,14 +79,14 @@ test.describe('the full timeline', () => {
     await page.getByRole('button', { name: 'Add comment' }).click()
     const note = page.getByRole('article').filter({ hasText: 'bir not' })
     await expect(note).toBeVisible()
-    await page.getByRole('button', { name: 'All memories' }).click()
+    await page.getByRole('button', { name: 'Karpuz', exact: true }).click()
     await expect(commentCount(dinner)).toHaveText('1 comment')
 
     await dinner.getByRole('link').click()
     await note.getByRole('button', { name: 'Delete' }).click()
     await note.getByRole('button', { name: 'Yes, delete' }).click()
     await expect(note).toHaveCount(0)
-    await page.getByRole('button', { name: 'All memories' }).click()
+    await page.getByRole('button', { name: 'Karpuz', exact: true }).click()
     await expect(commentCount(dinner)).toHaveCount(0)
   })
 

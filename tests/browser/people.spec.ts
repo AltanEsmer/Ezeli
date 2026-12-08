@@ -5,13 +5,13 @@
 // three January 2024 chats (two time zones, and a memory that only names Çilek). The tests look for
 // these people and do not count everyone, so a later fixture with another person changes nothing.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, openWide, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, newer, openWide, ownerCommand, publishableKey, stageDate } from './support.ts'
 
 const articles = (page: Page) => page.getByRole('article')
 
 async function signIn(page: Page) {
   await page.goto(addPerson(fruit('Karpuz')))
-  await expect(articles(page).first()).toBeVisible()
+  await expect(stageDate(page)).toBeVisible()
 }
 
 const accessToken = (page: Page) =>
@@ -161,7 +161,6 @@ test.describe("a person's page", () => {
 test.describe('a name in a memory', () => {
   test('opens that person, in the conversation and under a photo', async ({ page }) => {
     await signIn(page)
-    await articles(page).first().getByRole('link').click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, January 20, 2024')
 
     // A name is a target big enough to tap.
@@ -183,7 +182,7 @@ test.describe('what is readable', () => {
     const page = await context.newPage()
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
-    await expect(articles(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     const headers = { apikey: publishableKey, authorization: `Bearer ${await accessToken(page)}`, 'content-type': 'application/json' }
     const call = (h: Record<string, string>, fn: string, data: object = {}) => request.post(`${apiUrl}/rest/v1/rpc/${fn}`, { headers: h, data })
 
@@ -224,7 +223,7 @@ test.describe('an empty group', () => {
 })
 
 test.describe('coming back to a person from a memory', () => {
-  test('returns to the memory opened from their page, though Earlier and Later stepped onto others', async ({ page }) => {
+  test('returns to the memory opened from their page, though older and newer stepped onto others', async ({ page }) => {
     await signIn(page)
     await page.goto('/p/limon')
     const january = articles(page).filter({ hasText: 'January 22, 2023' })
@@ -232,8 +231,8 @@ test.describe('coming back to a person from a memory', () => {
     await january.getByRole('link').click()
     // The back link says where it goes: the person's page.
     await expect(page.getByRole('button', { name: 'Limon' })).toBeVisible()
-    // Later steps onto the memories of 1 February 2023, which Limon is not in.
-    await page.getByRole('link', { name: 'Later memory' }).click()
+    // Newer steps onto the memories of 1 February 2023, which Limon is not in.
+    await newer(page).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday, February 1, 2023')
     await expect(page.getByRole('button', { name: 'Limon' })).toBeVisible()
 
@@ -243,21 +242,22 @@ test.describe('coming back to a person from a memory', () => {
     await expect(january).toBeInViewport()
   })
 
-  test('also by the browser\'s Back, and the main timeline keeps saying All memories', async ({ page }) => {
+  test('also by the browser\'s Back, and the stage at the root has no way back', async ({ page }) => {
     await signIn(page)
     await page.goto('/p/limon')
     const january = articles(page).filter({ hasText: 'January 22, 2023' })
     await january.scrollIntoViewIfNeeded()
     await january.getByRole('link').click()
-    await page.getByRole('link', { name: 'Later memory' }).click()
+    await newer(page).click()
 
     await page.goBack()
 
     await expect(page).toHaveURL(/\/p\/limon$/)
     await expect(january).toBeInViewport()
+    // The stage entered at the root has no list to go back to.
     await page.goto('/')
-    await articles(page).first().getByRole('link').click()
-    await expect(page.getByRole('button', { name: 'All memories' })).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'All memories' })).toHaveCount(0)
   })
 })
 
@@ -283,7 +283,7 @@ test.describe('how people look', () => {
     expect((await cards.nth(0).boundingBox())!.x).toBe((await cards.nth(1).boundingBox())!.x)
 
     const wide = await openWide(browser, addPerson(fruit('Karpuz')))
-    await expect(articles(wide.page).first()).toBeVisible()
+    await expect(stageDate(wide.page)).toBeVisible()
     await wide.page.goto('/people')
     const row = await first(wide.page)
     await expect(row.nth(1)).toBeVisible()
@@ -296,7 +296,7 @@ test.describe('how people look', () => {
   test('neither screen scrolls sideways at 390, 900, 1440 and 1920 px', async ({ browser }) => {
     for (const width of [390, 900, 1440, 1920]) {
       const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
-      await expect(articles(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
       for (const path of ['/people', '/p/limon', '/p/nobody']) {
         await page.goto(path)
         await expect(page.getByRole('heading').first()).toBeVisible()
@@ -308,7 +308,7 @@ test.describe('how people look', () => {
 
   test('in Turkish the labels are Turkish and the names stay as they are', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 390, locale: 'tr-TR' })
-    await expect(articles(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     await page.goto('/people')
     await expect(page.getByRole('heading', { level: 1, name: 'Kişiler' })).toBeVisible()
     await expect(page.getByText('Henüz fotoğraf yok').first()).toBeVisible()

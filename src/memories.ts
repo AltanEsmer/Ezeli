@@ -120,7 +120,7 @@ export function useTimeline(onSessionLost: () => void, person: string | null = n
       const [older, newer, months] = await Promise.all([
         fetchPage(person, false, from, inclusive, month),
         from && !month ? fetchPage(person, true, from) : Promise.resolve([] as MemoryCard[]),
-        first && !month ? (person === null ? supabase.from('timeline_months').select('*') : supabase.rpc('person_months', { p_person: person })) : Promise.resolve(null),
+        first && !month ? supabase.rpc('person_months', { p_person: person }) : Promise.resolve(null),
       ])
       if (mine !== generation.current) return
       if (!older || !newer || months?.error) return fail()

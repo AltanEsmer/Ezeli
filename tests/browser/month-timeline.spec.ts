@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { makeSmallExport } from './large.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, fruit, ownerCommand, stageDate } from './support.ts'
 
 test('opens the whole chat-local month and keeps it when returning from a Memory', async ({ page }) => {
   const dir = await makeSmallExport([
@@ -20,7 +20,7 @@ test('opens the whole chat-local month and keeps it when returning from a Memory
   }
 
   await page.goto(addPerson(fruit('Kabak')))
-  await expect(page.getByRole('article').first()).toBeVisible()
+  await expect(stageDate(page)).toBeVisible()
   const monthPath = '/timeline/2020-12'
   const month = page.getByRole('heading', { name: 'December 2020', exact: true })
   await page.goto(monthPath)

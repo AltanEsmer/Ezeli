@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, newer, older, stageDate, stagePhoto } from './support.ts'
 
 const CHAT = 'Gizli Tatil'
 const stack = localStack()
@@ -54,7 +54,7 @@ function numberOf(key: string, matching: RegExp): string {
 
 async function signIn(page: Page) {
   await page.goto(addPerson(fruit('Karpuz')))
-  await expect(page.getByRole('article').first()).toBeVisible()
+  await expect(stageDate(page)).toBeVisible()
 }
 
 const talk = (page: Page) => page.getByRole('region', { name: 'Conversation' })
@@ -64,7 +64,7 @@ test('a hidden photo and a hidden message are gone from the memory, and the link
   await page.goto(`/m/${july14}`)
   await expect(page.getByRole('group', { name: 'Photos' }).getByRole('button')).toHaveCount(2)
   await expect(talk(page).getByText('Yarın tekneye gidiyoruz')).toBeVisible()
-  const held = await page.getByRole('figure').locator('img').first().getAttribute('src')
+  const held = await stagePhoto(page).locator('img').getAttribute('src')
   expect((await request.get(held!)).ok()).toBe(true)
 
   const photo = ownerCommand(['hide', july14, numberOf(july14, /\[Photo\]/)])
@@ -78,7 +78,7 @@ test('a hidden photo and a hidden message are gone from the memory, and the link
   await page.goto(`/m/${july14}`)
   await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
   await page.goto(`/m/${await addressOf(ids[0]!)}`)
-  await expect(page.getByRole('figure').locator('img')).toHaveCount(1)
+  await expect(stagePhoto(page).locator('img')).toHaveCount(1)
   await expect(page.getByRole('group', { name: 'Photos' })).toHaveCount(0)
   await expect(talk(page).locator('img')).toHaveCount(1)
   await expect(talk(page).getByText('Yarın tekneye gidiyoruz')).toHaveCount(0)
@@ -151,7 +151,7 @@ test('with the friend\'s own token, nothing hidden can be read from the database
   expect(files.data!.some((file) => file.name.startsWith(july15))).toBe(false)
 })
 
-test('a memory whose address moved still opens from the search results, with its viewer, Earlier, Later and Back', async ({ page }) => {
+test('a memory whose address moved still opens from the search results, with its viewer, Older, Newer and Back', async ({ page }) => {
   await signIn(page)
   const key = await addressOf(ids[0]!)
   expect(key).not.toBe(july14)
@@ -167,7 +167,7 @@ test('a memory whose address moved still opens from the search results, with its
 
   // The photo that is left opens full screen, and the phone's Back closes it and stays here.
   await expect(page.getByRole('button', { name: /Search$/ })).toBeVisible()
-  await page.getByRole('figure').locator('img').first().click()
+  await stagePhoto(page).click()
   const viewer = page.getByRole('dialog', { name: 'Photo' })
   await expect(viewer.getByText('1 / 1')).toBeVisible()
   await page.goBack()
@@ -177,10 +177,10 @@ test('a memory whose address moved still opens from the search results, with its
   // Earlier and Later step to the neighbours (the other results, when there are any), and Back still
   // leads to the results.
   if (others > 0) {
-    const later = page.getByRole('link', { name: 'Later memory' })
-    const earlier = page.getByRole('link', { name: 'Earlier memory' })
-    expect((await later.count()) + (await earlier.count())).toBeGreaterThan(0)
-    await ((await later.count()) > 0 ? later : earlier).click()
+    const later = newer(page)
+    const earlier = older(page)
+    await expect(later.or(earlier).first()).toBeEnabled()
+    await ((await later.isEnabled()) ? later : earlier).click()
     await expect(page).not.toHaveURL(new RegExp(`/m/${key}$`))
   }
   await page.getByRole('button', { name: /Search$/ }).click()

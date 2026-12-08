@@ -2,10 +2,8 @@
 // Kaş Tatili and Mart Gezisi chats) plus one more chat imported here, whose memory is the newest:
 // 2 September 2023, two photos, links, a video, a voice message and a document (memory.setup.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey } from './support.ts'
+import { addPerson, apiUrl, fruit, newer, older, openStage, ownerCommand, publishableKey, stageDate, stagePhoto, stepTo } from './support.ts'
 
-const fixtures = 'tests/fixtures/whatsapp-iphone'
-const articles = (page: Page) => page.getByRole('article')
 const address = /\/m\/[0-9a-f]{32}$/
 const CHAT = 'Gezi Notları'
 
@@ -16,38 +14,55 @@ const accessToken = (page: Page) =>
     return JSON.parse(localStorage.getItem(key)!).access_token as string
   })
 
-const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+const heading = stageDate
 
 async function signIn(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
-  await expect(articles(page).first()).toBeVisible()
+  await openStage(page)
 }
 
-// Signs in and opens the newest memory (2 September) from the timeline.
+// Signs in; the stage opens on the newest memory (2 September).
 async function openNewest(page: Page) {
-  await signIn(page)
-  await articles(page).first().getByRole('link').click()
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await openStage(page)
+  await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
+}
+
+// The newest memory at its own address: one step older and back replaces the root address with it.
+async function newestAddress(page: Page) {
+  await older(page).click()
+  await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
+  await newer(page).click()
+  await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
+  return page.url()
+}
+
+// Enters the stage from another page, so that one Back leaves it.
+async function openStageFromSearch(page: Page) {
+  await openStage(page)
+  await page.getByRole('link', { name: 'Search' }).click()
+  await expect(page.getByRole('search')).toBeVisible()
+  await page.getByRole('link', { name: 'Ezeli' }).click()
+  await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
 }
 
 test.describe('a friend on a memory', () => {
   test('reads Android\'s "media omitted" as a line saying the media is not in the export', async ({ page }) => {
     await signIn(page)
-    await articles(page).filter({ hasText: 'August 3, 2019' }).getByRole('link').click()
+    await stepTo(page, 'Saturday, August 3, 2019')
 
     const talk = page.getByRole('region', { name: 'Conversation' })
     await expect(talk.getByText('Media (not in the export)', { exact: true })).toBeVisible()
     await expect(talk.getByText('Document', { exact: true })).toBeVisible()
   })
 
-  test('opens it from the timeline to its own address and sees the date, the chat, one photo large and the others as squares', async ({ page }) => {
+  test('opens on the newest and, one step on, at its own address; sees the date, the chat, one photo large and the others as small ones', async ({ page }) => {
     await openNewest(page)
 
-    await expect(page).toHaveURL(address)
+    await expect(page).toHaveURL(/\/$/)
+    expect(await newestAddress(page)).toMatch(address)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, September 2, 2023')
     await expect(page.getByText(CHAT, { exact: true })).toBeVisible()
     // One photo is on the stage, the large version of the first.
-    const stage = page.getByRole('figure').locator('img')
+    const stage = stagePhoto(page).locator('img')
     await expect(stage).toHaveCount(1)
     await expect(stage).toHaveJSProperty('complete', true)
     expect(await stage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
@@ -61,7 +76,7 @@ test.describe('a friend on a memory', () => {
       await expect(photo).toHaveJSProperty('complete', true)
       expect(await photo.getAttribute('src')).toMatch(/-thumb\.webp\?token=/)
       const box = (await square.boundingBox())!
-      expect(box.width).toBe(box.height)
+      expect(box.width).toBeCloseTo(box.height, 1)
     }
   })
 
@@ -110,7 +125,7 @@ test.describe('a friend on a memory', () => {
   test('opens a photo full screen, moves between photos with buttons, keys and a swipe, and closes it', async ({ page }) => {
     await openNewest(page)
 
-    await page.getByRole('figure').locator('img').first().click()
+    await stagePhoto(page).click()
     const viewer = page.getByRole('dialog', { name: 'Photo' })
     await expect(viewer).toBeVisible()
     await expect(viewer.getByText('1 / 2')).toBeVisible()
@@ -136,7 +151,7 @@ test.describe('a friend on a memory', () => {
 
     await page.keyboard.press('Escape')
     await expect(viewer).toHaveCount(0)
-    await expect(page).toHaveURL(address)
+    await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
   })
 
   test('opens the full-screen view on the photo that was tapped in the conversation', async ({ page }) => {
@@ -150,55 +165,59 @@ test.describe('a friend on a memory', () => {
   test('goes to the memory before and after, and the newest has none after it', async ({ page }) => {
     await openNewest(page)
 
-    await expect(page.getByRole('link', { name: 'Later memory' })).toHaveCount(0)
-    await page.getByRole('link', { name: 'Earlier memory' }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, July 15, 2023')
-    await page.getByRole('link', { name: 'Earlier memory' }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Friday, July 14, 2023')
-    await page.getByRole('link', { name: 'Later memory' }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, July 15, 2023')
+    await expect(newer(page)).toBeDisabled()
+    await older(page).click()
+    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
+    await older(page).click()
+    await expect(heading(page)).toHaveText('Friday, July 14, 2023')
+    await newer(page).click()
+    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
   })
 
-  test('the address of a memory stays the same and the browser\'s back and forward work', async ({ page }) => {
-    await openNewest(page)
-    const newest = page.url()
+  test('the address of a memory stays the same, Back leaves the stage, and forward comes back to the memory that was on it', async ({ page }) => {
+    await openStageFromSearch(page)
 
-    await page.getByRole('link', { name: 'Earlier memory' }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, July 15, 2023')
-    expect(page.url()).not.toBe(newest)
+    await older(page).click()
+    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
+    expect(page.url()).toMatch(address)
+    const second = page.url()
 
+    // Stepping replaced the entry of the stage, so Back goes to the search it was entered from.
     await page.goBack()
-    await expect(articles(page).first()).toBeVisible()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('search')).toBeVisible()
     await page.goForward()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page).toHaveURL(address)
+    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
+    await expect(page).toHaveURL(second)
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
   })
 
-  test('goes back to the same place in the timeline, by the browser\'s back and by the button', async ({ page }) => {
+  test('opened from a month, goes back to it by the button and by the browser\'s Back', async ({ page }) => {
     await signIn(page)
-    const last = articles(page).last()
-    await last.scrollIntoViewIfNeeded()
-    const date = await last.getByRole('heading').textContent()
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
-    await last.getByRole('link').click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(date!)
+    await page.goto('/timeline/2023-07')
+    const cards = page.getByRole('article')
+    await expect(cards).toHaveCount(2)
+    await cards.first().getByRole('link').click()
+    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
 
+    await page.getByRole('button', { name: /July 2023/ }).click()
+    await expect(cards.first()).toBeVisible()
+    await expect(page).toHaveURL(/\/timeline\/2023-07$/)
+
+    await cards.last().getByRole('link').click()
+    await expect(heading(page)).toHaveText('Friday, July 14, 2023')
+    // Stepping keeps the way back, and the browser's Back leaves for the month too.
+    await newer(page).click()
+    await expect(page.getByRole('button', { name: /July 2023/ })).toBeVisible()
     await page.goBack()
-    await expect(last).toBeInViewport({ ratio: 0.5 })
-
-    await last.getByRole('link').click()
-    await page.getByRole('button', { name: 'All memories' }).click()
-    await expect(articles(page).first()).toBeVisible()
-    await expect(last).toBeInViewport({ ratio: 0.5 })
+    await expect(cards.first()).toBeVisible()
   })
 
   test('opens a pasted address in a new tab of the same device', async ({ page, context }) => {
     await openNewest(page)
+    const memory = await newestAddress(page)
     const copy = await context.newPage()
-    await copy.goto(page.url())
+    await copy.goto(memory)
     await expect(copy.getByRole('heading', { level: 1 })).toHaveText('Saturday, September 2, 2023')
   })
 
@@ -213,7 +232,7 @@ test.describe('a friend on a memory', () => {
   test('shows every photo whole on the full-screen view, tall or wide, upright or sideways', async ({ page }) => {
     await openNewest(page)
 
-    await page.getByRole('figure').locator('img').first().click()
+    await stagePhoto(page).click()
     const viewer = page.getByRole('dialog', { name: 'Photo' })
     const whole = async (index: number) => {
       const view = page.viewportSize()!
@@ -241,10 +260,10 @@ test.describe('a friend on a memory', () => {
   })
 
   test('closes the full-screen view with the phone\'s Back and stays on the memory', async ({ page }) => {
-    await openNewest(page)
+    await openStageFromSearch(page)
     const memoryAddress = page.url()
 
-    await page.getByRole('figure').locator('img').first().click()
+    await stagePhoto(page).click()
     const viewer = page.getByRole('dialog', { name: 'Photo' })
     await expect(viewer).toBeVisible()
     await page.goBack()
@@ -252,35 +271,38 @@ test.describe('a friend on a memory', () => {
     await expect(page).toHaveURL(memoryAddress)
     await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
 
-    // Closing with the button leaves no extra step behind: one Back leads to the timeline.
-    await page.getByRole('figure').locator('img').first().click()
+    // Closing with the button leaves no extra step behind: one Back leaves the stage.
+    await stagePhoto(page).click()
     await viewer.getByRole('button', { name: 'Close' }).click()
     await expect(viewer).toHaveCount(0)
     await page.goBack()
-    await expect(articles(page).first()).toBeVisible()
+    await expect(page.getByRole('search')).toBeVisible()
   })
 
   test('asks for fresh links once when a photo\'s link has run out, then shows the photo', async ({ page }) => {
-    const signed: string[] = []
-    page.on('request', (request) => request.method() === 'POST' && request.url().endsWith('/object/sign/photos') && signed.push(request.url()))
+    const signed: string[][] = []
+    page.on('request', (request) => request.method() === 'POST' && request.url().endsWith('/object/sign/photos') && signed.push(request.postDataJSON().paths))
     // The first request of every large photo fails, as an expired link would.
     const tried = new Set<string>()
     await page.route(/\/object\/sign\/photos\/.+-view\.webp\?token=/, (route) => {
-      const path = new URL(route.request().url()).pathname
+      const path = decodeURIComponent(new URL(route.request().url()).pathname.split('/object/sign/photos/')[1]!)
       if (tried.has(path)) return route.continue()
       tried.add(path)
       return route.abort()
     })
     await openNewest(page)
-    const stage = page.getByRole('figure').locator('img')
+    const stage = stagePhoto(page).locator('img')
     await expect.poll(() => stage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0)
+    const first = decodeURIComponent(new URL((await stage.getAttribute('src'))!).pathname.split('/object/sign/photos/')[1]!)
     // The second photo comes to the stage and has the same trouble.
     await page.getByRole('group', { name: 'Photos' }).getByRole('button').nth(1).click()
     await expect(page.getByText('2 / 2')).toBeVisible()
     await expect.poll(() => stage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0)
-    expect(tried.size).toBe(2)
-    // The timeline's links, the memory's links, and one request for fresh ones (not one per photo).
-    expect(signed.length).toBe(3)
+    const second = decodeURIComponent(new URL((await stage.getAttribute('src'))!).pathname.split('/object/sign/photos/')[1]!)
+    expect([tried.has(first), tried.has(second)]).toEqual([true, true])
+    // The memory's own links were signed once when it opened and once more for both photos together,
+    // not once per photo.
+    expect(signed.filter((paths) => paths.includes(first) && paths.includes(second))).toHaveLength(2)
   })
 
   test('shows a plain placeholder in the photo\'s shape when the fresh link fails too', async ({ page }) => {
@@ -289,7 +311,7 @@ test.describe('a friend on a memory', () => {
 
     const gone = page.getByRole('figure').getByRole('img', { name: 'Photo could not load' })
     await expect(gone).toHaveCount(1)
-    await expect(page.getByRole('figure').locator('img')).toHaveCount(0)
+    await expect(stagePhoto(page).locator('img')).toHaveCount(0)
     const tall = (await gone.boundingBox())!
     expect(tall.height).toBeGreaterThan(tall.width)
     await page.getByRole('group', { name: 'Photos' }).getByRole('button').nth(1).click()
@@ -300,8 +322,7 @@ test.describe('a friend on a memory', () => {
   test('puts a day line where the conversation passes midnight', async ({ page }) => {
     await signIn(page)
     // 10 January 2023: the photo at 23:50, a message at 00:10 the next day.
-    await articles(page).filter({ hasText: 'January 10, 2023' }).getByRole('link').click()
-    await expect(heading(page)).toHaveText('Tuesday, January 10, 2023')
+    await stepTo(page, 'Tuesday, January 10, 2023')
     const talk = page.getByRole('region', { name: 'Conversation' })
     await expect(talk.getByText('Wednesday, January 11, 2023')).toBeVisible()
     await expect(talk.getByRole('heading', { level: 3 })).toHaveCount(1)
@@ -314,21 +335,21 @@ test.describe('a friend on a memory', () => {
     await expect(page.getByText('مرحبا يا أصدقاء')).toHaveAttribute('dir', 'auto')
   })
 
-  test('reaches both of two memories from the same moment with earlier and later', async ({ page }) => {
+  test('reaches both of two memories from the same moment with older and newer', async ({ page }) => {
     await signIn(page)
     // Newest first: 2 Sep, 15 Jul, 14 Jul, 5 Mar, then two memories of 1 Feb 10:00, 22 Jan (Discord), 10 Jan, then 3 Aug 2019 (Android).
-    await articles(page).nth(3).getByRole('link').click()
-    await expect(heading(page)).toHaveText('Sunday, March 5, 2023')
-    const earlier = page.getByRole('link', { name: 'Earlier memory' })
-    const later = page.getByRole('link', { name: 'Later memory' })
+    await stepTo(page, 'Sunday, March 5, 2023')
+    const earlier = older(page)
+    const later = newer(page)
 
     await earlier.click()
     await expect(heading(page)).toHaveText('Wednesday, February 1, 2023')
+    await expect(page).toHaveURL(address)
     const first = page.url()
     await earlier.click()
     await expect(heading(page)).toHaveText('Wednesday, February 1, 2023')
+    await expect.poll(() => page.url()).not.toBe(first)
     const second = page.url()
-    expect(second).not.toBe(first)
     await earlier.click()
     await expect(heading(page)).toHaveText('Sunday, January 22, 2023')
     await earlier.click()
@@ -336,7 +357,7 @@ test.describe('a friend on a memory', () => {
     // The Android chat (3 August 2019) is the oldest.
     await earlier.click()
     await expect(heading(page)).toHaveText('Saturday, August 3, 2019')
-    await expect(earlier).toHaveCount(0)
+    await expect(earlier).toBeDisabled()
     await later.click()
     await expect(heading(page)).toHaveText('Tuesday, January 10, 2023')
 
@@ -352,35 +373,49 @@ test.describe('a friend on a memory', () => {
   test('shows the timeline at its own address for a path the app does not know', async ({ page }) => {
     await signIn(page)
     await page.goto('/people/xyz')
-    await expect(articles(page).first()).toBeVisible()
+    await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
     await expect(page).toHaveURL(/\/$/)
   })
 
   test('is shown the private page, not "not here", when the link was replaced while a memory is open', async ({ page }) => {
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
-    await expect(articles(page).first()).toBeVisible()
-    await articles(page).first().getByRole('link').click()
-    await expect(page.getByRole('link', { name: 'Earlier memory' })).toBeVisible()
+    await expect(heading(page)).toBeVisible()
+    const key = (await newestAddress(page)).split('/m/')[1]!
+    await expect(older(page)).toBeEnabled()
     const oldToken = await accessToken(page)
 
     expect(ownerCommand(['person', 'relink', '--name', name]).status).toBe(0)
 
     // The old token is still one the auth server would accept for a while, yet the function gives it nothing.
-    const key = page.url().split('/m/')[1]!
     const read = await page.request.post(`${apiUrl}/rest/v1/rpc/memory_detail`, { headers: { apikey: publishableKey, authorization: `Bearer ${oldToken}` }, data: { p_key: key } })
     expect(read.status()).toBe(200)
     expect(await read.json()).toBeNull()
 
-    await page.getByRole('link', { name: 'Earlier memory' }).click()
+    await older(page).click()
     await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toBeVisible()
     await expect(page.getByText('This memory is not here')).toHaveCount(0)
     await expect(page.getByText('Open your personal link first. After that, this address will work.')).toBeVisible()
   })
 
+  test('is shown the private page, not an empty archive, when the link was replaced and Ezeli is pressed', async ({ page }) => {
+    const name = fruit('Karpuz')
+    await page.goto(addPerson(name))
+    await expect(heading(page)).toBeVisible()
+    await page.getByRole('link', { name: 'People', exact: true }).click()
+    await expect(page).toHaveURL(/\/people$/)
+    await expect(page.getByRole('list', { name: 'People' }).getByRole('listitem').first()).toBeVisible()
+
+    expect(ownerCommand(['person', 'relink', '--name', name]).status).toBe(0)
+
+    await page.getByRole('link', { name: 'Ezeli', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'No memories yet' })).toHaveCount(0)
+  })
+
   test('gets each sender\'s lasting person id with the display name, in the one request', async ({ page }) => {
     await openNewest(page)
-    const key = page.url().split('/m/')[1]!
+    const key = (await newestAddress(page)).split('/m/')[1]!
     const read = await page.request.post(`${apiUrl}/rest/v1/rpc/memory_detail`, {
       headers: { apikey: publishableKey, authorization: `Bearer ${await accessToken(page)}` },
       data: { p_key: key },
@@ -397,23 +432,23 @@ test.describe('a friend on a memory', () => {
 
     test('reads the media that is not in the export in Turkish', async ({ page }) => {
       await signIn(page)
-      await articles(page).filter({ hasText: '3 Ağustos 2019' }).getByRole('link').click()
+      await stepTo(page, /3 Ağustos 2019/)
 
       await expect(page.getByRole('region', { name: 'Konuşma' }).getByText('Medya (dışa aktarımda yok)', { exact: true })).toBeVisible()
     })
 
     test('reads every label in Turkish and the messages as written', async ({ page }) => {
-      await openNewest(page)
+      await openStage(page)
 
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 Eylül 2023 Cumartesi')
-      await expect(page.getByRole('button', { name: 'Tüm anılar' })).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Önceki anı' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Daha eski anı' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Daha yeni anı' })).toBeVisible()
       const talk = page.getByRole('region', { name: 'Konuşma' })
       await expect(talk.getByText('Sesli mesaj', { exact: true })).toBeVisible()
       await expect(talk.getByText('Belge', { exact: true })).toBeVisible()
       await expect(talk.getByText('Gece yarısına az kaldı')).toBeVisible()
 
-      await page.getByRole('figure').locator('img').first().click()
+      await stagePhoto(page).click()
       const viewer = page.getByRole('dialog', { name: 'Fotoğraf' })
       await expect(viewer.getByRole('button', { name: 'Sonraki fotoğraf' })).toBeVisible()
       await expect(viewer.getByRole('button', { name: 'Kapat' })).toBeVisible()
@@ -427,7 +462,7 @@ test.describe('a visitor without a session', () => {
     const friend = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })
     const mine = await friend.newPage()
     await openNewest(mine)
-    const memoryAddress = mine.url()
+    const memoryAddress = await newestAddress(mine)
     const link = addPerson(fruit('Limon'))
 
     const asked: string[] = []
@@ -450,7 +485,7 @@ test.describe('a visitor without a session', () => {
 
     // After signing in with the personal link on this device, the address opens the memory.
     await page.goto(link)
-    await expect(articles(page).first()).toBeVisible()
+    await expect(heading(page)).toBeVisible()
     await page.goto(memoryAddress)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, September 2, 2023')
     await friend.close()

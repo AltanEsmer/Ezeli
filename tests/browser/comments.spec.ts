@@ -22,7 +22,7 @@ async function device(browser: Browser, locale: string) {
 // Signs in with a personal link and opens the memory.
 async function open(page: Page, link: string) {
   await page.goto(link)
-  await expect(page.getByRole('article').first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }

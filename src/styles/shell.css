@@ -1,64 +1,69 @@
-/* The shell: the bar, the page it frames, the menu and the small pages. Wide is 900 px and more. */
+/* The shell: the header, the page it frames, the menu and the small pages. Wide is 900 px and more. */
 .shell {
   min-height: 100vh;
   min-height: 100dvh;
 }
 
-/* The bar. Narrow: a strip at the top. Wide: a column fixed on the left. */
-.bar {
+/* The header: 64 px on a phone and 72 px on a PC, with a 1 px line under it. */
+.top {
   position: sticky;
   top: 0;
   z-index: 5;
+  height: var(--bar-h);
+  background: var(--bg);
+  border-bottom: 1px solid var(--s4);
+  font-family: var(--font);
+  font-size: var(--text-md);
+}
+.top nav {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  height: var(--bar-h);
+  height: 100%;
   padding: 0 max(var(--space-4), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-md);
 }
-.bar a,
-.bar button {
+.top a,
+.top button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--space-2);
   border-radius: var(--radius);
-  color: var(--muted);
+  color: var(--mut);
   text-decoration: none;
-  font-weight: 400;
+  font-weight: 500;
 }
-.bar a[aria-current='page'] {
-  color: var(--ink);
+.top a:hover,
+.top button:hover {
+  color: var(--text);
+}
+.top a[aria-current='page'] {
+  color: var(--text);
   font-weight: 600;
   border-radius: 0;
   box-shadow: inset 0 -2px 0 var(--mark);
 }
-.bar .brand {
+.top .brand {
   margin-right: auto;
   padding-left: 0;
-  color: var(--ink);
-  font-size: var(--text-lg);
+  color: var(--text);
+  font-size: 17px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
-.bar .home,
-.bar .import-full {
+.top .import-full {
   display: none;
+}
+@media (max-width: 419px) {
+  .top nav { gap: 0; }
 }
 @media (max-width: 359px) {
-  .bar { gap: 0; }
-  .bar a, .bar button { padding-inline: var(--space-1); }
+  .top a, .top button { padding-inline: var(--space-1); }
 }
-.bar .menu {
-  color: var(--ink);
+.top .menu {
+  color: var(--text);
 }
-.bar .menu .name {
-  display: none;
-}
-
-/* A memory on a phone has only its back link: the bar is for wide windows there. */
-.shell.bare .bar {
+.top .menu .name {
   display: none;
 }
 
@@ -67,49 +72,23 @@
 }
 
 @media (min-width: 900px) {
-  .shell {
-    padding-left: var(--side);
+  .top nav {
+    gap: var(--space-2);
+    padding: 0 64px;
   }
-  .shell.bare .bar {
-    display: flex;
+  .top .import-full {
+    display: inline;
   }
-  .bar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: var(--side);
-    height: auto;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    padding: var(--space-5) var(--space-4);
-    border-bottom: 0;
-    border-right: 1px solid var(--line);
+  .top .import-short,
+  .top .menu .word {
+    display: none;
   }
-  .bar .brand {
-    margin: 0 0 var(--space-5);
-  }
-  .bar a[aria-current='page'] {
-    box-shadow: inset 2px 0 0 var(--mark);
-    background: var(--surface);
-  }
-  .bar .home,
-  .bar .import-full {
-    display: inline-flex;
-  }
-  .bar .import-short { display: none; }
-  .bar .menu {
-    margin-top: auto;
-    justify-content: flex-start;
-    overflow: hidden;
-  }
-  .bar .menu .name {
+  .top .menu .name {
     display: block;
+    max-width: 20ch;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .bar .menu .word {
-    display: none;
   }
 }
 
@@ -124,24 +103,26 @@
 .sheet {
   position: fixed;
   z-index: 11;
-  top: 72px;
+  top: calc(var(--bar-h) + var(--space-2));
   left: 50%;
   display: grid;
   gap: var(--space-3);
   justify-items: start;
   width: min(360px, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100dvh - 96px);
+  max-height: calc(100dvh - var(--bar-h) - 24px);
   overflow-y: auto;
   padding: var(--space-5);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: var(--s1);
+  border: 1px solid var(--s4);
+  border-radius: 16px;
+  color: var(--text);
+  font-family: var(--font);
   translate: -50% 0;
 }
 .sheet small,
 .lang small {
   font-size: var(--text-sm);
-  color: var(--muted);
+  color: var(--mut);
 }
 .sheet .who {
   font-size: var(--text-xl);
@@ -179,7 +160,7 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 var(--space-4);
-  border: 1px solid var(--line);
+  border: 1px solid var(--s4);
   border-radius: var(--radius);
 }
 .lang button[aria-pressed='true'] {
@@ -192,11 +173,9 @@
 }
 @media (min-width: 900px) {
   .sheet {
-    top: auto;
-    bottom: var(--space-4);
-    left: calc(var(--side) + var(--space-2));
+    left: auto;
+    right: 64px;
     translate: none;
-    max-height: calc(100dvh - 2 * var(--space-4));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -246,10 +225,4 @@
 .notice .btn {
   justify-self: center;
   margin-top: var(--space-2);
-}
-
-@media (min-width: 900px) {
-  .content > .notice {
-    min-height: 100dvh;
-  }
 }

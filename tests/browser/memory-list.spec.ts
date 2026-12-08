@@ -3,15 +3,22 @@
 // album, June 2016): 16 June three photos, 15th two, 14th one, 13th four and no line of
 // conversation, 12th eight.
 import { type Locator, type Page, expect, test } from '@playwright/test'
-import { addPerson, commentCount, expectNoSidewaysScroll, fruit, openWide, photoCount, quotedLine, sentBy } from './support.ts'
+import { addPerson, commentCount, expectNoSidewaysScroll, fruit, openWide, photoCount, quotedLine, sentBy, stageDate } from './support.ts'
 
 const years = (page: Page) => page.getByRole('navigation', { name: 'Jump to a year or month' })
 const june = (page: Page) => page.locator('section[data-month="2016-06"]').getByRole('article')
 const [sixteenth, fifteenth, fourteenth, thirteenth, twelfth] = [0, 1, 2, 3, 4]
 
+// The root is the stage now, so the list is the page of Karpuz, who is in every made-up chat.
+async function openList(page: Page) {
+  await expect(stageDate(page)).toBeVisible()
+  await page.goto('/p/karpuz')
+  await expect(page.getByRole('article').first()).toBeVisible()
+}
+
 async function openJune(page: Page) {
   await page.goto(addPerson(fruit('Karpuz')))
-  await expect(page.getByRole('article').first()).toBeVisible()
+  await openList(page)
   await years(page).getByRole('button', { name: '2016', exact: true }).click()
   await years(page).getByRole('button', { name: 'June 2016' }).click()
   await expect(page.getByRole('heading', { name: 'June 2016' })).toBeInViewport()
@@ -113,7 +120,7 @@ test.describe('on a phone', () => {
     await page.getByRole('textbox').fill('bir not')
     await page.getByRole('button', { name: 'Add comment' }).click()
     await expect(page.getByRole('article').filter({ hasText: 'bir not' })).toBeVisible()
-    await page.getByRole('button', { name: 'All memories' }).click()
+    await page.getByRole('button', { name: 'Karpuz', exact: true }).click()
     await expect(commentCount(june(page).nth(sixteenth))).toHaveText('1 comment')
 
     await june(page).nth(sixteenth).getByText('Sent by').click()
@@ -216,7 +223,7 @@ test.describe('on a PC', () => {
 
   test('the list of years at the right edge shows the year in view and jumps to a year or month', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
-    await expect(page.getByRole('article').first()).toBeVisible()
+    await openList(page)
     const list = years(page)
 
     const edge = (await list.boundingBox())!
@@ -228,13 +235,13 @@ test.describe('on a PC', () => {
     await list.getByRole('button', { name: 'June 2016' }).click()
     const heading = page.getByRole('heading', { name: 'June 2016' })
     await expect(heading).toBeInViewport()
-    await expect.poll(async () => (await heading.boundingBox())?.y ?? 9999).toBeLessThan(60)
+    await expect.poll(async () => (await heading.boundingBox())?.y ?? 9999).toBeLessThan(120)
     await expect(list.getByRole('button', { name: '2016', exact: true })).toHaveAttribute('aria-current', 'true')
     await expect(list.getByRole('button', { name: 'June 2016' })).toHaveAttribute('aria-current', 'true')
 
     // The heading stays at the top while its month scrolls.
     await page.evaluate(() => scrollBy(0, 700))
-    await expect.poll(async () => (await heading.boundingBox())?.y ?? 9999).toBeLessThan(60)
+    await expect.poll(async () => (await heading.boundingBox())?.y ?? 9999).toBeLessThan(120)
     await context.close()
   })
 
@@ -249,7 +256,7 @@ test.describe('on a PC', () => {
 })
 
 async function openJuneWide(page: Page) {
-  await expect(page.getByRole('article').first()).toBeVisible()
+  await openList(page)
   await years(page).getByRole('button', { name: '2016', exact: true }).click()
   await years(page).getByRole('button', { name: 'June 2016' }).click()
   await expect(page.getByRole('heading', { name: 'June 2016' })).toBeInViewport()
