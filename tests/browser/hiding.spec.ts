@@ -111,12 +111,20 @@ test('a memory whose only photo is hidden leaves the timeline, and its address i
   })
   // The timeline pages hold only the memories near the screen, so ask the view for this memory.
   const onTimeline = async () => (await (await request.get(`${apiUrl}/rest/v1/timeline?select=key&key=eq.${july15}`, { headers: { apikey: publishableKey, authorization: `Bearer ${token}` } })).json()) as unknown[]
+  const counted = async () => ((await (await request.post(`${apiUrl}/rest/v1/rpc/timeline_strip`, { headers: { apikey: publishableKey, authorization: `Bearer ${token}` } })).json()) as { total: number; counts: number[] })
+  const before = await counted()
   expect(await onTimeline()).toHaveLength(1)
   await page.goto(`/m/${july15}`)
   await expect(page.getByText('Şu suyun rengine bak')).toBeVisible()
 
   expect(ownerCommand(['hide', july15, numberOf(july15, /\[Photo\]/)]).status).toBe(0)
 
+  // The strip counts one memory less, in its total and in its bars.
+  const after = await counted()
+  expect(after.total).toBe(before.total - 1)
+  expect(after.counts.reduce((a, b) => a + b, 0)).toBe(before.counts.reduce((a, b) => a + b, 0) - 1)
+  await page.goto('/')
+  await expect(page.getByText(new RegExp(`^\\d+ of ${after.total}$`))).toBeVisible()
   expect(await onTimeline()).toEqual([])
   await page.goto(`/m/${july15}`)
   await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()

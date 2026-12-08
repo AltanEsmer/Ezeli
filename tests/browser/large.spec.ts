@@ -5,7 +5,7 @@
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
 import { large } from './large.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, bars, fruit, newer, openWide, ownerCommand, position, stageDate, track, yearButton } from './support.ts'
 
 test.setTimeout(300_000)
 
@@ -204,4 +204,102 @@ test("a jump on a person's page opens around one of their older months, and scro
   expect(differs(order, expected.slice(0, order.length))).toBe('same')
   expect(order[0]).toBe(expected[0])
   expect(mostMemories).toBeLessThan(MOST_MEMORIES)
+})
+
+// Every memory of the timeline in the order the arrows step through (the clock time, then the key),
+// read from the view itself with the owners' key, never through the functions the strip uses.
+async function archive(): Promise<{ key: string; local_at: string }[]> {
+  const rows: { key: string; local_at: string }[] = []
+  for (let from = 0; ; from += 1000) {
+    const read = await fetch(`${stack.apiUrl}/rest/v1/timeline?select=key,local_at&order=local_at.asc,key.asc&limit=1000&offset=${from}`, { headers: { apikey: stack.secretKey } })
+    const page = (await read.json()) as typeof rows
+    rows.push(...page)
+    if (page.length < 1000) return rows
+  }
+}
+const spaced = (n: number) => new Intl.NumberFormat('en-US').format(n)
+
+test('the strip draws the whole archive: the total, a bar for each slice, a button for each year; a press in a year lands in that year', async ({ browser }) => {
+  const all = await archive()
+  const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+  await expect(position(page, `${spaced(all.length)} of ${spaced(all.length)}`)).toBeVisible()
+  await expect(page.getByRole('banner').getByText(`${spaced(all.length)} memories since January 2017`)).toBeVisible()
+  await expect(bars(page)).toHaveCount(96)
+  const counts = await bars(page).evaluateAll((each) => each.map((bar) => Number(bar.getAttribute('data-count'))))
+  expect(counts.reduce((a, b) => a + b, 0)).toBe(all.length)
+  expect(counts.filter((n) => n > 0).length).toBeGreaterThan(90)
+
+  // One button for each year, and the counts under their names add up to the archive.
+  const names = await page.getByRole('button', { name: /^\d{4}, / }).evaluateAll((each) => each.map((button) => button.getAttribute('aria-label')!))
+  expect(names.length).toBeGreaterThanOrEqual(large.years)
+  const named = names.map((name) => Number(name.split(', ')[1]!.replace(/\D/g, '')))
+  expect(named.reduce((a, b) => a + b, 0)).toBe(all.length)
+
+  // A press at the middle of 2019 lands in 2019.
+  const time = (at: string) => Date.parse(`${at}Z`)
+  const from = time(all[0]!.local_at)
+  const span = time(all[all.length - 1]!.local_at) + 1000 - from
+  const box = (await track(page).boundingBox())!
+  await page.mouse.click(box.x + box.width * ((Date.UTC(2019, 6, 1) - from) / span), box.y + box.height / 2)
+  await expect(stageDate(page)).toContainText('2019')
+  const reached = (await page.getByRole('slider').getAttribute('aria-valuenow'))!
+  const expectedAt = all[Number(reached) - 1]!.local_at
+  expect(expectedAt.slice(0, 4)).toBe('2019')
+
+  // The year button opens the first memory of the year: the one before it is of the year before.
+  await yearButton(page, '2020').click()
+  await expect(stageDate(page)).toContainText('2020')
+  const first = all.findIndex((row) => row.local_at.startsWith('2020'))
+  await expect(position(page, `${spaced(first + 1)} of ${spaced(all.length)}`)).toBeVisible()
+  await page.getByRole('button', { name: 'Older memory' }).click()
+  await expect(stageDate(page)).toContainText('2019')
+
+  // The ends of the track are the ends of the archive.
+  await track(page).focus()
+  await page.keyboard.press('Home')
+  await expect(position(page, `1 of ${spaced(all.length)}`)).toBeVisible()
+  await page.keyboard.press('End')
+  await expect(position(page, `${spaced(all.length)} of ${spaced(all.length)}`)).toBeVisible()
+  await context.close()
+})
+
+test('memories at one and the same moment are stepped through, counted and placed in one order', async ({ browser }) => {
+  const all = await archive()
+  const moment = '2020-06-15T12:00:00'
+  const ties = all.map((row, index) => ({ ...row, index })).filter((row) => row.local_at === moment)
+  expect(ties.length).toBeGreaterThanOrEqual(large.ties)
+  const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+  await expect(stageDate(page)).toBeVisible()
+  const total = spaced(all.length)
+
+  // Opened by address, each one has its place in the order of the keys.
+  for (const tie of [ties[0]!, ties[ties.length >> 1]!, ties[ties.length - 1]!]) {
+    await page.goto(`/m/${tie.key}`)
+    await expect(position(page, `${spaced(tie.index + 1)} of ${total}`)).toBeVisible()
+  }
+
+  // Newer steps through all of them, one by one, and the count goes up by one each time.
+  await page.goto(`/m/${ties[0]!.key}`)
+  await expect(position(page, `${spaced(ties[0]!.index + 1)} of ${total}`)).toBeVisible()
+  for (const tie of ties.slice(1)) {
+    await newer(page).click()
+    await expect(page).toHaveURL(new RegExp(`/m/${tie.key}$`))
+    await expect(position(page, `${spaced(tie.index + 1)} of ${total}`)).toBeVisible()
+  }
+  // And the keys on the track walk back through them in the same order.
+  await track(page).focus()
+  for (const tie of ties.slice(0, -1).reverse()) {
+    await page.keyboard.press('ArrowLeft')
+    await expect(page).toHaveURL(new RegExp(`/m/${tie.key}$`))
+    await expect(position(page, `${spaced(tie.index + 1)} of ${total}`)).toBeVisible()
+  }
+  // A press on the moment itself lands on one of them.
+  const first = all[0]!.local_at
+  const last = all[all.length - 1]!.local_at
+  const time = (at: string) => Date.parse(`${at}Z`)
+  const box = (await track(page).boundingBox())!
+  await page.mouse.click(box.x + box.width * ((time(moment) - time(first)) / (time(last) + 1000 - time(first))), box.y + box.height / 2)
+  await expect(stageDate(page)).toContainText('June')
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /June (14|15|16), 2020/)
+  await context.close()
 })
