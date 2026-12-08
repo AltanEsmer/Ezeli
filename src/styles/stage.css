@@ -1,0 +1,147 @@
+/* The stage: one memory shown large (spec 116). Graphite colours and Inter, dark or light with the
+   device. Wide (900 px and more): two columns, the photo on the left with the arrows beside it, the
+   words on the right with their own scroll. Narrow: one page that scrolls, with the older and newer
+   buttons in a row fixed at the bottom. Docs: docs/design.md. */
+.shell.on-stage {
+  --bg: var(--graphite-bg);
+  --pad: 64px;
+  --gap: 88px;
+  --st: clamp(16px, 3.4vh, 40px);
+  --sb: clamp(12px, 2.6vh, 28px);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+.stage { position: relative; padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.stage button:disabled { opacity: 0.3; cursor: default; }
+
+/* The photo, in its own shape, never cropped. */
+.photo { position: relative; border-radius: 16px; background: var(--s1); }
+.shot { position: absolute; inset: 0; container-type: size; display: block; overflow: hidden; border-radius: inherit; cursor: zoom-in; }
+.shot img { width: 100%; height: 100%; object-fit: contain; }
+.shot .gone { position: absolute; top: 50%; left: 50%; width: min(100cqw, 100cqh * var(--r)); transform: translate(-50%, -50%); }
+.left { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.left figcaption { display: flex; justify-content: space-between; gap: var(--space-4); min-height: 28px; padding: 6px 0 0; font-size: var(--text-sm); color: var(--mut); font-variant-numeric: tabular-nums; }
+
+/* Small versions of the memory's photos along the lower edge of the photo. */
+.set { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); display: flex; gap: 6px; padding: 6px; overflow-x: auto; scrollbar-width: none; border-radius: 15px; background: rgb(8 9 10 / 0.62); backdrop-filter: blur(14px); }
+.set button { position: relative; flex: none; width: 44px; height: 44px; border-radius: 9px; overflow: hidden; opacity: 0.55; background: var(--s4); transition: opacity 0.2s; }
+.set button:hover { opacity: 0.9; }
+.set button[aria-pressed='true'] { opacity: 1; box-shadow: 0 0 0 2px #f7f8f8; }
+.set img, .mem-mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.set .gone, .mem-mini .gone { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
+
+/* The date, the place and who sent what. */
+.side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(16px, 2.6vh, 28px); }
+.when { position: relative; z-index: 3; display: grid; gap: 2px; }
+.when h1 { font-size: clamp(26px, 2.4vw, 34px); font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
+.back { justify-self: start; min-height: 44px; margin-left: -8px; padding: 0 var(--space-2); border-radius: var(--radius); color: var(--mut); }
+.back:hover { color: var(--text); }
+.place { color: var(--soft); overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); font-size: var(--text-sm); color: var(--mut); }
+.years { position: relative; }
+.years summary { min-height: 44px; display: flex; align-items: center; padding: 0 var(--space-2); margin-left: -8px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
+.years > div { position: absolute; z-index: 4; inset-inline-start: 0; min-width: 100%; max-height: min(45vh, 264px); overflow: auto; background: var(--s1); border: 1px solid var(--s4); border-radius: 12px; }
+.years a { display: grid; place-items: center; min-height: 44px; padding: 0 var(--space-4); color: var(--text); text-decoration: none; }
+.years a:hover, .years a:focus-visible { background: var(--s3); outline-offset: -2px; }
+.nm { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; text-decoration: underline; text-decoration-color: var(--s4); text-underline-offset: 3px; }
+.nm:hover { text-decoration-color: currentColor; }
+
+/* The conversation and the comments sit on panels of the second surface; the column fades over its
+   last 56 px while there is more below. */
+.talk { scrollbar-width: none; }
+.talk::-webkit-scrollbar { display: none; }
+.panels { display: flex; flex-direction: column; gap: 12px; }
+.mem-talk, .cm, .related { padding: 20px 22px; border-radius: 16px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
+.mem-day { display: flex; align-items: center; gap: var(--space-3); margin: 18px 0 12px; font-size: var(--text-sm); color: var(--mut); }
+.mem-day::before, .mem-day::after { content: ''; flex: 1; height: 1px; background: var(--s4); }
+.mem-day:first-child { margin-top: 0; }
+.mem-grp { margin-bottom: 16px; }
+.mem-grp:last-child { margin-bottom: 0; }
+.mem-who { display: flex; align-items: baseline; gap: var(--space-2); font-size: 14px; font-weight: 500; color: var(--mut); }
+.mem-who time { font-size: 12px; font-variant-numeric: tabular-nums; }
+.mem-msg p { margin-top: 2px; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mem-msg a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.mem-msg .nm { color: inherit; }
+.mem-msg p.mem-gone { color: var(--mut); font-style: italic; }
+.mem-mini { position: relative; display: block; width: 64px; height: 64px; margin: 5px 0 4px; border-radius: 8px; overflow: hidden; background: var(--s4); }
+.mem-msg.solo { display: inline-block; margin-right: 4px; vertical-align: top; }
+.mem-more { display: block; width: 100%; min-height: 44px; margin: 2px 0 12px; padding: 0 var(--space-3); border-radius: 10px; background: var(--s3); font-size: var(--text-sm); font-weight: 600; text-align: center; }
+.mem-more:hover { background: var(--s4); }
+.mem-clip { display: block; width: min(100%, 540px); max-height: 60vh; }
+
+.related h2 { font-size: var(--text-md); font-weight: 600; }
+.related a { display: grid; align-content: center; min-height: 44px; padding-block: var(--space-2); overflow-wrap: anywhere; color: var(--accent); }
+.related small { color: var(--mut); }
+.archive-ai { margin-block: 0; background: var(--s2); border-color: var(--s4); }
+
+/* The comment row at the bottom of the column. */
+.acts { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.acts textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 120px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--s2); color: var(--text); field-sizing: content; resize: none; }
+.acts textarea::placeholder { color: var(--mut); }
+.acts .send { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--s2); color: var(--text); transition: transform 0.2s var(--spring); }
+.acts .send:active { transform: scale(0.92); }
+.acts p[role='alert'] { flex: 0 0 100%; font-size: var(--text-sm); color: var(--accent); }
+
+/* Older and newer. Wide: round arrows in a layer that does not move with the memory, beside the
+   photo's column. Narrow: two buttons in a row fixed at the bottom. */
+.steps { position: fixed; inset: auto 0 0; z-index: 4; padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--bg) 92%, transparent); border-top: 1px solid var(--s4); backdrop-filter: blur(14px); }
+.steps div { display: flex; gap: 8px; padding: 8px 16px; }
+.steps button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 12px; background: var(--s2); color: var(--text); font-weight: 500; text-align: center; }
+
+.pic { opacity: 0; transition: opacity var(--fade) ease-out; }
+.pic.on { opacity: 1; }
+.gone { width: 100%; aspect-ratio: var(--r); background: var(--s4); }
+
+/* Narrow: the photo is edge to edge, at the shape of the first photo kept between 0.8 and 1.5 so the
+   page does not move between its photos; the page scrolls. */
+@media (max-width: 899.98px) {
+  .photo { aspect-ratio: var(--arp); border-radius: 0; }
+  .left figcaption { padding: 8px var(--space-4) 0; }
+  .side { padding: var(--space-4) var(--space-4) 0; gap: var(--space-4); }
+}
+
+@media (min-width: 900px) {
+  .shell.on-stage { height: 100vh; height: 100dvh; display: grid; grid-template-rows: var(--bar-h) minmax(0, 1fr); overflow: hidden; }
+  .on-stage .content { min-height: 0; }
+  .stage { height: 100%; padding: 0; }
+  .scene, .steps { height: 100%; padding: var(--st) var(--pad) var(--sb); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(340px, 0.8fr); gap: var(--gap); }
+  .left figcaption { padding-inline: 48px; }
+  .frame { flex: 1; min-height: 0; padding: 0 48px; container-type: size; display: flex; align-items: center; justify-content: center; }
+  .photo { width: min(100cqw, calc(100cqh * var(--arn))); aspect-ratio: var(--ar); }
+  .talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-radius: 16px; }
+  .talk.more { mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
+  .steps { position: absolute; inset: 0; z-index: 2; background: none; border: 0; backdrop-filter: none; pointer-events: none; }
+  .steps div { margin: 0 -24px 28px; padding: 0; align-items: center; justify-content: space-between; }
+  .steps button { flex: none; position: relative; width: 48px; height: 48px; padding: 0; border-radius: 50%; color: var(--soft); pointer-events: auto; transition: background 0.15s, color 0.15s, opacity 0.2s, transform 0.2s var(--spring); }
+  .steps button:hover:not(:disabled) { background: var(--s4); color: var(--text); }
+  .steps button:active:not(:disabled) { transform: scale(0.92); }
+  .steps button:disabled { pointer-events: none; }
+  .steps span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* A step slides the memory in from the side it travels towards. With the device set to less motion
+   nothing slides (tokens.css). */
+.scene.older { --dx: -1; }
+.scene.newer { --dx: 1; }
+.scene.older .photo, .scene.newer .photo { animation: slide-in 0.4s var(--ease) both; }
+.scene.older .side, .scene.newer .side { animation: side-in 0.4s var(--ease) both; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(calc(var(--dx) * 90px)) scale(0.94); } }
+@keyframes side-in { from { opacity: 0; transform: translateY(calc(var(--dx) * 12px)); } }
+
+/* The full-screen photo: black, whatever the theme. */
+.viewer { position: fixed; z-index: 8; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #000; color: #ececea; --accent: #ffb59d; }
+.viewer header { grid-row: 1; grid-column: 1; display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) var(--space-4); padding-top: max(var(--space-2), env(safe-area-inset-top)); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.viewer header button { min-height: 44px; padding: 0 var(--space-3); font-weight: 600; }
+.strip { grid-row: 2; grid-column: 1; display: flex; min-height: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.strip::-webkit-scrollbar { display: none; }
+.slide { flex: none; width: 100%; height: 100%; display: grid; grid-template: 100% / 100%; place-items: center; scroll-snap-align: center; scroll-snap-stop: always; }
+.slide img { width: 100%; height: 100%; object-fit: contain; }
+.slide .gone { width: auto; max-width: 100%; max-height: 100%; height: 100%; background: #26282c; }
+.viewer .arrow { position: absolute; top: 50%; width: 48px; height: 48px; margin-top: -24px; font-size: 28px; line-height: 1; text-align: center; color: #ececea; }
+.viewer .arrow:disabled { opacity: 0.25; cursor: default; }
+.viewer .prev { left: var(--space-1); }
+.viewer .next { right: var(--space-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .viewer.out { animation: fade-out var(--fade) ease-in forwards; }
+}

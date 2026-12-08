@@ -49,14 +49,13 @@
 @media (min-width: 900px) {
   .tl { --lift: 0px; padding: 0 calc(var(--rail) + var(--space-5)) var(--space-7) var(--space-6); }
   .tl-chunk > section { max-width: 1180px; }
-  .tl-head { top: 0; padding: 22px 0 16px; font-size: 17px; scroll-margin-top: 0; }
+  .tl-head { top: var(--bar-h); padding: 22px 0 16px; font-size: 17px; scroll-margin-top: var(--bar-h); }
   /* The list of years, wide: down the right edge, the year in view open with its months. */
   .tl-years {
-    position: fixed; inset: 0 0 0 auto; width: var(--rail); height: auto;
+    position: fixed; inset: var(--bar-h) 0 0 auto; width: var(--rail); height: auto;
     flex-direction: column; align-items: center; justify-content: safe center;
     overflow: hidden auto; background: none; border: 0;
   }
   .tl-years > div { flex-direction: column; align-items: center; }
   .tl-years button { width: var(--rail); }
-  .tl-toast { left: calc(50% + var(--side) / 2); }
 }

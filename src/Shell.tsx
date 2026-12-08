@@ -5,47 +5,48 @@ import { follow, globePath } from './route.ts'
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
-type Place = 'timeline' | 'people' | 'search' | 'photo-import' | 'globe'
+type Place = 'people' | 'search' | 'photo-import' | 'globe'
 
-// The shell of a signed-in person: the bar (left on a PC, top on a phone), the menu and the page it
-// frames. `bare` is a memory on a phone: only its own back link, so the photo gets the room.
+// The shell of a signed-in person: the header (the name Ezeli, links to the pages not yet moved onto
+// the stage, and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
 export function Shell(props: {
   person: Person
   onSignOut: () => void
   place?: Place
   screen: string
-  bare: boolean
+  stage: boolean
   photoImport: React.ReactNode
   children: React.ReactNode
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   const { person } = props
-  const link = (place: Place, path: string, label: string, className?: string) => (
-    <a href={path} className={className} aria-current={props.place === place ? 'page' : undefined} onClick={follow(path)}>
+  const link = (place: Place, path: string, label: string) => (
+    <a href={path} aria-current={props.place === place ? 'page' : undefined} onClick={follow(path)}>
       {label}
     </a>
   )
   return (
-    <div className={`shell${props.bare ? ' bare' : ''}`}>
-      <nav className="bar" aria-label={t.places}>
-        <a className="brand" href="/" onClick={follow('/')}>
-          Ezeli
-        </a>
-        {link('timeline', '/', t.memories, 'home')}
-        {link('people', '/people', t.people)}
-        {link('search', '/search', t.search)}
-        {link('globe', globePath, t.globe)}
-        <a href="/import" aria-label={t.importPhotos} aria-current={props.place === 'photo-import' ? 'page' : undefined} onClick={follow('/import')}>
-          <span className="import-full">{t.importPhotos}</span><span className="import-short">{t.importShort}</span>
-        </a>
-        <button className="menu" aria-label={`${t.menu}: ${person.display_name}`} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
-          <span className="word">{t.menu}</span>
-          <span className="name" lang="tr">
-            {person.display_name}
-          </span>
-        </button>
-      </nav>
+    <div className={props.stage ? 'shell on-stage' : 'shell'}>
+      <header className="top">
+        <nav aria-label={t.places}>
+          <a className="brand" href="/" onClick={follow('/')}>
+            Ezeli
+          </a>
+          {link('people', '/people', t.people)}
+          {link('search', '/search', t.search)}
+          {link('globe', globePath, t.globe)}
+          <a href="/import" aria-label={t.importPhotos} aria-current={props.place === 'photo-import' ? 'page' : undefined} onClick={follow('/import')}>
+            <span className="import-full">{t.importPhotos}</span><span className="import-short">{t.importShort}</span>
+          </a>
+          <button className="menu" aria-label={`${t.menu}: ${person.display_name}`} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
+            <span className="word">{t.menu}</span>
+            <span className="name" lang="tr">
+              {person.display_name}
+            </span>
+          </button>
+        </nav>
+      </header>
       {/* Keep selected files and form values when a friend opens a saved memory. */}
       <main hidden={props.place !== 'photo-import'} className="content fade-in">
         {props.photoImport}

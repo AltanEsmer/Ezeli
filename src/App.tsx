@@ -5,7 +5,7 @@ import { GlobeBoundary } from './GlobeUnavailable.tsx'
 import { getLanguage, subscribeLanguage, t } from './i18n.ts'
 import { Memories } from './Memories.tsx'
 import { Notice } from './Notice.tsx'
-import { MemoryPage } from './MemoryPage.tsx'
+import { Stage } from './Stage.tsx'
 import { PhotoImport } from './PhotoImport.tsx'
 import { QuoteGame, type Playthrough } from './QuoteGame.tsx'
 import { Search } from './Search.tsx'
@@ -42,20 +42,21 @@ function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOu
   const entry = useGlobeEntry()
   const playthrough = useMemo<Playthrough>(() => ({ guesses: new Map(), reveal: null }), [])
   const globeViews = useMemo(() => new Map<string, GlobeView>(), [])
-  // A path the app does not know is the timeline, and says so in the address bar.
-  const unknown = route.name === 'timeline' && !route.month && location.pathname !== '/'
+  // A path the app does not know is the newest memory, and says so in the address bar.
+  const unknown = route.name === 'home' && location.pathname !== '/'
   useEffect(() => {
     if (unknown) navigate('/', { replace: true })
   }, [unknown])
-  const place = route.name === 'quote-game' ? undefined : route.name === 'person' ? 'people' : route.name === 'memory' ? 'timeline' : route.name
-  const screen = route.name === 'memory' ? `m/${route.key}` : route.name === 'person' ? `p/${route.id}` : route.name === 'timeline' && route.month ? route.month : route.name
+  const stage = route.name === 'home' || route.name === 'memory'
+  const place = route.name === 'person' ? 'people' : route.name === 'people' || route.name === 'search' || route.name === 'photo-import' || route.name === 'globe' ? route.name : undefined
+  const screen = route.name === 'person' ? `p/${route.id}` : route.name === 'timeline' ? route.month : stage ? 'stage' : route.name
   return (
     <Shell
-      person={person} onSignOut={onSignOut} place={place} screen={screen} bare={route.name === 'memory'}
+      person={person} onSignOut={onSignOut} place={place} screen={screen} stage={stage}
       photoImport={<PhotoImport person={person} onSessionLost={onSessionLost} />}
     >
       {route.name === 'timeline' && <Memories month={route.month} onSessionLost={onSessionLost} />}
-      {route.name === 'memory' && <MemoryPage memoryKey={route.key} person={person} onSessionLost={onSessionLost} />}
+      {stage && <Stage memoryKey={route.name === 'memory' ? route.key : undefined} person={person} onSessionLost={onSessionLost} />}
       {route.name === 'quote-game' && <QuoteGame playthrough={playthrough} onSessionLost={onSessionLost} />}
       {route.name === 'search' && <Search onSessionLost={onSessionLost} />}
       {route.name === 'people' && <PeoplePage onSessionLost={onSessionLost} />}

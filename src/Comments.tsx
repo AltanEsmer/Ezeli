@@ -12,7 +12,9 @@ type Comment = { id: string; body: string; created_at: string; person_id: string
 const FIELDS = 'id, body, created_at, person_id, people(display_name)'
 const MAX = 2000
 
-export function Comments({ memoryKey, person, onSessionLost, jump }: { jump?: SearchJump; memoryKey: string; person: Person; onSessionLost: () => void }) {
+// The comments of the memory on show. The list and the field are drawn apart (the field sits in the
+// row at the bottom of the column), so the state is held by whoever draws both.
+export function useComments(memoryKey: string, onSessionLost: () => void) {
   const [memory, setMemory] = useState<string | null>(null)
   const [list, setList] = useState<Comment[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -21,7 +23,8 @@ export function Comments({ memoryKey, person, onSessionLost, jump }: { jump?: Se
     setFailed(false)
     void (async () => {
       const found = await supabase.from('memories').select('id').eq('key', memoryKey).maybeSingle()
-      if (found.error || !found.data) return setFailed(true)
+      // A dead session is the private page, not a failed list.
+      if (found.error || !found.data) return (await sessionGone()) ? onSessionLost() : setFailed(true)
       const comments = await supabase.from('comments').select(FIELDS).eq('memory_id', found.data.id).order('created_at').order('id')
       if (comments.error) return setFailed(true)
       setMemory(found.data.id)
@@ -29,7 +32,11 @@ export function Comments({ memoryKey, person, onSessionLost, jump }: { jump?: Se
     })()
   }
   useEffect(load, [memoryKey])
+  return { memory, list, failed, load, setList }
+}
+type Comments = ReturnType<typeof useComments>
 
+export function Comments({ comments: { list, failed, load, setList }, person, onSessionLost, jump }: { comments: Comments; jump?: SearchJump; person: Person; onSessionLost: () => void }) {
   return (
     <section className="cm" aria-label={t.comments}>
       <h2>{t.comments}</h2>
@@ -45,7 +52,6 @@ export function Comments({ memoryKey, person, onSessionLost, jump }: { jump?: Se
       {list?.map((comment) => (
         <Note query={jump?.id === comment.id ? jump.query : undefined} key={comment.id} comment={comment} person={person} onSessionLost={onSessionLost} onGone={() => setList((now) => now && now.filter((c) => c.id !== comment.id))} />
       ))}
-      {memory && <Write memory={memory} onSessionLost={onSessionLost} onAdded={(comment) => setList((now) => [...(now ?? []), comment])} />}
     </section>
   )
 }
@@ -96,7 +102,8 @@ function Note({ comment, person, onSessionLost, onGone, query }: { query?: strin
   )
 }
 
-function Write({ memory, onSessionLost, onAdded }: { memory: string; onSessionLost: () => void; onAdded: (comment: Comment) => void }) {
+// The row at the bottom of the column: one field and a send button.
+export function CommentField({ comments: { memory, setList }, onSessionLost }: { comments: Comments; onSessionLost: () => void }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -104,24 +111,21 @@ function Write({ memory, onSessionLost, onAdded }: { memory: string; onSessionLo
 
   const send = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!body || busy) return
+    if (!body || busy || !memory) return
     setBusy(true)
     setFailed(false)
     const added = await supabase.from('comments').insert({ memory_id: memory, body }).select(FIELDS).single()
     setBusy(false)
     if (added.error) return (await sessionGone()) ? onSessionLost() : setFailed(true)
     setText('')
-    onAdded(added.data as unknown as Comment)
+    setList((now) => [...(now ?? []), added.data as unknown as Comment])
   }
 
   return (
-    <form className="cm-write" onSubmit={(event) => void send(event)}>
-      <label htmlFor="new-comment">
-        {t.writeComment}
-      </label>
-      <textarea id="new-comment" lang="tr" dir="auto" rows={3} maxLength={MAX} value={text} onChange={(event) => setText(event.target.value)} />
-      <button className="btn" disabled={!body || busy}>
-        {t.addComment}
+    <form className="acts" onSubmit={(event) => void send(event)}>
+      <textarea aria-label={t.writeComment} placeholder={t.writeComment} lang="tr" dir="auto" rows={1} maxLength={MAX} value={text} onChange={(event) => setText(event.target.value)} />
+      <button className="send" aria-label={t.addComment} disabled={!body || busy || !memory}>
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 13V3M3.500 7.500 8 3l4.500 4.500" /></svg>
       </button>
       {failed && <p role="alert">{t.saveFailed}</p>}
     </form>

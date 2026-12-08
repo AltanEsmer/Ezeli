@@ -2,7 +2,8 @@ import type { SearchJump } from './searchMatch.tsx'
 import { type MouseEvent, useSyncExternalStore } from 'react'
 
 // Memory URLs use lasting keys. The host must serve index.html for app routes.
-export type Route = { name: 'timeline'; month?: string } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' } | { name: 'quote-game' }
+// The root address and an unknown path are the newest memory on the stage; a memory address is that memory.
+export type Route = { name: 'home' } | { name: 'timeline'; month: string } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' } | { name: 'quote-game' }
 
 export const quotePath = '/who-said-it'
 export const globePath = '/globe'
@@ -19,7 +20,7 @@ export function parse(pathname: string): Route {
   const month = pathname.match(/^\/timeline\/(\d{4}-(?:0[1-9]|1[0-2]))\/?$/)?.[1]
   if (month) return { name: 'timeline', month }
   const match = pathname.match(/^\/([pm])\/([^/]+)\/?$/)
-  if (!match) return { name: 'timeline' }
+  if (!match) return { name: 'home' }
   let id = ''
   try {
     id = decodeURIComponent(match[2]!)
