@@ -4,6 +4,8 @@ Ezeli is a private archive for a friend group's WhatsApp and Discord history. Ow
 
 Friends can browse the photo timeline, search for exact lines, explore memories by person, leave comments, and see photos with known capture locations on a globe.
 
+Open **What if?** in a memory to generate a fictional story about its selected photo. Open **Archive assistant** on the Search screen to ask a question and follow the answer’s source links. When the shared AI quota is reached, the AI controls show the wait time and the archive stays browsable. The [AI roadmap and synthetic fixtures](docs/ai/airoadmap.md) describe the checks behind these features.
+
 ## Run locally
 
 Use Node.js 24 or later, pnpm 11.18.0, and a running Docker engine. From the repository root, run:
@@ -34,6 +36,48 @@ Keep real exports, people files, and secret keys in the ignored `private/` direc
 ## Curate Who said it?
 
 Run `pnpm ezeli memory <memory-address>` with the owner CLI credentials to find the code beside each line. Save the game with `pnpm ezeli quote` followed by three groups of `<memory-address> <code> "<first name>" "<second name>" "<third name>"` in play order. Use three distinct display names per question, including its author. Share the address the command prints with friends who have personal links. Saving a new round replaces all three questions and keeps the same address.
+
+## Run What if from the terminal
+
+Put `GROQ_API_KEY` in the ignored `private/what-if.env` file. With the local Supabase stack running, serve the function:
+
+```sh
+pnpm exec supabase functions serve what-if --env-file private/what-if.env
+```
+
+Invoke it with a signed-in Ezeli user’s access token and the photo’s message UUID from the `message` field of `memory_detail.photos`. Set `EZELI_SUPABASE_URL`, `EZELI_PUBLISHABLE_KEY`, `EZELI_ACCESS_TOKEN`, and `EZELI_PHOTO_ID` in the calling shell:
+
+```sh
+curl --silent --show-error --fail-with-body \
+  "${EZELI_SUPABASE_URL}/functions/v1/what-if" \
+  -H "apikey: ${EZELI_PUBLISHABLE_KEY}" \
+  -H "Authorization: Bearer ${EZELI_ACCESS_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  --data "{\"photoId\":\"${EZELI_PHOTO_ID}\"}"
+```
+
+The response contains `photoId`, `title`, and `story`. To supply a premise, add a `question` string of up to 500 characters. The function downloads the photo using the caller’s Supabase access. It uses one Groq call to draft the story and a second to check that the named detail is visible and the story reads coherently in Turkish. A draft that fails this check returns `502`. An invalid session returns `401`, and a photo with no readable row returns `404`. Groq rate limits return `429` with `Retry-After` when Groq provides it.
+
+## Ask the archive from the terminal
+
+Apply the local migrations with `pnpm exec supabase migration up`, then serve both functions with the same `GROQ_API_KEY` file.
+
+```sh
+pnpm exec supabase functions serve --env-file private/what-if.env
+```
+
+Send a question of up to 500 characters with the same Ezeli access token.
+
+```sh
+curl --silent --show-error --fail-with-body \
+  "${EZELI_SUPABASE_URL}/functions/v1/archive-assistant" \
+  -H "apikey: ${EZELI_PUBLISHABLE_KEY}" \
+  -H "Authorization: Bearer ${EZELI_ACCESS_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  --data '{"question":"Piknikte kırmızı termosa ne koyduk?"}'
+```
+
+The response contains `answer` and `sourceMemoryKeys`. Use the app’s `memoryPath(key)` to open a returned key. With no visible supporting evidence, the source array is empty. The assistant sends up to two short excerpts per memory from up to three matching memories to Groq. It checks the source IDs and rechecks the supplied excerpts before returning a generated answer.
 
 ## Verify changes
 

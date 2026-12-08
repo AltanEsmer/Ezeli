@@ -10,7 +10,7 @@ port = 54322
 shadow_port = 54320
 major_version = 17
 
-# Not needed by the app: left out, so only five containers start.
+# Services the app does not use are left out.
 [realtime]
 enabled = false
 [studio]
@@ -18,7 +18,7 @@ enabled = false
 [local_smtp]
 enabled = false
 [edge_runtime]
-enabled = false
+enabled = true
 [analytics]
 enabled = false
 

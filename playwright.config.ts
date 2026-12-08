@@ -51,6 +51,7 @@ export default defineConfig({
     { name: 'month-timeline', testMatch: 'month-timeline.spec.ts', dependencies: ['quote-visibility'] },
     { name: 'related-memories', testMatch: 'related-memories.spec.ts', dependencies: ['month-timeline'], fullyParallel: false },
     { name: 'memory-years', testMatch: 'memory-years.spec.ts', dependencies: ['related-memories'] },
+    { name: 'archive-ai', testMatch: 'archive-ai.spec.ts', dependencies: ['memory-years'] },
   ],
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',

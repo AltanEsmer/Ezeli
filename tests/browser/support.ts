@@ -18,6 +18,8 @@ export function ownerCommand(args: string[], env: Record<string, string | undefi
     encoding: 'utf8',
     env: {
       ...process.env,
+      // Playwright forces its reporter colors. Keep that setting out of CLI output assertions.
+      FORCE_COLOR: undefined,
       SUPABASE_URL: stack.apiUrl,
       SUPABASE_SECRET_KEY: stack.secretKey,
       EZELI_APP_URL: stack.appUrl,

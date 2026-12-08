@@ -1,5 +1,6 @@
 import { Retry } from './Retry.tsx'
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import ArchiveAI from './ArchiveAI.tsx'
 import { type Language, formatDate, formatDateTime, formatNameParts, language, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
 import { Comments } from './Comments.tsx'
@@ -135,6 +136,7 @@ function Memory({ memory, memoryKey, person, onSessionLost, links, otherMonths, 
             {after}
           </p>
         </header>
+        <ArchiveAI photoId={photo.message} onSessionLost={onSessionLost} />
         <Talk jump={jump?.kind === 'message' ? jump : undefined} memory={memory} links={links} relink={relink} onPhoto={(index) => (wide ? setSelected(index) : show(index))} />
         <Comments jump={jump?.kind === 'comment' ? jump : undefined} memoryKey={memoryKey} person={person} onSessionLost={onSessionLost} />
         {!!memory.related?.length && <section className="mem-related" aria-labelledby="related-memories">

@@ -1,0 +1,45 @@
+{
+  "whatIf": {
+    "photoOnly": {
+      "request": {
+        "photoId": "8de53bf8-b3e0-4d8e-9882-2691fe6b5b28"
+      },
+      "response": {
+        "photoId": "8de53bf8-b3e0-4d8e-9882-2691fe6b5b28",
+        "title": "Ya kırmızı termos zamanı durdursaydı?",
+        "story": "Mavi örtünün üzerindeki kırmızı termosun kapağı açılınca parkta zaman durdu. Örtünün yanına düşen bir yaprak havada asılı kaldı. Piknikçiler kapağı kapattığında yaprak yere indi ve park yeniden hareketlendi."
+      }
+    },
+    "withQuestion": {
+      "request": {
+        "photoId": "8de53bf8-b3e0-4d8e-9882-2691fe6b5b28",
+        "question": "Ya kırmızı termos sıcak çay yerine bir hazine haritası saklasaydı?"
+      },
+      "response": {
+        "photoId": "8de53bf8-b3e0-4d8e-9882-2691fe6b5b28",
+        "title": "Ya kırmızı termos bir hazine haritası saklasaydı?",
+        "story": "Piknikçiler kırmızı termosu açınca içinden rulo yapılmış bir harita çıktı. Haritadaki çizgiler mavi örtünün kareleriyle örtüşünce çimenlerin altındaki küçük sandığın yeri belli oldu. Sandıktan bir sonraki pikniğin yerini gösteren bir pusula çıktı."
+      }
+    }
+  },
+  "assistant": {
+    "withSource": {
+      "request": {
+        "question": "Piknikte kırmızı termosa ne koyduk?"
+      },
+      "response": {
+        "answer": "Poyraz kırmızı termosa tarçınlı elma çayı koydu.",
+        "sourceMemoryKeys": ["deneme-piknik"]
+      }
+    },
+    "noAnswer": {
+      "request": {
+        "question": "İstasyonda beklediğimiz trenin sefer numarası neydi?"
+      },
+      "response": {
+        "answer": "Kurmaca arşivde trenin sefer numarası belirtilmemiş.",
+        "sourceMemoryKeys": []
+      }
+    }
+  }
+}
