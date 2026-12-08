@@ -119,6 +119,8 @@ export function CommentField({ comments: { memory, setList }, onSessionLost }: {
     if (added.error) return (await sessionGone()) ? onSessionLost() : setFailed(true)
     setText('')
     setList((now) => [...(now ?? []), added.data as unknown as Comment])
+    // On a PC the column scrolls on its own, so the new comment may be out of sight.
+    requestAnimationFrame(() => document.querySelector('.cm-note:last-of-type')?.scrollIntoView({ block: 'nearest' }))
   }
 
   return (

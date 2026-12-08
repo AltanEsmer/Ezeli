@@ -61,40 +61,52 @@ async function fetchMemory(key: string): Promise<Found> {
   return links ? { status: 'ready', memory, links, years } : { status: 'failed' }
 }
 
-// The neighbours of the memory on show are fetched ahead, with their first photo, so a step shows
-// at once. An entry is used once and goes stale after a minute.
-const AHEAD_MS = 60_000
-const ahead = new Map<string, { at: number; found: Promise<Found> }>()
+// The memory on show and its two neighbours are kept, so a step shows at once and a step back asks
+// for nothing. Only a memory that loaded is kept, for five minutes (its signed links last an hour).
+const KEPT_MS = 5 * 60_000
+const kept = new Map<string, { at: number; found: Promise<Found> }>()
 
-export function prefetch(key: string | null) {
-  if (!key || ahead.has(key)) return
+function load(key: string): Promise<Found> {
+  const entry = kept.get(key)
+  if (entry && Date.now() - entry.at < KEPT_MS) return entry.found
   const found = fetchMemory(key)
-  ahead.set(key, { at: Date.now(), found })
+  kept.set(key, { at: Date.now(), found })
   void found.then((result) => {
-    const photo = result.status === 'ready' ? result.memory.photos[0] : undefined
-    if (photo) new Image().src = result.status === 'ready' ? result.links.get(photo.view) ?? '' : ''
+    if (result.status !== 'ready' && kept.get(key)?.found === found) kept.delete(key)
   })
+  return found
 }
 
-function take(key: string): Promise<Found> {
-  const entry = ahead.get(key)
-  ahead.delete(key)
-  return entry && Date.now() - entry.at < AHEAD_MS ? entry.found : fetchMemory(key)
+// Fetches the neighbours of the memory on show ahead, with their first photo, and forgets the rest.
+export function prefetch(shown: string, neighbours: (string | null)[]) {
+  for (const key of kept.keys()) if (key !== shown && !neighbours.includes(key)) kept.delete(key)
+  for (const key of neighbours) {
+    if (key) void load(key).then((result) => {
+      const link = result.status === 'ready' ? result.links.get(result.memory.photos[0]?.view ?? '') : undefined
+      if (link) new Image().src = link
+    })
+  }
 }
 
 // The newest memory, for the root address. `null` is an archive with no memory yet.
-export function useNewest(wanted: boolean): { key: string | null | undefined; failed: boolean; retry: () => void } {
-  const [state, setState] = useState<{ key: string | null | undefined; failed: boolean }>({ key: undefined, failed: false })
+// `gone` is an ended session: it also finds no memory, so it is asked about before saying so.
+type Newest = { key: string | null | undefined; failed: boolean; gone: boolean }
+const NO_NEWEST: Newest = { key: undefined, failed: false, gone: false }
+
+export function useNewest(wanted: boolean): Newest & { retry: () => void } {
+  const [state, setState] = useState(NO_NEWEST)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    void supabase.rpc('timeline_page', { p_newer: false, p_at: null, p_key: null, p_limit: 1, p_inclusive: false, p_person: null }).then((found) => {
-      if (!stale) setState(found.error ? { key: undefined, failed: true } : { key: (found.data as { key: string }[])[0]?.key ?? null, failed: false })
+    void supabase.rpc('timeline_page', { p_newer: false, p_at: null, p_key: null, p_limit: 1, p_inclusive: false, p_person: null }).then(async (found) => {
+      const key = found.error ? undefined : (found.data as { key: string }[])[0]?.key ?? null
+      const gone = !key && (await sessionGone())
+      if (!stale) setState({ key, failed: !!found.error && !gone, gone })
     })
     return () => { stale = true }
   }, [wanted, attempt])
-  return { ...state, retry: () => { setState({ key: undefined, failed: false }); setAttempt((n) => n + 1) } }
+  return { ...state, retry: () => { setState(NO_NEWEST); setAttempt((n) => n + 1) } }
 }
 
 export function useMemory(key: string | null): { state: MemoryState; reload: () => void; relink: () => Promise<boolean> } {
@@ -104,10 +116,10 @@ export function useMemory(key: string | null): { state: MemoryState; reload: () 
   latest.current = key
 
   const reload = useCallback(async () => {
-    if (!key) return
+    if (key === null) return
     // A memory already on show stays until the next one is ready.
     setState((now) => (now.status === 'ready' ? now : { status: 'loading' }))
-    const found = await take(key)
+    const found = await load(key)
     if (latest.current !== key) return
     if (found.status !== 'ready') return setState({ status: found.status })
     const { memory, links, years } = found

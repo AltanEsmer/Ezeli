@@ -170,7 +170,7 @@ function End(props: { side: 'newer' | 'older'; timeline: Ready; grow: (end: 'old
     if (near && more && !timeline.busy && !timeline.failed) void grow(side)
   }, [near, more, timeline.busy, timeline.failed, timeline.change.n, side, grow])
   return (
-    <div ref={end} className={side === 'newer' ? 'tl-end top' : 'tl-end'}>
+    <div ref={end} className={side === 'newer' ? 'tl-end newer' : 'tl-end'}>
       <PageStatus busy={timeline.busy === side} failed={timeline.failed === side} retry={props.retry} />
     </div>
   )

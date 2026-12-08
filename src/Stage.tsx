@@ -32,11 +32,10 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
     if (!ready) return
     viewed(ready.key)
     if (!conversationJump()) window.scrollTo(0, 0)
-    prefetch(before)
-    prefetch(after)
+    prefetch(ready.key, [before, after])
   }, [ready?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lost = state.status === 'gone'
+  const lost = state.status === 'gone' || newest.gone
   useEffect(() => {
     if (lost) onSessionLost()
   }, [lost, onSessionLost])
@@ -52,13 +51,14 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target as Element).closest('input, textarea, select, [contenteditable]') || document.querySelector('[role="dialog"]')) return
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target as Element).closest('input, textarea, select, audio, video, [contenteditable]') || document.querySelector('[role="dialog"]')) return
       stepKey.current(event.key === 'ArrowLeft' ? 'older' : 'newer')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  if (lost) return <div aria-busy="true" aria-label={t.loading} />
   if (newest.failed) return <Failed onRetry={newest.retry} />
   if (memoryKey === undefined && newest.key === null) {
     return <section className="tl-note"><h1>{t.emptyTitle}</h1><p>{t.emptyBody}</p></section>
@@ -169,7 +169,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
       <figure className="left">
         <div className="frame">
           <div className="photo" style={shapes}>
-            <button className="shot" aria-label={t.openPhoto(String(selected + 1))} onClick={() => show(selected)}>
+            <button className="big" aria-label={t.openPhoto(String(selected + 1))} onClick={() => show(selected)}>
               <Pic key={photo.view} src={links.get(photo.view)} alt={t.photoBy(photo.by)} width={photo.width} height={photo.height} relink={relink} loading="eager" />
             </button>
             {count > 1 && <div className="set" role="group" aria-label={t.photos}>
