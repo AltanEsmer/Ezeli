@@ -8,6 +8,7 @@
 - **Export**: the files an owner gets out of a chat app for one chat: the messages and the media sent in it.
 - **Import**: loading a WhatsApp or Discord export into the app. Done only by the owners, never by friends.
 - **Comment**: a note a person adds to a memory inside the app.
+- **Stage**: the screen that shows one memory large: its photos, the conversation around them and its comments. The app opens on the stage, at the newest memory.
 - **Owners**: Altan and Dodo. They decide together; Altan has the final say.
 - **Ezeli**: the product's name from version 2 onward. Mazi is the name of version 1 only.
 - **Personal link**: the secret link an owner sends one friend privately. Opening it signs that friend in as themselves; no email or password.
