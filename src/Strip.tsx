@@ -45,13 +45,17 @@ export function Strip({ shown, before, after, onStep, track }: { shown: string; 
   const told = useRef<string | null>(null)
   const [notice, setNotice] = useState('')
 
-  // A screen reader hears the date when the memory changes: not on the first load, and during a drag only the last.
+  // A screen reader hears the date when the memory changes: not on the first load, and after a drag or
+  // a run of steps only the last (the notice waits until the memory has stayed for 300 ms).
   useEffect(() => {
     if (!place) return
     if (told.current === null) told.current = place.key
     if (dragging || told.current === place.key) return
-    told.current = place.key
-    setNotice(t.nowShowing(dateOf(place.at)))
+    const timer = setTimeout(() => {
+      told.current = place.key
+      setNotice(t.nowShowing(dateOf(place.at)))
+    }, 300)
+    return () => clearTimeout(timer)
   }, [place?.key, dragging]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!strip) return <section className="ts" aria-label={t.timeline} />

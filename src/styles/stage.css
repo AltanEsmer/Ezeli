@@ -13,7 +13,7 @@
   color: var(--text);
   font-family: var(--font);
 }
-.stage { position: relative; padding-bottom: calc(var(--ts-h) + env(safe-area-inset-bottom)); }
+.stage { position: relative; padding-bottom: calc(var(--ts-h) + 8px + env(safe-area-inset-bottom)); }
 .stage button:disabled { opacity: 0.3; cursor: default; }
 
 /* The photo, in its own shape, never cropped. */

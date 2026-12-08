@@ -23,4 +23,5 @@
   .ts-top .steps div { justify-content: space-between; }
   .ts-top .steps button { flex: none; padding: 0 12px; }
   .ts-count { flex: 1; text-align: center; }
+  .ts-years button { font-size: 11px; }
 }
