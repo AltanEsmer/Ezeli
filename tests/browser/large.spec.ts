@@ -263,6 +263,39 @@ test('the strip draws the whole archive: the total, a bar for each slice, a butt
   await context.close()
 })
 
+test('a year back by key moves at least one memory, even when the nearest memory to that date is the one on show', async ({ browser }) => {
+  const all = await archive()
+  const index = all.length >> 1
+  const here = all[index]!
+  const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+  await expect(stageDate(page)).toBeVisible()
+  await page.goto(`/m/${here.key}`)
+  await expect(position(page, `${spaced(index + 1)} of ${spaced(all.length)}`)).toBeVisible()
+  // This archive has no gap of years, so the database's answer is replaced: the nearest is the one on show.
+  await page.route(/\/rpc\/timeline_place/, async (route) => {
+    if (!(route.request().postDataJSON() as { p_at?: string }).p_at) return route.continue()
+    await route.fulfill({ json: { key: here.key, at: here.local_at, position: index + 1 } })
+  })
+  await track(page).focus()
+  await page.keyboard.press('PageUp')
+  await expect(position(page, `${spaced(index)} of ${spaced(all.length)}`)).toBeVisible()
+  await context.close()
+})
+
+test('on a phone the year buttons of eleven years lie side by side, none over another', async ({ page }) => {
+  await page.goto(addPerson(fruit('Karpuz')))
+  await expect(track(page)).toBeVisible()
+  const edges = await page.getByRole('button', { name: /^\d{4}, / }).evaluateAll((all) => all.map((button) => { const box = button.getBoundingClientRect(); return [box.left, box.right] as const }))
+  expect(edges.length).toBeGreaterThanOrEqual(large.years)
+  for (const [i, [left, right]] of edges.entries()) {
+    expect(right).toBeGreaterThan(left)
+    if (edges[i + 1]) expect(right).toBeLessThanOrEqual(edges[i + 1]![0] + 0.5)
+  }
+  const box = (await track(page).boundingBox())!
+  expect(edges[0]![0]).toBeGreaterThanOrEqual(box.x - 0.5)
+  expect(edges[edges.length - 1]![1]).toBeLessThanOrEqual(box.x + box.width + 0.5)
+})
+
 test('memories at one and the same moment are stepped through, counted and placed in one order', async ({ browser }) => {
   const all = await archive()
   const moment = '2020-06-15T12:00:00'
@@ -288,10 +321,12 @@ test('memories at one and the same moment are stepped through, counted and place
   }
   // And the keys on the track walk back through them in the same order.
   await track(page).focus()
-  for (const tie of ties.slice(0, -1).reverse()) {
+  for (const [walked, tie] of ties.slice(0, -1).reverse().entries()) {
     await page.keyboard.press('ArrowLeft')
     await expect(page).toHaveURL(new RegExp(`/m/${tie.key}$`))
     await expect(position(page, `${spaced(tie.index + 1)} of ${total}`)).toBeVisible()
+    // They share their date, so a screen reader is told the count too: each notice differs.
+    if (walked < 2) await expect(page.getByRole('status')).toHaveText(new RegExp(`June 15, 2020, ${spaced(tie.index + 1)} of ${total}$`))
   }
   // A press on the moment itself lands on one of them.
   const first = all[0]!.local_at

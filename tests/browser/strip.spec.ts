@@ -159,6 +159,11 @@ for (const [where, open] of [
       await page.waitForTimeout(300)
       await expect(stageDate(page)).toHaveText(SECOND)
       await expect(position(page, '3 of 4')).toBeVisible()
+      // Down and up are older and newer too, as a slider's keys are.
+      await page.keyboard.press('ArrowDown')
+      await expect(stageDate(page)).toHaveText(THIRD)
+      await page.keyboard.press('ArrowUp')
+      await expect(stageDate(page)).toHaveText(SECOND)
       await page.keyboard.press('Home')
       await expect(stageDate(page)).toHaveText(FIRST)
       await page.keyboard.press('End')
@@ -212,11 +217,19 @@ test.describe('on a PC', () => {
     await expect(stageDate(page)).toHaveText(NEWEST)
     await expect(page.getByRole('status')).toHaveText('')
 
+    // A key pressed with nothing focused steps and leaves the focus alone: no outline appears.
+    await page.keyboard.press('ArrowLeft')
+    await expect(stageDate(page)).toHaveText(SECOND)
+    await expect(page.getByRole('status')).toHaveText(`Now showing ${SECOND}, 3 of 4`)
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expect(stageDate(page)).toHaveText(NEWEST)
+
     // The focus is in the memory (the photo), which a step replaces: it goes to the track.
     await stagePhoto(page).focus()
     await page.keyboard.press('ArrowLeft')
     await expect(stageDate(page)).toHaveText(SECOND)
-    await expect(page.getByRole('status')).toHaveText(`Now showing ${SECOND}`)
+    await expect(page.getByRole('status')).toHaveText(`Now showing ${SECOND}, 3 of 4`)
     await expect(track(page)).toBeFocused()
 
     // The focus is on the arrow that becomes disabled at the first memory: it goes to the track too.
@@ -245,12 +258,84 @@ test.describe('on a PC', () => {
       await page.mouse.up()
       await expect(stageDate(page)).toHaveText(NEWEST)
     })
-    expect(heard).toEqual([`Now showing ${NEWEST}`])
+    expect(heard).toEqual([`Now showing ${NEWEST}, 4 of 4`])
     await context.close()
   })
 })
 
+test('a memory opened again after leaving the stage does not slide in', async ({ browser }) => {
+  const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+  await expect(stageDate(page)).toHaveText(NEWEST)
+  await older(page).click()
+  await expect(stageDate(page)).toHaveText(SECOND)
+  await page.getByRole('link', { name: 'Search' }).click()
+  await expect(page.getByRole('search')).toBeVisible()
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { seen: string[] }).seen = seen
+    document.addEventListener('animationstart', (event) => seen.push((event as AnimationEvent).animationName), true)
+  })
+  await page.goBack()
+  await expect(stageDate(page)).toHaveText(SECOND)
+  await page.waitForTimeout(300)
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
+  expect(seen.filter((name) => name === 'slide-in' || name === 'side-in')).toEqual([])
+  await context.close()
+})
+
 test.describe('on a phone', () => {
+  test('when the counts cannot be read, older and newer still work, and the bars come with the next memory', async ({ page }) => {
+    let failing = true
+    await page.route(/\/rpc\/timeline_strip/, (route) => (failing ? route.abort() : route.continue()))
+    await openStage(page)
+    await expect(older(page)).toBeVisible()
+    await expect(newer(page)).toBeDisabled()
+    await expect(track(page)).toHaveCount(0)
+    failing = false
+    await older(page).click()
+    await expect(stageDate(page)).toHaveText(SECOND)
+    await expect(track(page)).toBeVisible()
+    await expect(position(page, '3 of 4')).toBeVisible()
+  })
+
+  test('a place that cannot be read shows no count and no marker, rather than the last memory\'s', async ({ page }) => {
+    await openStage(page)
+    await expect(position(page, '4 of 4')).toBeVisible()
+    await page.route(/\/rpc\/timeline_place/, (route) => route.abort())
+    await older(page).click()
+    await expect(stageDate(page)).toHaveText(SECOND)
+    await expect(strip(page).getByText(/ of 4$/)).toHaveCount(0)
+    await expect(track(page)).not.toHaveAttribute('aria-valuenow')
+  })
+
+  test('a finger that scrolls the page over the strip opens nothing; a tap and a sideways drag open the nearest memory', async ({ page }) => {
+    await openStage(page)
+    await expect(position(page, '4 of 4')).toBeVisible()
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+    const box = (await track(page).boundingBox())!
+    const y = box.y + box.height / 2
+    const left = box.x + 4
+
+    // Up the screen from the old end of the track: the page scrolls and the memory stays.
+    await touch('touchStart', [{ x: left, y }])
+    for (let moved = 1; moved <= 12; moved += 1) await touch('touchMove', [{ x: left, y: y - moved * 12 }])
+    await touch('touchEnd', [])
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+    await page.waitForTimeout(300)
+    await expect(stageDate(page)).toHaveText(NEWEST)
+
+    // A tap there opens the oldest memory.
+    await page.touchscreen.tap(left, y)
+    await expect(stageDate(page)).toHaveText(FIRST)
+
+    // A drag along the track to its new end opens the newest.
+    await touch('touchStart', [{ x: left, y }])
+    for (let moved = 1; moved <= 20; moved += 1) await touch('touchMove', [{ x: left + ((box.width - 4.5) * moved) / 20, y }])
+    await touch('touchEnd', [])
+    await expect(stageDate(page)).toHaveText(NEWEST)
+  })
+
   test('is fixed at the bottom with older, the count and newer in its top row, no arrows beside the photo, and no line in the header', async ({ page }) => {
     await openStage(page)
     await expect(page.getByRole('banner').getByText(/memories since/)).toHaveCount(0)
@@ -309,10 +394,11 @@ test('the strip is the same in both themes, and its text is clear', async ({ bro
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { colorScheme })
     await expect(position(page, '4 of 4')).toBeVisible()
     // The count and the years are --mut on the page colour: 4.5 to 1 or more (checked from the tokens).
-    const colours = await page.evaluate(() => {
-      const of = (element: Element) => getComputedStyle(element).color
-      return [of(document.querySelector('.ts-count')!), of(document.querySelector('.ts-years button')!), getComputedStyle(document.querySelector('.ts')!).backgroundColor]
-    })
+    const colours = [
+      await position(page, '4 of 4').evaluate((element) => getComputedStyle(element).color),
+      await yearButton(page, '2023').evaluate((element) => getComputedStyle(element).color),
+      await strip(page).evaluate((element) => getComputedStyle(element).backgroundColor),
+    ]
     const rgb = (text: string) => text.match(/\d+/g)!.slice(0, 3).map(Number)
     const light = (c: number[]) => 0.2126 * lin(c[0]!) + 0.7152 * lin(c[1]!) + 0.0722 * lin(c[2]!)
     const lin = (v: number) => ((v / 255) <= 0.03928 ? v / 255 / 12.92 : (((v / 255) + 0.055) / 1.055) ** 2.4)
