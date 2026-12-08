@@ -11,9 +11,11 @@
 @keyframes grow { from { transform: scaleY(0); } }
 .ts-track { position: absolute; inset: -6px 0 0; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 6px; }
 .ts-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); transition: left 0.2s var(--ease); pointer-events: none; }
-.ts-years { position: relative; flex: none; height: 32px; margin-top: 4px; }
-.ts-years button { position: absolute; top: 0; width: 32px; height: 32px; padding: 0; border-radius: 8px; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+.ts-years { flex: none; display: flex; height: 32px; margin-top: 4px; }
+.ts-years button { flex: 0 0 0; min-width: 0; height: 32px; padding: 0; overflow: hidden; border-radius: 8px; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; text-align: left; container-type: inline-size; }
 .ts-years button:hover { background: var(--s3); color: var(--text); }
+/* A year with too little room for its number keeps its button and loses the number. */
+@container (max-width: 29px) { .ts-years span { visibility: hidden; } }
 .ts-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 899.98px) {

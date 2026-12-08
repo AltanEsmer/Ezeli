@@ -6,7 +6,7 @@ import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
-import { type MemoryDetail, movedTo, open, prefetch, useMemory, useNewest } from './memory.ts'
+import { type MemoryDetail, forgetMove, movedTo, open, prefetch, useMemory, useNewest } from './memory.ts'
 import type { Person } from './session.ts'
 import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
@@ -24,7 +24,8 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
   const { state, reload, relink } = useMemory(wanted)
   const wide = useWide()
   const track = useRef<HTMLDivElement>(null)
-  // Set by a step: a memory that goes away takes the focus with it, so it is put on the track.
+  // Set by a step made while something had the focus: a memory that goes away takes the focus with
+  // it, so it is put on the track. A step with nothing focused leaves it so.
   const refocus = useRef(false)
   const ready = state.status === 'ready' ? state : null
   const { before, after } = ready?.memory ?? { before: null, after: null }
@@ -40,6 +41,8 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
     if (!now || now === document.body || (now as HTMLButtonElement).disabled) track.current?.focus()
   }, [ready?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => forgetMove, [])
+
   const lost = state.status === 'gone' || newest.gone
   useEffect(() => {
     if (lost) onSessionLost()
@@ -48,7 +51,7 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
   const step = (direction: Direction) => {
     const to = direction === 'older' ? before : after
     if (!to) return
-    refocus.current = true
+    refocus.current = document.activeElement !== document.body
     open(to, { direction })
   }
   const stepKey = useRef(step)

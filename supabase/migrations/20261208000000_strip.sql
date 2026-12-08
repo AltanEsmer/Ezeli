@@ -8,7 +8,8 @@
 
 -- How many memories fall in each of `p_slices` equal slices of a stretch of time, with the ends of
 -- the archive. With no stretch given it is the whole archive, from the first memory to a second past
--- the last one. `years` is how many fall in each calendar year of the stretch. A slice holds its start and not its end, so a memory is in one slice only.
+-- the last one. `years` is how many fall in each calendar year of the stretch. A slice holds its
+-- start and not its end, so a memory is in one slice only.
 create function public.timeline_strip(p_from timestamp default null, p_to timestamp default null, p_slices integer default 96)
 returns jsonb
 language plpgsql stable security invoker set search_path = ''
@@ -83,6 +84,8 @@ begin
     else
       v_found := v_before;
     end if;
+  else
+    return null;
   end if;
   if v_found.key is null then
     return null;
