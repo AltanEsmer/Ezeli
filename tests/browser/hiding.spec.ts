@@ -124,7 +124,7 @@ test('a memory whose only photo is hidden leaves the timeline, and its address i
   expect(after.total).toBe(before.total - 1)
   expect(after.counts.reduce((a, b) => a + b, 0)).toBe(before.counts.reduce((a, b) => a + b, 0) - 1)
   await page.goto('/')
-  await expect(page.getByText(new RegExp(`^\\d+ of ${after.total}$`))).toBeVisible()
+  await expect(page.getByText(new RegExp(`^[\\d,]+ of ${after.total.toLocaleString('en-US')}$`))).toBeVisible()
   expect(await onTimeline()).toEqual([])
   await page.goto(`/m/${july15}`)
   await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
