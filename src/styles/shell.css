@@ -226,3 +226,7 @@
   justify-self: center;
   margin-top: var(--space-2);
 }
+
+/* The muted line of the stage's header: how many memories there are, and since when. */
+.top .line { flex: 0 1 auto; min-width: 0; margin: 0 auto 0 var(--space-4); overflow: hidden; color: var(--mut); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.top .brand:has(+ .line) { margin-right: 0; }

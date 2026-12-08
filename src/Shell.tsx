@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { fadeMs } from './fade.ts'
-import { type Language, getLanguage, setLanguage, subscribeLanguage, t } from './i18n.ts'
+import { type Language, formatCount, formatMonth, getLanguage, language, setLanguage, subscribeLanguage, t } from './i18n.ts'
+import { useStrip } from './memory.ts'
+import { useWide } from './MemoryItem.tsx'
 import { follow, globePath } from './route.ts'
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
@@ -33,6 +35,7 @@ export function Shell(props: {
           <a className="brand" href="/" onClick={follow('/')}>
             Ezeli
           </a>
+          {props.stage && <ArchiveLine />}
           {link('people', '/people', t.people)}
           {link('search', '/search', t.search)}
           {link('globe', globePath, t.globe)}
@@ -59,6 +62,13 @@ export function Shell(props: {
       {menuOpen && <Menu person={person} onClose={closeMenu} onSignOut={props.onSignOut} />}
     </div>
   )
+}
+
+// "1,480 memories since March 2019": on the stage of a wide screen only, as a narrow header has no room.
+function ArchiveLine() {
+  const strip = useStrip()
+  if (!useWide() || !strip) return null
+  return <p className="line">{t.memoryCount(formatCount(language, strip.total))}{t.sinceMonth(formatMonth(language, strip.first.at.slice(0, 7)))}</p>
 }
 
 function Menu(props: { person: Person; onClose: () => void; onSignOut: () => void }) {

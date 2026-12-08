@@ -37,6 +37,14 @@ const en = {
   olderMemory: 'Older memory',
   newerMemory: 'Newer memory',
   moveBetween: 'Move between memories',
+  older: 'Older',
+  newer: 'Newer',
+  timeline: 'Timeline',
+  timelineBars: 'Memories over time',
+  memoryCount: (n: string) => (n === '1' ? '1 memory' : `${n} memories`),
+  ofTotal: (all: string) => `of ${all}`,
+  sinceMonth: (month: string) => ` since ${month}`,
+  nowShowing: (date: string) => `Now showing ${date}`,
   relatedMemories: 'Related memories',
   relatedSameChat: 'Same chat, within 24 hours',
   relatedSamePlace: 'Same recorded place',
@@ -145,6 +153,14 @@ const tr: Labels = {
   olderMemory: 'Daha eski anı',
   newerMemory: 'Daha yeni anı',
   moveBetween: 'Anılar arasında gez',
+  older: 'Eski',
+  newer: 'Yeni',
+  timeline: 'Zaman çizgisi',
+  timelineBars: 'Zamana göre anılar',
+  memoryCount: (n: string) => `${n} anı`,
+  ofTotal: (all: string) => `/ ${all}`,
+  sinceMonth: (month: string) => `, ${month} tarihinden beri`,
+  nowShowing: (date: string) => `Gösterilen anı: ${date}`,
   relatedMemories: 'Bağlantılı anılar',
   relatedSameChat: 'Aynı sohbet, 24 saat içinde',
   relatedSamePlace: 'Kayıtlı yer aynı',
@@ -253,6 +269,8 @@ export function formatDateTime(lang: Language, moment: string | number | Date, z
 export function formatNameParts(lang: Language, names: string[]): { text: string; name: boolean }[] {
   return new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).formatToParts(names).map((part) => ({ text: part.value, name: part.type === 'element' }))
 }
+
+export const formatCount = (lang: Language, n: number) => new Intl.NumberFormat(lang).format(n)
 
 // "July 2023" / "Temmuz 2023" for a month key such as 2023-07; the short form is "Jul" / "Tem".
 export function formatMonth(lang: Language, month: string, short = false): string {

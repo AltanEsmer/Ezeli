@@ -6,25 +6,26 @@ import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
-import { type MemoryDetail, prefetch, useMemory, useNewest } from './memory.ts'
+import { type MemoryDetail, movedTo, open, prefetch, useMemory, useNewest } from './memory.ts'
 import type { Person } from './session.ts'
-import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, navigate, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, viewed } from './route.ts'
+import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
+import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
 const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace', nearby_photos: 'relatedNearbyPhotos' } as const
 
-type Direction = 'older' | 'newer'
-
-// The stage: one memory shown large. The root address shows the newest. The arrows, the keys and the
-// buttons under a phone's page step to the older or the newer memory, replacing the history entry,
-// and the neighbours are fetched ahead so the step shows at once.
+// The stage: one memory shown large, and under it the timeline strip. The root address shows the newest.
+// The arrows, the keys and the strip move to another memory, replacing the history entry, and the
+// neighbours are fetched ahead so a step shows at once.
 export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string; person: Person; onSessionLost: () => void }) {
   const newest = useNewest(memoryKey === undefined)
   const wanted = memoryKey ?? newest.key ?? null
   const { state, reload, relink } = useMemory(wanted)
-  // Set by a step: the memory it goes to and the side it travels towards.
-  const stepping = useRef<{ to: string; direction: Direction } | null>(null)
+  const wide = useWide()
+  const track = useRef<HTMLDivElement>(null)
+  // Set by a step: a memory that goes away takes the focus with it, so it is put on the track.
+  const refocus = useRef(false)
   const ready = state.status === 'ready' ? state : null
   const { before, after } = ready?.memory ?? { before: null, after: null }
 
@@ -33,6 +34,10 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
     viewed(ready.key)
     if (!conversationJump()) window.scrollTo(0, 0)
     prefetch(ready.key, [before, after])
+    if (!refocus.current) return
+    refocus.current = false
+    const now = document.activeElement
+    if (!now || now === document.body || (now as HTMLButtonElement).disabled) track.current?.focus()
   }, [ready?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const lost = state.status === 'gone' || newest.gone
@@ -43,15 +48,15 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
   const step = (direction: Direction) => {
     const to = direction === 'older' ? before : after
     if (!to) return
-    stepping.current = { to, direction }
-    navigate(memoryPath(to), { replace: true })
+    refocus.current = true
+    open(to, { direction })
   }
   const stepKey = useRef(step)
   stepKey.current = step
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target as Element).closest('input, textarea, select, audio, video, [contenteditable]') || document.querySelector('[role="dialog"]')) return
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target as Element).closest('input, textarea, select, audio, video, [contenteditable], [role="slider"]') || document.querySelector('[role="dialog"]')) return
       stepKey.current(event.key === 'ArrowLeft' ? 'older' : 'newer')
     }
     window.addEventListener('keydown', onKey)
@@ -70,22 +75,12 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
     </Notice>
   }
   if (!ready) return <div aria-busy="true" aria-label={t.loading} />
-  const direction = stepping.current?.to === ready.key ? stepping.current.direction : undefined
+  const move = movedTo(ready.key)
   return (
     <div className="stage" aria-busy={wanted !== ready.key}>
-      <Scene key={ready.key} direction={direction} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} />
-      <nav className="steps" aria-label={t.moveBetween}>
-        <div>
-          <button aria-label={t.olderMemory} disabled={!before} onClick={() => step('older')}>
-            <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
-            <span>{t.olderMemory}</span>
-          </button>
-          <button aria-label={t.newerMemory} disabled={!after} onClick={() => step('newer')}>
-            <span>{t.newerMemory}</span>
-            <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
-          </button>
-        </div>
-      </nav>
+      <Scene key={ready.key} move={move} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} />
+      {wide && <Steps before={before} after={after} onStep={step} />}
+      <Strip shown={ready.key} before={before} after={after} onStep={step} track={track} />
     </div>
   )
 }
@@ -118,7 +113,7 @@ function useMore() {
   return { box, more }
 }
 
-function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, relink, direction }: { direction?: Direction; memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; otherMonths: string[]; relink: () => Promise<boolean> }) {
+function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, relink, move }: { move: ReturnType<typeof movedTo>; memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; otherMonths: string[]; relink: () => Promise<boolean> }) {
   const [jump] = useState(conversationJump)
   const wide = useWide()
   const from = cameFrom()
@@ -165,7 +160,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const shapes = { '--ar': `${photo.width}/${photo.height}`, '--arn': photo.width / photo.height, '--arp': shape } as React.CSSProperties
 
   return (
-    <div className={direction ? `scene ${direction}` : 'scene'}>
+    <div className={move?.quick ? 'scene quick' : move?.direction ? `scene ${move.direction}` : 'scene'}>
       <figure className="left">
         <div className="frame">
           <div className="photo" style={shapes}>
