@@ -1,8 +1,8 @@
 import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { formatCount, formatDate, formatMonth, language, monthName, t } from './i18n.ts'
 import { useWide, useWidth } from './MemoryItem.tsx'
-import { type Dot, type Place, type Strip as StripCounts, movedTo, open, seek, setLevel, showLevel, usePlace, useStrip } from './memory.ts'
-import { badLevel, useLevel } from './route.ts'
+import { type Dot, type Place, type Strip as StripCounts, chooseScope, movedTo, open, seek, setLevel, showLevel, usePeople, usePlace, useStrip } from './memory.ts'
+import { badLevel, useLevel, useScope } from './route.ts'
 
 export type Direction = 'older' | 'newer'
 
@@ -45,22 +45,23 @@ const labelAway = (at: string, level: string, n: number) => {
 const PEEK = 'ts-peek'
 type Peek = { dot: Dot; left: number; width: number }
 
-// The timeline strip: bars for how many memories each slice of the stretch on show holds, labels, and
-// a marker at the memory on show. The stretch is all years, a year or a month (the level, in the
-// address). A press or a drag on the track opens the memory nearest that date; with 80 memories or
-// fewer on show each also has a dot. Older, newer and the count are drawn whether or not the counts
+// The timeline strip: bars for how many memories of the scope each slice of the stretch on show holds,
+// labels, and a marker at the memory on show. The scope is everyone or one person (`of`, in the address)
+// and the stretch is all years, a year or a month (the level, in the address). A press or a drag on
+// the track opens the memory nearest that date; with 80 memories or fewer on show each also has a dot. Older, newer and the count are drawn whether or not the counts
 // have come: a phone has no other way to step.
 export function Strip({ shown, busy, before, after, onStep, track, playing, onPlay }: { shown: string; busy: boolean; before: string | null; after: string | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; playing: boolean; onPlay: () => void }) {
   const wide = useWide()
   const level = useLevel()
-  const all = useStrip('', shown)
-  // The track stays, with the focus it may have, while the counts of another level are on their way;
-  // nothing counted for the last level is drawn meanwhile (`stale`).
-  const fresh = useStrip(level, shown)
+  const scope = useScope()
+  const all = useStrip('', shown, scope)
+  // The track stays, with the focus it may have, while the counts of another level or scope are on their
+  // way; nothing counted for the last one is drawn meanwhile (`stale`).
+  const fresh = useStrip(level, shown, scope)
   const last = useRef<{ strip: StripCounts; level: string } | null>(null)
   if (fresh) last.current = { strip: fresh, level }
   const on = last.current
-  const place = usePlace(shown)
+  const place = usePlace(shown, scope)
   const [dragging, setDragging] = useState(false)
   const told = useRef<string | null>(null)
   const [notice, setNotice] = useState('')
@@ -111,13 +112,32 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
     </button>
   )
   const crumbs = level && <Crumbs level={level} onPick={pick} />
+  const whose = <Scope scope={scope} shown={shown} />
   return (
     <section className="ts" aria-label={t.timeline}>
-      <div className="ts-top">{wide ? <>{crumbs}{play}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
+      {!wide && whose}
+      <div className="ts-top">{wide ? <>{whose}{crumbs}{play}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
       {!wide && crumbs}
       {on && <Track strip={on.strip} level={on.level} stale={!fresh} onPick={pick} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
       <p className="ts-live" role="status">{notice}</p>
     </section>
+  )
+}
+
+// Whose memories: Everyone and one button for each person, the chosen one pressed. Wide: in the top
+// row. Narrow: a row of its own that scrolls sideways, with the chosen one kept in view.
+function Scope({ scope, shown }: { scope: string; shown: string }) {
+  const people = usePeople()
+  const row = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const chosen = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (row.current && chosen && (chosen.offsetLeft < row.current.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > row.current.scrollLeft + row.current.clientWidth)) row.current.scrollLeft = chosen.offsetLeft - 16
+  }, [scope, people.length])
+  return (
+    <nav ref={row} className="ts-scope" aria-label={t.scope}>
+      <button aria-pressed={!scope} onClick={() => void chooseScope('', shown)}>{t.everyone}</button>
+      {people.map((person) => <button key={person.id} lang="tr" aria-pressed={person.id === scope} onClick={() => void chooseScope(person.id, shown)}>{person.name}</button>)}
+    </nav>
   )
 }
 

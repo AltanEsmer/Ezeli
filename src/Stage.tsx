@@ -6,9 +6,9 @@ import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
-import { type MemoryDetail, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest } from './memory.ts'
+import { type MemoryDetail, chooseScope, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest, usePerson } from './memory.ts'
 import type { Person } from './session.ts'
-import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, useLevel, viewed } from './route.ts'
+import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useLevel, useScope, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
@@ -16,40 +16,43 @@ import { Pic, Viewer } from './Viewer.tsx'
 const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace', nearby_photos: 'relatedNearbyPhotos' } as const
 
 // The stage: one memory shown large, and under it the timeline strip. The root address shows the newest.
-// The arrows, the keys and the strip move to another memory, replacing the history entry, and the
-// neighbours are fetched ahead so a step shows at once.
+// The arrows, the keys and the strip move to another memory of the scope (everyone, or one person, in
+// the address), replacing the history entry, and the neighbours are fetched ahead so a step shows at once.
 // An old month address (`month`) opens the memory of that month and replaces itself.
 export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?: string; month?: string; person: Person; onSessionLost: () => void }) {
-  const newest = useNewest(memoryKey === undefined && !month)
+  const scope = useScope()
+  const who = usePerson(scope)
+  const newest = useNewest(memoryKey === undefined && !month, scope)
   const level = useLevel()
   const [monthFailed, setMonthFailed] = useState(false)
   const wanted = memoryKey ?? newest.key ?? null
-  const { state, reload, relink } = useMemory(wanted)
+  const { state, reload, relink } = useMemory(wanted, scope)
   const wide = useWide()
   const track = useRef<HTMLDivElement>(null)
   // Set by a step made while something had the focus: a memory that goes away takes the focus with
   // it, so it is put on the track. A step with nothing focused leaves it so.
   const refocus = useRef(false)
   const ready = state.status === 'ready' ? state : null
-  const { before, after } = ready?.memory ?? { before: null, after: null }
+  // The neighbours of a memory that is still in another scope are not stepped to.
+  const { before, after } = ready?.scope === scope ? ready.memory : { before: null, after: null }
 
   useEffect(() => {
     if (!ready) return
     viewed(ready.key)
     if (!conversationJump()) window.scrollTo(0, 0)
-    prefetch(ready.key, [before, after])
+    prefetch(ready.key, [before, after], scope)
     if (!refocus.current) return
     refocus.current = false
     const now = document.activeElement
     if (!now || now === document.body || (now as HTMLButtonElement).disabled) track.current?.focus()
-  }, [ready?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready?.key, ready?.scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => forgetMove, [])
   useEffect(() => {
     if (month) void openMonth(month).then((ok) => setMonthFailed(!ok))
   }, [month])
 
-  const lost = state.status === 'gone' || newest.gone
+  const lost = state.status === 'gone' || newest.gone || who?.status === 'gone'
   useEffect(() => {
     if (lost) onSessionLost()
   }, [lost, onSessionLost])
@@ -95,8 +98,18 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
 
   if (lost || (month && !monthFailed)) return <div aria-busy="true" aria-label={t.loading} />
   if (newest.failed || monthFailed) return <Failed onRetry={newest.failed ? newest.retry : () => { setMonthFailed(false); void openMonth(month!).then((ok) => setMonthFailed(!ok)) }} />
-  if (memoryKey === undefined && newest.key === null) {
-    return <section className="tl-note"><h1>{t.emptyTitle}</h1><p>{t.emptyBody}</p></section>
+  if (who?.status === 'missing') {
+    return <Notice title={t.personMissingTitle} body={t.personMissingBody}>
+      <button className="btn" onClick={() => goBack('/')}>{t.allMemories}</button>
+    </Notice>
+  }
+  // A person with no memory: the way out is Everyone. (Not until the person is known: a missing one says so.)
+  if (memoryKey === undefined && newest.key === null && who?.status !== 'loading') {
+    return <section className="tl-note">
+      <h1>{t.emptyTitle}</h1>
+      <p>{t.emptyBody}</p>
+      {scope && <button className="btn" onClick={() => void chooseScope('')}>{t.everyone}</button>}
+    </section>
   }
   if (state.status === 'failed') return <Failed onRetry={reload} />
   if (state.status === 'missing') {
@@ -147,6 +160,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const [jump] = useState(conversationJump)
   const wide = useWide()
   const level = useLevel()
+  const scope = useScope()
   const from = cameFrom()
   const comments = useComments(memoryKey, onSessionLost)
   const column = useMore()
@@ -208,7 +222,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
           </div>
         </div>
         <figcaption>
-          <span><span lang="tr">{named(photo.by, photo.by_id)}</span>, {formatTime(language, sentAt, memory.timezone)}</span>
+          <span><span lang="tr">{named(photo.by, photo.by_id, memoryKey)}</span>, {formatTime(language, sentAt, memory.timezone)}</span>
           {count > 1 && <span>{selected + 1} / {count}</span>}
         </figcaption>
       </figure>
@@ -224,14 +238,14 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
             <p>{t.photoCount(String(count))}</p>
             <p>
               {beforeNames}
-              {formatNameParts(language, [...senders.keys()]).map((part, i) => (part.name ? <span key={i} lang="tr">{named(part.text, senders.get(part.text)!)}</span> : part.text))}
+              {formatNameParts(language, [...senders.keys()]).map((part, i) => (part.name ? <span key={i} lang="tr">{named(part.text, senders.get(part.text)!, memoryKey)}</span> : part.text))}
               {afterNames}
             </p>
             {otherMonths.length > 0 && <details className="years" onKeyDown={yearMenuKeys} onToggle={(event) => { if (!wide && event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'start' }) }}>
               <summary>{t.otherYears}</summary>
               <div>
                 {otherMonths.map((month) => {
-                  const path = monthPath(month)
+                  const path = monthPath(month) + query(scope)
                   return <a key={month} href={path} onClick={follow(path)}>{month.slice(0, 4)}</a>
                 })}
               </div>
@@ -240,13 +254,13 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
         </header>
         <div ref={column.box} className={column.more ? 'talk more' : 'talk'}>
           <div className="panels">
-            <Talk jump={jump?.kind === 'message' ? jump : undefined} memory={memory} links={links} relink={relink} onPhoto={(index) => (wide ? setSelected(index) : show(index))} />
+            <Talk jump={jump?.kind === 'message' ? jump : undefined} memoryKey={memoryKey} memory={memory} links={links} relink={relink} onPhoto={(index) => (wide ? setSelected(index) : show(index))} />
             <Comments jump={jump?.kind === 'comment' ? jump : undefined} comments={comments} person={person} onSessionLost={onSessionLost} />
             {!!memory.related?.length && <section className="related" aria-labelledby="related-memories">
               <h2 id="related-memories">{t.relatedMemories}</h2>
               {memory.related.map((candidate) => {
                 const path = memoryPath(candidate.key, level)
-                const go = follow(path, { path: memoryPath(memoryKey, level), name: t.relatedMemories })
+                const go = follow(path, { path: memoryPath(memoryKey, level, scope), name: t.relatedMemories })
                 return <a key={candidate.key} href={path} onClick={(event) => { follows(candidate.key); go(event) }}>
                   <span>
                     <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone, 'long')}</time> · <span lang="tr">{candidate.place?.trim() || candidate.chat_name}</span>
@@ -273,7 +287,7 @@ function yearMenuKeys(event: ReactKeyboardEvent<HTMLDetailsElement>) {
   }
 }
 
-function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; memory: MemoryDetail; links: Map<string, string>; relink: () => Promise<boolean>; onPhoto: (index: number) => void }) {
+function Talk({ memory, memoryKey, links, relink, onPhoto, jump }: { jump?: SearchJump; memory: MemoryDetail; memoryKey: string; links: Map<string, string>; relink: () => Promise<boolean>; onPhoto: (index: number) => void }) {
   const photoOf = new Map(memory.photos.map((photo, index) => [photo.message, index]))
   const total = memory.messages.length
   const first = Math.max(0, memory.messages.findIndex((m) => photoOf.has(m.id)))
@@ -292,7 +306,7 @@ function Talk({ memory, links, relink, onPhoto, jump }: { jump?: SearchJump; mem
         <div className="mem-grp" key={group.messages[0]!.id}>
           {group.day && <p className="mem-day" role="heading" aria-level={3}>{formatDate(language, group.day, memory.timezone)}</p>}
           <div className="mem-who">
-            <span role="heading" aria-level={4} lang="tr">{named(group.by, group.messages[0]!.by_id)}</span>
+            <span role="heading" aria-level={4} lang="tr">{named(group.by, group.messages[0]!.by_id, memoryKey)}</span>
             <time dateTime={group.messages[0]!.at}>{formatTime(language, group.messages[0]!.at, memory.timezone)}</time>
           </div>
           {group.messages.map((message) => {
@@ -333,10 +347,11 @@ function Clip({ src, video, relink }: { src: string; video: boolean; relink: () 
   return video ? <video key={attempt} {...props} playsInline /> : <audio key={attempt} {...props} />
 }
 
-function named(name: string, id: string | null) {
+// A name that has a lasting id is a link: it makes that person the scope, and the memory stays when the
+// person is in it. (A modified click opens the address in the browser's own way.)
+function named(name: string, id: string | null, key: string) {
   if (!id) return name
-  const path = personPath(id)
-  return <a className="nm" href={path} onClick={follow(path)}>{name}</a>
+  return <a className="nm" href={memoryPath(key, readLevel(), id)} onClick={(event) => { if (plain(event)) { event.preventDefault(); void chooseScope(id, key) } }}>{name}</a>
 }
 
 type Group = { by: string; day: string | null; messages: MemoryDetail['messages'] }

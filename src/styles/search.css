@@ -1,6 +1,5 @@
 /* The search screen: one large box at the top with the hint under it, then the results, drawn by
-   the timeline's part inside the timeline's frame (timeline.css). No list of years here. */
-.sr .tl { --strip: 0px; --lift: 0px; }
+   the timeline's part inside the timeline's frame (timeline.css). */
 .sr-head { padding: var(--space-5) var(--space-4) var(--space-4); }
 .sr-head h1 { font-size: var(--text-xxl); font-weight: 600; line-height: 1.1; }
 .sr-head input {

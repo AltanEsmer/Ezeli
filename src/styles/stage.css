@@ -8,7 +8,7 @@
   --gap: 88px;
   --st: clamp(16px, 3.4vh, 40px);
   --sb: clamp(12px, 2.6vh, 28px);
-  --ts-h: 164px; /* the timeline strip: 212px on a PC, 196px when the window is under 780px high */
+  --ts-h: 216px; /* the timeline strip: 212px on a PC, 196px when the window is under 780px high; on a phone it holds the scope row */
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);

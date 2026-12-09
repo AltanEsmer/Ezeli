@@ -9,8 +9,14 @@ export const quotePath = '/who-said-it'
 export const globePath = '/globe'
 export const monthPath = (month: string) => `/timeline/${month}`
 // The level of the strip is part of the address: `?in=2024` is a year, `?in=2024-08` a month, and
-// nothing is all years. Anything else reads as nothing.
-export const memoryPath = (key: string, level = '') => `/m/${encodeURIComponent(key)}${level ? `?in=${level}` : ''}`
+// nothing is all years. Anything else reads as nothing. The scope is beside it: `?of=<person id>` is
+// one person, nothing is everyone.
+export const query = (scope = '', level = '') => {
+  const parts = [scope && `of=${encodeURIComponent(scope)}`, level && `in=${level}`].filter(Boolean)
+  return parts.length ? `?${parts.join('&')}` : ''
+}
+export const memoryPath = (key: string, level = '', scope = '') => `/m/${encodeURIComponent(key)}${query(scope, level)}`
+export const rootPath = (scope = '', level = '') => `/${query(scope, level)}`
 const LEVEL = /^[12]\d{3}(?:-(?:0[1-9]|1[0-2]))?$/
 export const readLevel = () => {
   const level = new URLSearchParams(location.search).get('in')
@@ -18,7 +24,15 @@ export const readLevel = () => {
 }
 // An `in` that is not a level at all (a bad value to drop).
 export const badLevel = () => new URLSearchParams(location.search).has('in') && readLevel() === ''
-export const personPath = (id: string) => `/p/${encodeURIComponent(id)}`
+// The scope in the address. The old address of a person (`/p/<id>`) is that person's scope until it is replaced.
+export const readScope = () => {
+  const old = location.pathname.match(/^\/p\/([^/]+)\/?$/)?.[1]
+  try {
+    return old ? decodeURIComponent(old) : new URLSearchParams(location.search).get('of') ?? ''
+  } catch {
+    return old ?? ''
+  }
+}
 
 export function parse(pathname: string): Route {
   if (pathname === quotePath || pathname === quotePath + '/') return { name: 'quote-game' }
@@ -42,10 +56,6 @@ export function parse(pathname: string): Route {
 history.scrollRestoration = 'manual'
 
 const CHANGED = 'ezeli:route'
-let lastWasPop = false
-window.addEventListener('popstate', () => {
-  lastWasPop = true
-})
 // History depth distinguishes in-app navigation from direct links.
 const depth = () => (history.state as { depth?: number } | null)?.depth ?? 0
 
@@ -59,7 +69,6 @@ export const conversationJump = () => conversationJumps.get(history.state?.conve
 
 // `keep` (with replace) keeps the rest of the entry: the same memory under another address.
 export function navigate(path: string, options: { replace?: boolean; keep?: boolean; from?: From; jump?: SearchJump } = {}) {
-  lastWasPop = false
   const from = options.from ?? (options.replace ? cameFrom() : null)
   if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from }, '', path)
   else {
@@ -91,9 +100,10 @@ export function pushLayer() {
 // Discard stale viewer layers after a full reload.
 if ((history.state as { layer?: boolean } | null)?.layer) history.back()
 
-// Leave modified clicks to the browser.
+// A plain click: modified ones are left to the browser.
+export const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 export const follow = (path: string, from?: From, jump?: SearchJump) => (event: MouseEvent) => {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (!plain(event)) return
   event.preventDefault()
   navigate(path, { from, jump })
 }
@@ -102,7 +112,6 @@ export function goBack(fallback: string) {
   if (depth() > 0) history.back()
   else navigate(fallback)
 }
-export const toTimeline = () => goBack('/')
 
 function subscribe(listener: () => void) {
   window.addEventListener('popstate', listener)
@@ -117,6 +126,7 @@ const readGlobeEntry = () => (history.state as { globeEntry?: string } | null)?.
 export const useGlobeEntry = () => useSyncExternalStore(subscribe, readGlobeEntry)
 
 export const useLevel = () => useSyncExternalStore(subscribe, readLevel)
+export const useScope = () => useSyncExternalStore(subscribe, readScope)
 
 const read = () => location.pathname
 export function useRoute(): Route {
@@ -133,9 +143,7 @@ export const viewed = (key: string) => {
 export const opened = (key: string) => {
   openedKey = key
 }
-// Restore the person-list position only on history navigation.
-export function takeReturnKeys(onlyAfterBack = false): string[] {
-  if (onlyAfterBack && !lastWasPop) return []
+export function takeReturnKeys(): string[] {
   const keys = [lastViewed, openedKey].filter((key): key is string => key !== null)
   lastViewed = openedKey = null
   return keys
