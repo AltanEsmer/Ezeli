@@ -8,8 +8,7 @@ import { Stage } from './Stage.tsx'
 import { PhotoImport } from './PhotoImport.tsx'
 import { QuoteGame, type Playthrough } from './QuoteGame.tsx'
 import { Search } from './Search.tsx'
-import { PeoplePage, PersonPage } from './People.tsx'
-import { navigate, useGlobeEntry, useRoute } from './route.ts'
+import { navigate, rootPath, useGlobeEntry, useRoute } from './route.ts'
 import { type Person, useSession } from './session.ts'
 import { Shell } from './Shell.tsx'
 
@@ -41,14 +40,16 @@ function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOu
   const entry = useGlobeEntry()
   const playthrough = useMemo<Playthrough>(() => ({ guesses: new Map(), reveal: null }), [])
   const globeViews = useMemo(() => new Map<string, GlobeView>(), [])
-  // A path the app does not know is the newest memory, and says so in the address bar.
-  const unknown = route.name === 'home' && location.pathname !== '/'
+  // A path the app does not know is the newest memory, and says so in the address bar. The old
+  // addresses of people and of a person are the stage with everyone, or with that person, on show.
+  const old = route.name === 'people' || route.name === 'person'
+  const unknown = (route.name === 'home' && location.pathname !== '/') || old
   useEffect(() => {
-    if (unknown) navigate('/', { replace: true })
+    if (unknown) navigate(route.name === 'person' ? rootPath(route.id) : '/', { replace: true })
   }, [unknown])
-  const stage = route.name === 'home' || route.name === 'memory' || route.name === 'timeline'
-  const place = route.name === 'person' ? 'people' : route.name === 'people' || route.name === 'search' || route.name === 'photo-import' || route.name === 'globe' ? route.name : undefined
-  const screen = route.name === 'person' ? `p/${route.id}` : stage ? 'stage' : route.name
+  const stage = route.name === 'home' || route.name === 'memory' || route.name === 'timeline' || old
+  const place = route.name === 'search' || route.name === 'photo-import' || route.name === 'globe' ? route.name : undefined
+  const screen = stage ? 'stage' : route.name
   return (
     <Shell
       person={person} onSignOut={onSignOut} place={place} screen={screen} stage={stage}
@@ -57,8 +58,6 @@ function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOu
       {stage && <Stage memoryKey={route.name === 'memory' ? route.key : undefined} month={route.name === 'timeline' ? route.month : undefined} person={person} onSessionLost={onSessionLost} />}
       {route.name === 'quote-game' && <QuoteGame playthrough={playthrough} onSessionLost={onSessionLost} />}
       {route.name === 'search' && <Search onSessionLost={onSessionLost} />}
-      {route.name === 'people' && <PeoplePage onSessionLost={onSessionLost} />}
-      {route.name === 'person' && <PersonPage id={route.id} onSessionLost={onSessionLost} />}
       {route.name === 'globe' && (
         <GlobeBoundary key={entry}>
           <Suspense fallback={<div aria-busy="true" aria-label={t.loading} />}>

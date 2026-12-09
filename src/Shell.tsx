@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { fadeMs } from './fade.ts'
 import { type Language, formatCount, formatMonth, getLanguage, language, setLanguage, subscribeLanguage, t } from './i18n.ts'
-import { useStrip } from './memory.ts'
+import { usePerson, useStrip } from './memory.ts'
 import { useWide } from './MemoryItem.tsx'
-import { follow, globePath } from './route.ts'
+import { follow, globePath, rootPath, useScope } from './route.ts'
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
-type Place = 'people' | 'search' | 'photo-import' | 'globe'
+type Place = 'search' | 'photo-import' | 'globe'
 
-// The shell of a signed-in person: the header (the name Ezeli, links to the pages not yet moved onto
-// the stage, and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
+// The shell of a signed-in person: the header (the name Ezeli, which opens the newest memory of the
+// scope, links to the pages not yet moved onto the stage, and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
 export function Shell(props: {
   person: Person
   onSignOut: () => void
@@ -23,6 +23,7 @@ export function Shell(props: {
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   const { person } = props
+  const home = rootPath(useScope())
   const link = (place: Place, path: string, label: string) => (
     <a href={path} aria-current={props.place === place ? 'page' : undefined} onClick={follow(path)}>
       {label}
@@ -32,11 +33,10 @@ export function Shell(props: {
     <div className={props.stage ? 'shell on-stage' : 'shell'}>
       <header className="top">
         <nav aria-label={t.places}>
-          <a className="brand" href="/" onClick={follow('/')}>
+          <a className="brand" href={home} onClick={follow(home)}>
             Ezeli
           </a>
           {props.stage && <ArchiveLine />}
-          {link('people', '/people', t.people)}
           {link('search', '/search', t.search)}
           {link('globe', globePath, t.globe)}
           <a href="/import" aria-label={t.importPhotos} aria-current={props.place === 'photo-import' ? 'page' : undefined} onClick={follow('/import')}>
@@ -64,11 +64,17 @@ export function Shell(props: {
   )
 }
 
-// "1,480 memories since March 2019": on the stage of a wide screen only, as a narrow header has no room.
+// "1,480 memories since March 2019", or for a person "In 212 of 1,480 memories, 38 photos sent": on the
+// stage of a wide screen only, as a narrow header has no room.
 function ArchiveLine() {
-  const strip = useStrip()
-  if (!useWide() || !strip) return null
-  return <p className="line">{t.memoryCount(formatCount(language, strip.total))}{t.sinceMonth(formatMonth(language, strip.first.at.slice(0, 7)))}</p>
+  const scope = useScope()
+  const everyone = useStrip()
+  const mine = useStrip('', undefined, scope)
+  const who = usePerson(scope)
+  const count = (n: number) => formatCount(language, n)
+  if (!useWide() || !everyone) return null
+  if (scope) return who?.status === 'ready' && mine ? <p className="line">{t.inMemories(count(mine.total), count(everyone.total))}, {t.photosSent(count(who.photos))}</p> : null
+  return <p className="line">{t.memoryCount(count(everyone.total))}{t.sinceMonth(formatMonth(language, everyone.first.at.slice(0, 7)))}</p>
 }
 
 function Menu(props: { person: Person; onClose: () => void; onSignOut: () => void }) {

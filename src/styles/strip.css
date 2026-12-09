@@ -1,15 +1,23 @@
 /* The timeline strip along the bottom of the stage (spec 116): bars for how many memories each slice
    of the stretch on show holds, labels (years, months or days), a dot for each memory when there are
-   80 or fewer, and a marker at the memory on show. Wide: a band under both columns. Narrow: fixed at
-   the bottom, with older, the count and newer in its top row, and the way back in a row of its own
-   when looking closer. Docs: docs/design.md. */
-.ts { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 0 var(--pad) 12px; border-top: 1px solid var(--s4); background: var(--bg); }
+   80 or fewer, and a marker at the memory on show. Wide: a band under both columns, the scope buttons
+   (whose memories) first in its top row. Narrow: fixed at the bottom, with the scope buttons in a row
+   of their own, older, the count and newer in the top row, and the way back in a row of its own when
+   looking closer. Docs: docs/design.md. */
+.ts { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--pad) 12px; border-top: 1px solid var(--s4); background: var(--bg); }
 .ts-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 52px; }
 /* Play: a round button, pressed while the memories walk forward. */
 .ts-play { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-inline-start: auto; border-radius: 50%; color: var(--soft); transition: background 0.15s, color 0.15s; }
 .ts-play:hover, .ts-play[aria-pressed='true'] { background: var(--s3); color: var(--text); }
 .ts-play[aria-pressed='true'] { color: var(--accent); }
-.ts-count { margin-inline-start: 12px; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ts-count { flex: none; margin-inline-start: 12px; white-space: nowrap; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* Whose memories: Everyone and a button for each person, the chosen one pressed and outlined in the
+   accent. The row scrolls sideways when the buttons do not fit. */
+.ts-scope { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; margin-inline-end: 16px; overflow-x: auto; scrollbar-width: none; }
+.ts-scope::-webkit-scrollbar { display: none; }
+.ts-scope button { flex: none; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--s2); color: var(--soft); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+.ts-scope button:hover { background: var(--s3); color: var(--text); }
+.ts-scope button[aria-pressed='true'] { background: var(--s4); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent); }
 /* The way back: earlier levels are buttons, the last one is plain text. */
 .ts-crumbs { display: flex; align-items: center; min-width: 0; font-size: var(--text-sm); color: var(--text); }
 .ts-crumbs button { min-height: 32px; padding: 0 8px; margin-inline-start: -8px; border-radius: 8px; color: var(--mut); }
@@ -50,9 +58,12 @@
 .ts-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 899.98px) {
-  /* Looking closer adds a row for the way back; the page's room under the strip grows with it. */
-  .stage.ts-closer { --ts-h: 200px; }
+  /* The scope buttons are a row of their own, and looking closer adds one for the way back; the page's
+     room under the strip grows with them. */
+  .stage.ts-closer { --ts-h: 252px; }
   .ts { position: fixed; inset: auto 0 0; z-index: 4; height: calc(var(--ts-h) + env(safe-area-inset-bottom)); padding: 0 16px calc(8px + env(safe-area-inset-bottom)); }
+  .ts-scope { flex: none; height: 52px; margin: 0; }
+  .ts-scope button { min-height: 44px; padding: 0 18px; border-radius: 22px; }
   .ts-top { height: 56px; }
   .ts-top .steps { flex: 1; }
   .ts-top .steps div { justify-content: space-between; }

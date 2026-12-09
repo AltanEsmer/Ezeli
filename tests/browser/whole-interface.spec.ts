@@ -4,19 +4,17 @@ import { type Page, expect, test } from '@playwright/test'
 import { addPerson, expectNoSidewaysScroll, fruit, openWide, stageDate } from './support.ts'
 
 
-// Visits the screens (the stage, people, a person, search), then the menu. Each screen
+// Visits the screens (the stage, a person's scope, search), then the menu. Each screen
 // is awaited until it shows its content, so a wrong width is measured on the real thing.
 async function visitAll(page: Page, check: () => Promise<void>) {
   await expect(stageDate(page)).toBeVisible()
   await expect(page.getByRole('region', { name: 'Conversation' })).toBeVisible()
   await check()
 
-  await page.goto('/people')
-  await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible()
-  await check()
-
-  await page.getByRole('list', { name: 'People' }).getByRole('link').first().click()
-  await expect(page.getByRole('definition').first()).toBeVisible()
+  // A person's scope, at its old address.
+  await page.goto('/p/limon')
+  await expect(page.getByRole('button', { name: 'Limon', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(stageDate(page)).toBeVisible()
   await check()
 
   await page.goto('/search')

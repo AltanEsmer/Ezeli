@@ -84,6 +84,22 @@ test.describe('on a phone', () => {
     expect(await path(page)).toBe('/search')
   })
 
+  test('a press of Older while the next memory is still on its way is not lost', async ({ page }) => {
+    await openStage(page)
+    await expect(stageDate(page)).toHaveText(NEWEST)
+    await expect(older(page)).toBeEnabled()
+    // Every memory now takes a while to come. The first step is to one fetched ahead; the second
+    // waits for its memory, and the third is pressed during that wait.
+    await page.route(/\/rpc\/memory_detail/, async (route) => {
+      await new Promise((done) => setTimeout(done, 500))
+      await route.continue()
+    })
+    await older(page).click()
+    await older(page).click()
+    await older(page).click()
+    await expect(stageDate(page)).toHaveText('Sunday, January 22, 2023')
+  })
+
   test('a memory with several photos has small ones along the photo; one shows its photo, the photo opens full screen, Back closes it', async ({ page }) => {
     await openStage(page)
     await older(page).click()

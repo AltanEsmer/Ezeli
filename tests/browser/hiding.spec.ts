@@ -112,6 +112,9 @@ test('a memory whose only photo is hidden leaves the timeline, and its address i
   // The timeline pages hold only the memories near the screen, so ask the view for this memory.
   const onTimeline = async () => (await (await request.get(`${apiUrl}/rest/v1/timeline?select=key&key=eq.${july15}`, { headers: { apikey: publishableKey, authorization: `Bearer ${token}` } })).json()) as unknown[]
   const counted = async () => ((await (await request.post(`${apiUrl}/rest/v1/rpc/timeline_strip`, { headers: { apikey: publishableKey, authorization: `Bearer ${token}` } })).json()) as { total: number; counts: number[] })
+  const scoped = async (person: string) => ((await (await request.post(`${apiUrl}/rest/v1/rpc/timeline_strip`, { headers: { apikey: publishableKey, authorization: `Bearer ${token}` }, data: { p_person: person } })).json()) as { total: number })
+  const sender = await scoped('fistik')
+  const writer = await scoped('karpuz')
   const before = await counted()
   expect(await onTimeline()).toHaveLength(1)
   await page.goto(`/m/${july15}`)
@@ -131,6 +134,9 @@ test('a memory whose only photo is hidden leaves the timeline, and its address i
   // The strip counts one memory less, in its total and in its bars.
   const after = await counted()
   expect(after.total).toBe(before.total - 1)
+  // Nor does a person's scope count it, whether they sent the photo or only wrote in it.
+  expect((await scoped('fistik')).total).toBe(sender.total - 1)
+  expect((await scoped('karpuz')).total).toBe(writer.total - 1)
   expect(after.counts.reduce((a, b) => a + b, 0)).toBe(before.counts.reduce((a, b) => a + b, 0) - 1)
   await page.goto('/')
   await expect(page.getByText(total(after.total))).toBeVisible()
