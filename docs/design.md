@@ -10,11 +10,10 @@ All in `src/styles/`. The shell and timeline styles load in order from `src/main
 |---|---|---|
 | `tokens.css` | the tokens below, the base (reset, body, focus, `.btn`, the fade) | anyone adding a token |
 | `shell.css` | the header, the menu, the small pages | the shell only |
-| `memoryitem.css` | a memory on a list and the place of a photo (ticket 53) | the memory on a list |
-| `timeline.css` | the search list's frame: ends and notes (ticket 53) | the search screen |
+| `timeline.css` | the note of an empty or failed stage | the stage |
 | `stage.css` | the stage, the steps and the full-screen photo (ticket 118) | the stage |
 | `comments.css` | the comments under a memory (ticket 55) | the comments |
-| `search.css` | the search screen's header (ticket 57) | the search screen |
+| `jump.css` | the jump box (ticket 125) | the jump box |
 | `globe.css` | the map, controls and photo choices (tickets 73 and 74) | the globe |
 | `quote-game.css` | the quoted line and result links (tickets 88–90) | Who said it? |
 
@@ -60,7 +59,7 @@ Wide is a window of 900 px or more, narrow is less. In CSS it is `@media (min-wi
 
 ## The shell and the header (ticket 118)
 
-One `<header class="top">` with `<nav aria-label="Pages">` and one `<main class="content">` in `src/Shell.tsx`. The header is `--bar-h` high (64px; 72px from 900 px) with a 1px `--s4` line under it. From the left: the name Ezeli (opens the newest memory), then temporary links to the other pages (Search, Globe, Import photos), and at the right the signed-in person's name, which opens the menu (`Menu: <name>`, a sheet under the header, 64px from the right side when wide).
+One `<header class="top">` with `<nav aria-label="Pages">` and one `<main class="content">` in `src/Shell.tsx`. The header is `--bar-h` high (64px; 72px from 900 px) with a 1px `--s4` line under it. From the left: the name Ezeli (opens the newest memory), then the jump box button (a search sign, "Jump to…" and the key hint "/" from 900 px; an icon alone narrow), and temporary links to the other pages (Globe, Import photos), and at the right the signed-in person's name, which opens the menu (`Menu: <name>`, a sheet under the header, 64px from the right side when wide).
 
 - The current place has `aria-current="page"` (accent rule under the link). On the stage no link is current.
 - A screen change is a new `<main>` that fades in (`.fade-in`, 160 ms, `--fade`). Stepping between memories keeps the same `<main>`. With the device set to less motion nothing animates.
@@ -75,34 +74,16 @@ A dialog (`role="dialog"`, `aria-modal`) card of 360px at most, over a dimmed pa
 
 The private page, the bad-link page and the failed page (`.notice`, a `<main>` with no bar): the name Ezeli in muted 18px, a heading (`--text-xxl`), one short paragraph in muted text (36 characters wide at most), all centred in the window, both sizes the same. One `.btn` under it where there is something to do (the failed page: Try again). No card, no decoration. A loading screen is an empty `<main aria-busy>` on the page background.
 
-## A memory on a list (ticket 53)
-
-One part draws a memory wherever a list of memories is shown: `MemoryItem` (`src/MemoryItem.tsx`, styles `memoryitem.css`). The search results use it; they are the one list left (the people pages went with ticket 122). The list's own frame (ends, notes) is `src/Memories.tsx` with `timeline.css`. This list keeps the old tokens and typefaces until its ticket moves it onto the stage.
-
-**A memory (`article`, one link to the memory's address).** Date as a heading (15px, 600), the line of conversation (Newsreader italic, 18px narrow and 21px wide, 2 lines narrow and 4 wide, left out when the memory has no text), "Sent by" with the names, and the counts (13px, muted). The comment count is in the accent and is not there at all when there are none. Names and the line carry `lang="tr"`.
-
-- Narrow: the block of photos, then the words, 38px between memories, about two to a screen. The block has 2px gaps and a 6px corner. One photo: as wide as the block, in its own shape from 1 to 1.6 (wide, never tall). Two: halves, 1.6 to 1. Three: one large on the left (2/3), two stacked. Four or more: two by two, 1.4 to 1; with more than four, the fourth carries "+N" (the photos not shown).
-- Wide: one row, 46px apart. The words in a column of 280px, 40px gap, the photos on the right in a box 224px high, each at its own shape (0.4 to 3), 2px gaps. When all photos nearly fit, the row gives up height to show all, down to 188px. Otherwise as many as fit at 224px, then one more cut to what is left of the row (when at least 96px; when less is left the last photo grows to fill it), so a row is always full, and the last carries "+N". A single photo wider than the row (a narrow window) fills the row, cropped around its centre, instead of running off it. A memory carries at most six photos from the database; "+N" counts from the full count.
-- A photo's place (`Shot`) holds its shape while loading and when failed (muted "Photo could not load"), on `--line`. The photo fades in (`--fade`) once loaded; with less motion it simply shows.
-- The part reads the 900px rule with `matchMedia` (the same query as the CSS), because wide shows a different number of photos, not only a different layout.
-
-**Month headings** (`h2`) are sticky under the header (`--bar-h`). A month split across two loaded pages shows its heading once, with the first page.
-
-
-**Wide frame.** 40px left and right, months at most 1180px wide. Narrow: 16px gutter on each memory and heading.
-
-**Empty and failed** list: a centred heading (24px), one muted sentence, and Try again where it helps (`.tl-note`; search and the stage's notes use the same one).
-
 ## The stage (ticket 118)
 
-`src/Stage.tsx` with `stage.css` (classes `stage`, `scene`, `steps`, `frame`, `photo`, `big`, `set`, `talk`, `panels`, `acts`, `mem-*`, `nm`, `pic`, `gone`, `viewer`). The photo parts (`Pic`, `Viewer`) are in `src/Viewer.tsx`. The root opens the newest memory (`timeline_page` with a limit of 1); `/m/<key>` opens that memory; a missing one shows the missing page. The old memory screen and the home list are gone; the list part (`Memories.tsx`, `MemoryItem.tsx`) stays for search. The month page is gone (ticket 120): the strip looks closer, and the old month address opens the stage.
+`src/Stage.tsx` with `stage.css` (classes `stage`, `scene`, `steps`, `frame`, `photo`, `big`, `set`, `talk`, `panels`, `acts`, `mem-*`, `nm`, `pic`, `gone`, `viewer`). The photo parts (`Pic`, `Viewer`) are in `src/Viewer.tsx`. The root opens the newest memory (`timeline_page` with a limit of 1); `/m/<key>` opens that memory; a missing one shows the missing page. The old memory screen and the home list are gone, and so is the list part that drew a memory on a list (ticket 125); the small photo place (`Shot`) and the helpers it shared are in `src/photos.tsx`. The month page is gone (ticket 120): the strip looks closer, and the old month address opens the stage.
 
 - **Wide (900 px up):** two columns of 1.2 to 0.8 (the right at least 340px), 88px apart, 64px from the sides. The photo is whole, in its own shape, never cropped, inside a 48px padded frame. The right column (`.talk`) scrolls on its own and fades over its last 56px while there is more; it holds a Conversation panel, a Comments panel and the related memories on separate `--s2` panels, and the comment row (`.acts`) is fixed under it.
 - **Narrow:** 64px header, the page scrolls, the photo is edge to edge at the first photo's shape (0.8 to 1.5), the panels follow, and Older and Newer are buttons in the top row of the timeline strip, fixed at the bottom (no arrows beside the photo).
 - **Steps:** the older and newer buttons (`nav` named "Move between memories") are 48px, in the same place for every memory, disabled at the ends. Left and right arrow keys do the same, and do nothing with a modifier held, in a field, on the timeline track, on a voice or video player, inside "Other years", or while a dialog is open. Stepping replaces the history entry (the way back is kept; the code is `open` in `memory.ts`); the full-screen photo is one Back step. The neighbours and their first photos are fetched ahead (`prefetch`), and the memory on show and its two neighbours are kept for five minutes, so the next memory shows without a wait and a step back asks for nothing; a press of Older or Newer made while the next memory is still on its way is kept (one, the last) and made when that memory is on show; the scene slides in from the side of travel in 400 ms (`slide-in`, `side-in`), and with less motion nothing slides.
 - **Photos:** several photos show small versions along the lower edge of the photo (group "Photos", `aria-pressed`); pressing one shows it. Pressing the photo opens the full-screen view with swipe. The caption names the sender of the photo on show with the time and "n / N".
 - The head of the column: the back button (only when a list or the quote game sent the friend), the date as `h1`, the chat's name, then the photo count, "Sent by" names and "Other years".
-- The conversation is plain lines: a heading (level 4) per run of one sender with the time beside it, lines in 16px, links in the accent, no bubbles. Where the day changes a day line (level 3). A video, voice message, document, GIF or media not in the export is a muted italic line. A conversation of more than twelve messages opens on nine (or around the line a search found, which is marked and scrolled into view); buttons above and below open the rest.
+- The conversation is plain lines: a heading (level 4) per run of one sender with the time beside it, lines in 16px, links in the accent, no bubbles. Where the day changes a day line (level 3). A video, voice message, document, GIF or media not in the export is a muted italic line. A conversation of more than twelve messages opens on nine (or around the line the jump box found, which is marked and scrolled into view); buttons above and below open the rest.
 - Names, the chat's name and messages carry `lang="tr"`; a name is a link of 44px (`.nm`) when the person has a lasting id.
 - Comments (`Comments.tsx`, ticket 55) are a panel after the conversation; see "Comments" below.
 - A photo fades in when it has loaded (`Pic`); one that cannot load is a plain box in its shape.
@@ -170,18 +151,20 @@ The popup of the archive assistant and What if (PR 115's two features, which no 
 
 There is no People page and no person's page. A person is a scope button in the strip (see the timeline strip). **A person who is not there** (`?of=` or `/p/` with an id that is not a lasting id of the group) is a `.notice` page (name Ezeli, heading "This person is not here", one paragraph, "All memories"), like the memory-missing page. A person who is in no memory shows the empty note ("No memories yet") with an "Everyone" button.
 
-## Search (ticket 57)
+## The jump box (ticket 125)
 
-`src/Search.tsx` with `search.css` (classes `sr sr-head`; do not reuse). `old.css` is gone: nothing used it after this screen.
+`src/Jump.tsx` with `jump.css`; the popup code it shares with Ask Ezeli is `src/popup.ts` (`usePopup`: the focus, Tab, Escape, the focus back), and its Back step is `pushLayer('jump')` / `showJump` in `src/route.ts`. It replaces the Search page, which is gone with `MemoryItem`, `Memories` and their styles.
 
-- **Top.** The heading "Search" (`h1`, `--text-xxl`), then one large box (`searchbox`, 56px high narrow and 64px wide, text `--text-xl` narrow and `--text-xxl` wide, `--surface` with a `--line` border; the focus border is the accent), then the hint under it in muted text (60 characters wide at most). The same line holds "Searching" while a search runs and "Only the first 8 words were searched." when words were left out. No back link: the bar leads away.
-- **Results.** The timeline's own part and frame (`MemoryItem`, `.tl`, month headings, ends), newest first; no list of years. Narrow: 16px gutter, one block per memory. Wide: the header is 840px at most and lines up with the rows (`--space-6` from the bar), rows as on the timeline.
-- **Nothing found, failed.** `tl-note` (heading, muted sentence, a "Try again" button for a failed search): centred on a phone, left aligned with the box on a PC. A failed next page keeps the results and says so at their end with "Try again".
-- Matching, the 350 ms pause, Enter for short words, paging and coming back to the same results are unchanged.
+- **Opening.** The header button "Jump to…" ("Şuraya git…", `aria-haspopup="dialog"`, `aria-expanded`), a search sign, with the name and the key hint `/` (a `kbd`, `--s3`) from 900 px; narrow it is the sign alone (44px). Also Ctrl or Cmd with K, and the slash when no field has the focus; never over another dialog (the menu, the full-screen photo). Over the popup of Ask Ezeli it first leaves that one; from another page it first goes to the stage. The old address `/search` replaces itself with `/` and opens the box.
+- **Look.** A `dialog` named "Jump to…" on `--s1` with 20px corners, over the dimmed page (`.scrim`). Wide: 640px, centred, 24px under the header, 560px high at most. Narrow: a sheet at the top, 8px from the sides and as high as the window allows. One field (56px, 18px text, `--s3`, accent focus ring) and a close button (44px). Under it a scrolling body: the hint (muted, while the typed words wait for Enter), then groups with small capital titles (muted, 12px): Years, Months, People, Lines and comments. An option is 48px high at least, `--s3` on hover and when chosen with a 3px accent bar at its left. A line shows the writer and the date (muted, 13px) over the words (Newsreader 18px, three lines at most) with the matched words marked as everywhere (`mark`). Years and months carry their count of memories; the names carry `lang="tr"`.
+- **Roles.** The field is a `combobox` (`aria-controls`, `aria-activedescendant`, `aria-autocomplete="list"`); the results are a `listbox` of `option`s in named groups. A line is a link to its memory (an `a` with `role="option"`, out of the Tab order), so a modified click is left to the browser. Up and down move through the options, Enter chooses; Enter with none chosen searches (for words of one or two letters). Escape and the close button close it.
+- **Empty:** the years and the people of the scope on show. **Typed:** the years and months whose label has each word at the start of a word (so "2022" is the year and its months, "march" the Marches), the people by name (same folding as the lines), and the lines and comments the Search page found: word starts, capital letters ignored, Turkish letters folded, searched 350 ms after the last key (Enter for words of one or two letters, signs and emoji), at most the first 8 words with a note when more were typed, 20 at a time with more as the list is scrolled to its end, "Searching", "Nothing found" with a line of advice, and "Could not load" with "Try again" (also for a next page, which keeps the results).
+- **Choosing.** The box leaves through its Back step, then: a line opens its memory at that line in the scope Everyone, the words marked (`open` with a `jump`; a second line of the same memory is a new scene); a person sets the scope (`chooseScope`); a year or month opens the strip at that level (`showLevel`). The history entry of the stage is replaced, as by any step, so Back leaves the stage.
+- **Back.** One history entry (`layer: 'jump'`) shared with nothing else: Back, Escape and the close button leave through it, a reload closes it, Forward opens it again.
 
 ## The whole interface (ticket 58)
 
-Nothing of the first look is left: `old.css`, the two old fonts, paper, tape, tilt and handwriting are gone from the styles, the code and the dependencies; no test finds anything by class name. One browser test (`whole-interface.spec.ts`) visits the screens (the stage, a person's scope, search), the private page and the menu at 390, 900, 1440 and 1920 px and checks none scrolls sideways; a second visits them all with the device set to less motion and checks that nothing animates. The pairs of text and surface in both themes were computed from the tokens (not a browser test) and every one is 4.5 to 1 or more.
+Nothing of the first look is left: `old.css`, the two old fonts, paper, tape, tilt and handwriting are gone from the styles, the code and the dependencies; no test finds anything by class name. One browser test (`whole-interface.spec.ts`) visits the screens (the stage, a person's scope, the old search address with the jump box open), the private page and the menu at 390, 900, 1440 and 1920 px and checks none scrolls sideways; a second visits them all with the device set to less motion and checks that nothing animates. The pairs of text and surface in both themes were computed from the tokens (not a browser test) and every one is 4.5 to 1 or more.
 
 
 ## Globe (tickets 73 and 74)
