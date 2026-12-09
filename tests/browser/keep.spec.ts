@@ -175,8 +175,10 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
       const apart = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
       expect(apart(keep, field)).toBe(true)
       expect(apart(keep, send)).toBe(true)
-      const whatIf = await page.getByText('What if?', { exact: true }).boundingBox()
-      if (whatIf) expect(apart(keep, whatIf)).toBe(true)
+      const whatIf = (await page.getByRole('button', { name: 'What if?' }).boundingBox())!
+      expect(whatIf.height).toBeGreaterThanOrEqual(44)
+      expect(apart(keep, whatIf)).toBe(true)
+      for (const other of [field, send]) expect(apart(whatIf, other)).toBe(true)
       await expectNoSidewaysScroll(page)
     })
 

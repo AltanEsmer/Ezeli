@@ -164,6 +164,8 @@ export const settled = (page: Page) => page.evaluate(async () => { await Promise
 export const keepRow = (page: Page) => page.getByRole('textbox', { name: /^(Add your note|Notunu ekle)$/ }).locator('xpath=..')
 export const keepButton = (page: Page) => keepRow(page).getByRole('button', { name: /^(Keep|Kept|Sakla|Saklandı)$/ })
 export const marks = (page: Page) => strip(page).locator('[data-mark]')
+// The sources of the answer of Ask Ezeli that is on show: a ring on the strip at each date (decoration, `data-source`).
+export const sourceMarks = (page: Page) => strip(page).locator('[data-source]')
 // A kept memory's dot is named with the word "kept" last.
 export const keptDots = (page: Page) => strip(page).getByRole('button', { name: /, (kept|saklandı)$/ })
 // The bars of the strip added up: how many memories they count.

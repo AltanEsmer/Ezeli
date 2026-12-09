@@ -51,7 +51,9 @@ export default defineConfig({
     { name: 'month-timeline', testMatch: 'month-timeline.spec.ts', dependencies: ['quote-visibility'] },
     { name: 'related-memories', testMatch: 'related-memories.spec.ts', dependencies: ['month-timeline'], fullyParallel: false },
     { name: 'memory-years', testMatch: 'memory-years.spec.ts', dependencies: ['related-memories'] },
-    { name: 'archive-ai', testMatch: 'archive-ai.spec.ts', dependencies: ['memory-years'] },
+    // Ask Ezeli: its two chats are imported once, then the spec reads them.
+    { name: 'archive-ai-import', testMatch: 'archive-ai.setup.ts', dependencies: ['memory-years'] },
+    { name: 'archive-ai', testMatch: 'archive-ai.spec.ts', dependencies: ['archive-ai-import'] },
     // It empties the database and imports a made-up archive of its own for looking closer, so only
     // the project that does the same may run after it. One worker, as its tests hide and count memories.
     { name: 'closer-import', testMatch: 'closer.setup.ts', dependencies: ['archive-ai'] },
