@@ -3,17 +3,15 @@ import { formatMonth, language } from './i18n.ts'
 import type { Chunk, MemoryCard } from './memories.ts'
 import { MemoryItem, useNear } from './MemoryItem.tsx'
 
-type Group = { month: string; memories: MemoryCard[]; heading: boolean }
+type Group = { month: string; memories: MemoryCard[] }
 
-export function groupRows(chunks: Chunk[], headings: boolean) {
-  let previous: string | null = null
+export function groupRows(chunks: Chunk[]) {
   return chunks.map((chunk) => {
     const groups: Group[] = []
     for (const memory of chunk.memories) {
       const last = groups.at(-1)
       if (last?.month === memory.month) last.memories.push(memory)
-      else groups.push({ month: memory.month, memories: [memory], heading: headings && memory.month !== previous })
-      previous = memory.month
+      else groups.push({ month: memory.month, memories: [memory] })
     }
     return { chunk, groups }
   })
@@ -39,12 +37,7 @@ export const ChunkView = memo(function ChunkView({ chunk, groups, heights, lang 
     <div ref={box} className="tl-chunk" data-chunk={chunk.id} style={near ? undefined : { height: heights.get(chunk.id) }}>
       {near &&
         groups.map((group) => (
-          <section key={group.memories[0]!.id} data-month={group.month} aria-label={group.heading ? undefined : formatMonth(language, group.month)}>
-            {group.heading && (
-              <h2 className="tl-head" tabIndex={-1}>
-                {formatMonth(language, group.month)}
-              </h2>
-            )}
+          <section key={group.memories[0]!.id} data-month={group.month} aria-label={formatMonth(language, group.month)}>
             {group.memories.map((memory) => (
               <MemoryItem key={memory.id} memory={memory} lang={lang} />
             ))}

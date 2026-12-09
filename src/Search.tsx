@@ -202,7 +202,7 @@ function Results(props: { chunks: Chunk[]; more: boolean; busy: boolean; failed:
   useEffect(() => {
     if (near && more && !busy && !failed) onMore()
   }, [near, more, busy, failed, props.chunks.length, onMore])
-  const rows = useMemo(() => groupRows(props.chunks, false), [props.chunks])
+  const rows = useMemo(() => groupRows(props.chunks), [props.chunks])
   return (
     <>
       {rows.map(({ chunk, groups }) => (

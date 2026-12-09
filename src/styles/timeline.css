@@ -1,16 +1,8 @@
-/* The frame of the search results: the month headings, the end of the list and the notes. The memories
+/* The frame of the search results: the end of the list and the notes. The memories
    in it are drawn by memoryitem.css. */
 .tl { position: relative; padding-bottom: var(--space-6); overflow-anchor: none; }
 /* A page of memories. Far from the screen it is an empty box of the same height. */
 .tl-chunk { display: flow-root; }
-
-/* A month heading stays in view while its month scrolls, under the top bar. */
-.tl-head {
-  position: sticky; top: var(--bar-h); z-index: 3;
-  padding: 14px var(--space-4) 10px; font-size: var(--text-md); font-weight: 600;
-  background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px);
-  scroll-margin-top: var(--bar-h);
-}
 
 /* What is said at the end of the list, while the next page loads or when it failed. */
 .tl-end, .tl-end > [role='alert'] { display: grid; justify-items: center; gap: var(--space-3); text-align: center; }
@@ -25,5 +17,4 @@
 @media (min-width: 900px) {
   .tl { padding: 0 var(--space-6) var(--space-7); }
   .tl-chunk > section { max-width: 1180px; }
-  .tl-head { padding: 22px 0 16px; font-size: 17px; }
 }
