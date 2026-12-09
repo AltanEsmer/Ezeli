@@ -63,16 +63,14 @@ const afterMonth = (month: string): Cursor => {
 }
 
 // One page, in the order of the screen (newest first). Null when the request failed.
-async function fetchPage(person: string | null, newer: boolean, from: Cursor | null, inclusive = false, month?: string): Promise<MemoryCard[] | null> {
+async function fetchPage(person: string | null, newer: boolean, from: Cursor | null, inclusive = false): Promise<MemoryCard[] | null> {
   const found = await supabase.rpc('timeline_page', { p_newer: newer, p_at: from?.at ?? null, p_key: from?.key ?? null, p_limit: PAGE, p_inclusive: inclusive, p_person: person })
   if (found.error) return null
   const rows = found.data as MemoryCard[]
-  // Rows outside the scope shorten the last page, so the timeline stops there.
-  const scoped = month ? rows.filter((row) => row.month === month) : rows
-  return newer ? scoped.reverse() : scoped
+  return newer ? rows.reverse() : rows
 }
 
-export function useTimeline(onSessionLost: () => void, person: string | null = null, month?: string) {
+export function useTimeline(onSessionLost: () => void, person: string | null = null) {
   const [timeline, setTimeline] = useState<Timeline>({ status: 'loading' })
   // The memory the friend came back from: the timeline opens around it, wherever it is.
   const [comeBack] = useState(() => takeReturnKeys(person !== null))
@@ -118,9 +116,9 @@ export function useTimeline(onSessionLost: () => void, person: string | null = n
       } else if (target) from = afterMonth(target.month)
 
       const [older, newer, months] = await Promise.all([
-        fetchPage(person, false, from, inclusive, month),
-        from && !month ? fetchPage(person, true, from) : Promise.resolve([] as MemoryCard[]),
-        first && !month ? supabase.rpc('person_months', { p_person: person }) : Promise.resolve(null),
+        fetchPage(person, false, from, inclusive),
+        from ? fetchPage(person, true, from) : Promise.resolve([] as MemoryCard[]),
+        first ? supabase.rpc('person_months', { p_person: person }) : Promise.resolve(null),
       ])
       if (mine !== generation.current) return
       if (!older || !newer || months?.error) return fail()
@@ -142,13 +140,13 @@ export function useTimeline(onSessionLost: () => void, person: string | null = n
       running.current = false
       commit({ busy: null, kind: 'open', target })
     },
-    [commit, sessionEnded, person, month],
+    [commit, sessionEnded, person],
   )
 
   const reload = useCallback(() => {
     setTimeline({ status: 'loading' })
-    void open(month ? { month } : comeBack[0] ? { key: comeBack[0] } : null, true, comeBack.slice(1))
-  }, [open, comeBack, month])
+    void open(comeBack[0] ? { key: comeBack[0] } : null, true, comeBack.slice(1))
+  }, [open, comeBack])
   useEffect(reload, [reload])
 
   // One more page at an end of what is held: older below, newer above.
@@ -160,7 +158,7 @@ export function useTimeline(onSessionLost: () => void, person: string | null = n
       running.current = true
       commit({ busy: end })
       const edge = end === 'older' ? held.chunks.at(-1)!.memories.at(-1)! : held.chunks[0]!.memories[0]!
-      const page = await fetchPage(person, end === 'newer', cursorOf(edge), false, month)
+      const page = await fetchPage(person, end === 'newer', cursorOf(edge), false)
       if (mine !== generation.current) return
       running.current = false
       if (!page) return commit({ busy: null, failed: end })
@@ -174,7 +172,7 @@ export function useTimeline(onSessionLost: () => void, person: string | null = n
       }
       commit({ busy: null, kind: end, id: chunk.id })
     },
-    [commit, sessionEnded, person, month],
+    [commit, sessionEnded, person],
   )
 
   const retry = useCallback(() => {

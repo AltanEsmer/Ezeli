@@ -41,6 +41,8 @@ const en = {
   newer: 'Newer',
   timeline: 'Timeline',
   timelineBars: 'Memories over time',
+  timelineLevel: 'Timeline level',
+  allYears: 'All years',
   memoryCount: (n: string) => (n === '1' ? '1 memory' : `${n} memories`),
   ofTotal: (all: string) => `of ${all}`,
   sinceMonth: (month: string) => ` since ${month}`,
@@ -157,6 +159,8 @@ const tr: Labels = {
   newer: 'Yeni',
   timeline: 'Zaman çizgisi',
   timelineBars: 'Zamana göre anılar',
+  timelineLevel: 'Zaman çizgisi düzeyi',
+  allYears: 'Tüm yıllar',
   memoryCount: (n: string) => `${n} anı`,
   ofTotal: (all: string) => `/ ${all}`,
   sinceMonth: (month: string) => `, ${month} tarihinden beri`,
@@ -271,6 +275,9 @@ export function formatNameParts(lang: Language, names: string[]): { text: string
 }
 
 export const formatCount = (lang: Language, n: number) => new Intl.NumberFormat(lang).format(n)
+
+// "July" / "Temmuz" for a month key such as 2023-07, with no year.
+export const monthName = (lang: Language, month: string) => new Intl.DateTimeFormat(lang, { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00Z`))
 
 // "July 2023" / "Temmuz 2023" for a month key such as 2023-07; the short form is "Jul" / "Tem".
 export function formatMonth(lang: Language, month: string, short = false): string {

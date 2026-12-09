@@ -8,7 +8,16 @@ export type Route = { name: 'home' } | { name: 'timeline'; month: string } | { n
 export const quotePath = '/who-said-it'
 export const globePath = '/globe'
 export const monthPath = (month: string) => `/timeline/${month}`
-export const memoryPath = (key: string) => `/m/${encodeURIComponent(key)}`
+// The level of the strip is part of the address: `?in=2024` is a year, `?in=2024-08` a month, and
+// nothing is all years. Anything else reads as nothing.
+export const memoryPath = (key: string, level = '') => `/m/${encodeURIComponent(key)}${level ? `?in=${level}` : ''}`
+const LEVEL = /^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/
+export const readLevel = () => {
+  const level = new URLSearchParams(location.search).get('in')
+  return level !== null && LEVEL.test(level) ? level : ''
+}
+// An `in` that is not a level at all (a bad value to drop).
+export const badLevel = () => new URLSearchParams(location.search).has('in') && readLevel() === ''
 export const personPath = (id: string) => `/p/${encodeURIComponent(id)}`
 
 export function parse(pathname: string): Route {
@@ -105,6 +114,8 @@ function subscribe(listener: () => void) {
 
 const readGlobeEntry = () => (history.state as { globeEntry?: string } | null)?.globeEntry ?? ''
 export const useGlobeEntry = () => useSyncExternalStore(subscribe, readGlobeEntry)
+
+export const useLevel = () => useSyncExternalStore(subscribe, readLevel)
 
 const read = () => location.pathname
 export function useRoute(): Route {

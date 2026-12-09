@@ -154,7 +154,7 @@ export const useWide = () =>
     () => wideQuery?.matches ?? false,
   )
 
-function useWidth(element: HTMLElement | null): number {
+export function useWidth(element: HTMLElement | null): number {
   const [width, setWidth] = useState(0)
   useEffect(() => {
     if (!element) return setWidth(0)

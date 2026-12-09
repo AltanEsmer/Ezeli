@@ -6,9 +6,9 @@ import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
-import { type MemoryDetail, forgetMove, movedTo, open, prefetch, useMemory, useNewest } from './memory.ts'
+import { type MemoryDetail, forgetMove, movedTo, open, openMonth, prefetch, useMemory, useNewest } from './memory.ts'
 import type { Person } from './session.ts'
-import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, viewed } from './route.ts'
+import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, useLevel, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
@@ -18,8 +18,11 @@ const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePla
 // The stage: one memory shown large, and under it the timeline strip. The root address shows the newest.
 // The arrows, the keys and the strip move to another memory, replacing the history entry, and the
 // neighbours are fetched ahead so a step shows at once.
-export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string; person: Person; onSessionLost: () => void }) {
-  const newest = useNewest(memoryKey === undefined)
+// An old month address (`month`) opens the memory of that month and replaces itself.
+export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?: string; month?: string; person: Person; onSessionLost: () => void }) {
+  const newest = useNewest(memoryKey === undefined && !month)
+  const level = useLevel()
+  const [monthFailed, setMonthFailed] = useState(false)
   const wanted = memoryKey ?? newest.key ?? null
   const { state, reload, relink } = useMemory(wanted)
   const wide = useWide()
@@ -42,6 +45,9 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
   }, [ready?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => forgetMove, [])
+  useEffect(() => {
+    if (month) void openMonth(month).then((ok) => setMonthFailed(!ok))
+  }, [month])
 
   const lost = state.status === 'gone' || newest.gone
   useEffect(() => {
@@ -66,8 +72,8 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (lost) return <div aria-busy="true" aria-label={t.loading} />
-  if (newest.failed) return <Failed onRetry={newest.retry} />
+  if (lost || (month && !monthFailed)) return <div aria-busy="true" aria-label={t.loading} />
+  if (newest.failed || monthFailed) return <Failed onRetry={newest.failed ? newest.retry : () => { setMonthFailed(false); void openMonth(month!).then((ok) => setMonthFailed(!ok)) }} />
   if (memoryKey === undefined && newest.key === null) {
     return <section className="tl-note"><h1>{t.emptyTitle}</h1><p>{t.emptyBody}</p></section>
   }
@@ -80,10 +86,10 @@ export function Stage({ memoryKey, person, onSessionLost }: { memoryKey?: string
   if (!ready) return <div aria-busy="true" aria-label={t.loading} />
   const move = movedTo(ready.key)
   return (
-    <div className="stage" aria-busy={wanted !== ready.key}>
+    <div className={level ? 'stage ts-closer' : 'stage'} aria-busy={wanted !== ready.key}>
       <Scene key={ready.key} move={move} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} />
       {wide && <Steps before={before} after={after} onStep={step} />}
-      <Strip shown={ready.key} before={before} after={after} onStep={step} track={track} />
+      <Strip shown={ready.key} busy={wanted !== ready.key} before={before} after={after} onStep={step} track={track} />
     </div>
   )
 }
@@ -199,7 +205,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
               {formatNameParts(language, [...senders.keys()]).map((part, i) => (part.name ? <span key={i} lang="tr">{named(part.text, senders.get(part.text)!)}</span> : part.text))}
               {afterNames}
             </p>
-            {otherMonths.length > 0 && <details className="years" onKeyDown={yearMenuKeys}>
+            {otherMonths.length > 0 && <details className="years" onKeyDown={yearMenuKeys} onToggle={(event) => { if (!wide && event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'start' }) }}>
               <summary>{t.otherYears}</summary>
               <div>
                 {otherMonths.map((month) => {

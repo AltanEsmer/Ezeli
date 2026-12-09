@@ -1,7 +1,8 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
-import { formatCount, formatDate, language, t } from './i18n.ts'
-import { useWide } from './MemoryItem.tsx'
-import { type Place, type Strip as StripCounts, openYear, seek, usePlace, useStrip } from './memory.ts'
+import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { formatCount, formatDate, formatMonth, language, monthName, t } from './i18n.ts'
+import { useWide, useWidth } from './MemoryItem.tsx'
+import { type Dot, type Place, type Strip as StripCounts, movedTo, open, seek, setLevel, showLevel, usePlace, useStrip } from './memory.ts'
+import { badLevel, useLevel } from './route.ts'
 
 export type Direction = 'older' | 'newer'
 
@@ -29,24 +30,42 @@ export function Steps({ before, after, onStep, children }: { before: string | nu
 // The clock times of the database are shown as they are, whatever zone the reader is in.
 const time = (at: string) => Date.parse(`${at}Z`)
 const dateOf = (at: string) => formatDate(language, `${at}Z`, 'UTC')
-const aYearFrom = (at: string, years: number) => {
+// One label away: a year at all years, a month in a year, a day in a month.
+const labelAway = (at: string, level: string, n: number) => {
   const moment = new Date(time(at))
-  moment.setUTCFullYear(moment.getUTCFullYear() + years)
+  if (!level) moment.setUTCFullYear(moment.getUTCFullYear() + n)
+  else if (level.length === 4) moment.setUTCMonth(moment.getUTCMonth() + n)
+  else moment.setUTCDate(moment.getUTCDate() + n)
   return moment.toISOString().slice(0, 19)
 }
+const PEEK = 'ts-peek'
+type Peek = { dot: Dot; left: number; width: number }
 
-// The timeline strip: bars for how many memories each slice of the archive holds, year labels, and a
-// marker at the memory on show. A press or a drag on the track opens the memory nearest that date.
-// Older, newer and the count are drawn whether or not the counts have come: a phone has no other way
-// to step.
-export function Strip({ shown, before, after, onStep, track }: { shown: string; before: string | null; after: string | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null> }) {
+// The timeline strip: bars for how many memories each slice of the stretch on show holds, labels, and
+// a marker at the memory on show. The stretch is all years, a year or a month (the level, in the
+// address). A press or a drag on the track opens the memory nearest that date; with 80 memories or
+// fewer on show each also has a dot. Older, newer and the count are drawn whether or not the counts
+// have come: a phone has no other way to step.
+export function Strip({ shown, busy, before, after, onStep, track }: { shown: string; busy: boolean; before: string | null; after: string | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null> }) {
   const wide = useWide()
-  const strip = useStrip()
+  const level = useLevel()
+  const all = useStrip('', shown)
+  const strip = useStrip(level, shown)
   const place = usePlace(shown)
   const [dragging, setDragging] = useState(false)
   const told = useRef<string | null>(null)
   const [notice, setNotice] = useState('')
-  const count = place && strip ? `${formatCount(language, place.position)} ${t.ofTotal(formatCount(language, strip.total))}` : ''
+  const count = place && all ? `${formatCount(language, place.position)} ${t.ofTotal(formatCount(language, all.total))}` : ''
+
+  // A level that is not a year or a month goes. So does one that does not hold the memory, unless a
+  // step or a key just left its stretch: then the strip follows the memory to the next one.
+  // (Not while the next memory loads: the one on show is still the last one.)
+  useEffect(() => {
+    if (busy) return
+    if (badLevel()) return setLevel('')
+    if (!level || !place || place.key !== shown || place.at.startsWith(level)) return
+    setLevel(movedTo(shown) ? place.at.slice(0, level.length) : '')
+  }, [level, place, shown, busy])
 
   // A screen reader hears the date and the count when the memory changes: not on the first load, and
   // after a drag or a run of steps only the last (the notice waits until the memory has stayed for
@@ -63,26 +82,40 @@ export function Strip({ shown, before, after, onStep, track }: { shown: string; 
   }, [place?.key, dragging]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const counted = <p className="ts-count">{count}</p>
+  const crumbs = level && <Crumbs level={level} place={place} />
   return (
     <section className="ts" aria-label={t.timeline}>
-      <div className="ts-top">{wide ? counted : <Steps before={before} after={after} onStep={onStep}>{counted}</Steps>}</div>
-      {strip && <Track strip={strip} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
+      <div className="ts-top">{wide ? <>{crumbs}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{counted}</Steps>}</div>
+      {!wide && crumbs}
+      {strip && <Track strip={strip} level={level} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
       <p className="ts-live" role="status">{notice}</p>
     </section>
   )
 }
 
-function Track({ strip, place, onStep, track, dragging, setDragging }: { strip: StripCounts; place: Place | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; dragging: boolean; setDragging: (dragging: boolean) => void }) {
+// The way back: each earlier level is a button, the last one is plain text.
+function Crumbs({ level, place }: { level: string; place: Place | null }) {
+  const parts = [{ level: '', name: t.allYears }, { level: level.slice(0, 4), name: level.slice(0, 4) }, ...(level.length === 7 ? [{ level, name: monthName(language, level) }] : [])]
+  return (
+    <nav className="ts-crumbs" aria-label={t.timelineLevel}>
+      {parts.map((part, i) => i === parts.length - 1
+        ? <span key={part.level} aria-current="location">{part.name}</span>
+        : <Fragment key={part.level}><button onClick={() => void showLevel(part.level, place)}>{part.name}</button><span aria-hidden="true">/</span></Fragment>)}
+    </nav>
+  )
+}
+
+function Track({ strip, level, shown, place, onStep, track, dragging, setDragging }: { strip: StripCounts; level: string; shown: string; place: Place | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; dragging: boolean; setDragging: (dragging: boolean) => void }) {
   // Where a finger went down, until it moves sideways or lifts: it may be scrolling the page instead.
   const finger = useRef<number | null>(null)
+  const [peek, setPeek] = useState<Peek | null>(null)
   const from = time(strip.from)
   const span = time(strip.to) - from
   const along = (at: string) => Math.min(1, Math.max(0, (time(at) - from) / span))
   const slices = strip.counts.length
-  const most = Math.max(...strip.counts)
-  const mark = place && along(place.at)
+  const most = Math.max(...strip.counts, 1)
+  const mark = place && place.at.startsWith(level) ? along(place.at) : null
   const near = (i: number) => (mark === null ? 0 : Math.max(0, 1 - Math.abs(i - Math.floor(mark * slices)) / 8) * 100)
-  const years = Object.entries(strip.years)
   const pointer = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     const fraction = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
@@ -90,21 +123,37 @@ function Track({ strip, place, onStep, track, dragging, setDragging }: { strip: 
   }
   const keys = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    // A year away is the memory nearest that date; when that is the one on show, it is one step.
-    const year = (years: number) => place && void seek(aYearFrom(place.at, years), false, place, () => onStep(years < 0 ? 'older' : 'newer'))
+    // A label away is the memory nearest that date in the whole archive (the strip follows it);
+    // when that is the one on show, it is one step.
+    const label = (n: number) => place && void seek(labelAway(place.at, level, n), false, place, '', () => onStep(n < 0 ? 'older' : 'newer'))
     if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') onStep('older')
     else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') onStep('newer')
-    else if (event.key === 'Home') void seek(strip.first.at, false, place)
-    else if (event.key === 'End') void seek(strip.last.at, false, place)
-    else if (event.key === 'PageUp') year(-1)
-    else if (event.key === 'PageDown') year(1)
+    else if (event.key === 'Home') void seek(strip.first.at, false, place, level)
+    else if (event.key === 'End') void seek(strip.last.at, false, place, level)
+    else if (event.key === 'PageUp') label(-1)
+    else if (event.key === 'PageDown') label(1)
     else return
     event.preventDefault()
   }
 
+  // The preview of a dot, kept inside the window whatever side the dot is on.
+  const show = (dot: Dot, element: HTMLElement) => {
+    const box = element.getBoundingClientRect()
+    const edge = element.closest('.ts')!.getBoundingClientRect()
+    const width = Math.min(240, innerWidth - 16)
+    setPeek({ dot, width, left: Math.min(Math.max(box.left + box.width / 2 - width / 2, 8), innerWidth - width - 8) - edge.left })
+  }
+  useEffect(() => {
+    setPeek(null)
+    const escape = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && setPeek(null)
+    addEventListener('keydown', escape)
+    return () => removeEventListener('keydown', escape)
+  }, [level])
+  const link = peek?.dot.photo ? strip.links?.get(peek.dot.photo) : undefined
+
   return (
     <>
-      <div className="ts-plot">
+      <div className={strip.memories ? 'ts-plot ts-dots' : 'ts-plot'} style={{ '--n': strip.memories?.length } as CSSProperties}>
         <div className="ts-bars" role="img" aria-label={t.timelineBars}>
           {strip.counts.map((n, i) => <i key={i} data-count={n} style={{ '--h': n / most, '--i': i, '--near': near(i) } as CSSProperties} />)}
         </div>
@@ -116,7 +165,7 @@ function Track({ strip, place, onStep, track, dragging, setDragging }: { strip: 
             event.currentTarget.setPointerCapture(event.pointerId)
             if (event.pointerType === 'touch') return void (finger.current = event.clientX)
             setDragging(true)
-            void seek(pointer(event), false, place)
+            void seek(pointer(event), false, place, level)
           }}
           onPointerMove={(event) => {
             if (finger.current !== null) {
@@ -124,10 +173,10 @@ function Track({ strip, place, onStep, track, dragging, setDragging }: { strip: 
               finger.current = null
               setDragging(true)
             } else if (!dragging) return
-            void seek(pointer(event), true, place)
+            void seek(pointer(event), true, place, level)
           }}
           onPointerUp={(event) => {
-            if (finger.current !== null) void seek(pointer(event), false, place)
+            if (finger.current !== null) void seek(pointer(event), false, place, level)
             finger.current = null
             setDragging(false)
           }}
@@ -138,15 +187,71 @@ function Track({ strip, place, onStep, track, dragging, setDragging }: { strip: 
         >
           {mark !== null && <i className="ts-mark" style={{ left: `${mark * 100}%` }} />}
         </div>
-      </div>
-      {/* Each year's button is as wide as its stretch of the track, so two never overlap. */}
-      <div className="ts-years">
-        {years.map(([year, n], i) => (
-          <button key={year} style={{ flexGrow: (years[i + 1] ? along(`${years[i + 1]![0]}-01-01T00:00:00`) : 1) - (i ? along(`${year}-01-01T00:00:00`) : 0) }} aria-label={`${year}, ${t.memoryCount(formatCount(language, n))}`} onClick={() => void openYear(year, place)}>
-            <span>{year}</span>
-          </button>
+        {/* A dot lies above the track at its date. Dots at one place lie on each other; Tab reaches each. */}
+        {strip.memories?.map((dot) => (
+          <button
+            key={dot.key} className="ts-dot" style={{ left: `${along(dot.at) * 100}%` }} aria-current={dot.key === shown ? 'true' : undefined}
+            aria-label={[dateOf(dot.at), dot.line].filter(Boolean).join(', ')} aria-describedby={peek?.dot.key === dot.key ? PEEK : undefined}
+            onClick={() => dot.key !== shown && open(dot.key, { direction: place && dot.at < place.at ? 'older' : 'newer' })}
+            onPointerEnter={(event) => event.pointerType !== 'touch' && show(dot, event.currentTarget)} onPointerLeave={() => setPeek(null)}
+            onFocus={(event) => event.currentTarget.matches(':focus-visible') && show(dot, event.currentTarget)} onBlur={() => setPeek(null)}
+          />
         ))}
       </div>
+      <Labels strip={strip} level={level} along={along} place={place} />
+      {peek && (
+        <div id={PEEK} role="tooltip" className="ts-peek" style={{ left: peek.left, width: peek.width }}>
+          {link && <img src={link} alt="" />}
+          <div>
+            <p>{dateOf(peek.dot.at)}</p>
+            {peek.dot.place && <p className="ts-where" lang="tr">{peek.dot.place}</p>}
+            {peek.dot.line && <p className="ts-line" dir="auto" lang="tr">{peek.dot.line}</p>}
+          </div>
+        </div>
+      )}
     </>
+  )
+}
+
+// A label for a stretch of the track: a year (all years), a month (a year) or a day (a month). `open` is
+// the level it leads to; a day leads nowhere and is plain text.
+type Label = { id: string; at: string; text: string; name?: string; open?: string; n?: number }
+
+function labelsOf(level: string, strip: StripCounts): Label[] {
+  const named = (text: string, n: number) => `${text}, ${t.memoryCount(formatCount(language, n))}`
+  const two = (n: number) => String(n).padStart(2, '0')
+  if (!level) return Object.entries(strip.years).map(([year, n]) => ({ id: year, at: `${year}-01-01T00:00:00`, text: year, name: named(year, n), open: year, n }))
+  if (level.length === 7) return strip.counts.map((_, i) => ({ id: String(i + 1), at: `${level}-${two(i + 1)}T00:00:00`, text: String(i + 1) }))
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = `${level}-${two(i + 1)}`
+    const n = strip.months[month] ?? 0
+    return { id: month, at: `${month}-01T00:00:00`, text: formatMonth(language, month, true), name: named(formatMonth(language, month), n), open: month, n }
+  })
+}
+
+// Each label is as wide as its stretch of the track, so two never overlap. A number shows only when
+// it fits before the end of the track and clear of the last one shown: on a phone with many years, or
+// with a month of days, only some show their number.
+function Labels({ strip, level, along, place }: { strip: StripCounts; level: string; along: (at: string) => number; place: Place | null }) {
+  const wide = useWide()
+  const [box, setBox] = useState<HTMLElement | null>(null)
+  const width = useWidth(box)
+  const items = labelsOf(level, strip)
+  const [text, gap] = !level ? [28, 30] : level.length === 4 ? [24, 26] : [16, wide ? 24 : 56]
+  let next = 0
+  return (
+    <div ref={setBox} className={level.length === 7 ? 'ts-labels ts-days' : 'ts-labels'}>
+      {items.map((item, i) => {
+        const start = i ? along(item.at) : 0
+        const x = start * width
+        const quiet = x < next || x + text > width + 1
+        if (!quiet) next = x + gap
+        const label = <span>{item.text}</span>
+        const grow = { flexGrow: (items[i + 1] ? along(items[i + 1]!.at) : 1) - start }
+        return item.open === undefined
+          ? <p key={item.id} style={grow} data-quiet={quiet || undefined}>{label}</p>
+          : <button key={item.id} style={grow} data-quiet={quiet || undefined} disabled={item.n === 0} aria-label={item.name} onClick={() => void showLevel(item.open!, place)}>{label}</button>
+      })}
+    </div>
   )
 }
