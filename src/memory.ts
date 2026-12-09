@@ -313,7 +313,7 @@ export function usePerson(scope: string): Who | null {
 // the saves go one after another for each memory (`writing`), so the last press is what ends up stored.
 // A save that fails puts the choice back, and `keepFailed` names the memory so the stage can say so.
 const wished = new Map<string, boolean>()
-const writing = new Set<string>()
+const writing = new Map<string, Promise<void>>()
 const memoryIds = new Map<string, string>()
 let keepFailed: string | null = null
 
@@ -343,14 +343,13 @@ function markKept(key: string, at: string, on: boolean) {
 }
 const time = (at: string) => Date.parse(`${at}Z`)
 
-// After a keep is saved, counts made for another scope are asked for again the next time they are
-// shown (their dots and marks may be out of date), and so is everything about the Kept scope: now,
-// when it is the one on show.
+// After a keep is saved, every count is asked for again, as its dots and marks may be out of date (a
+// scope chosen while the save was on its way, or an answer that was read before it): the ones on show
+// now, the others the next time they are shown. So is everything about the Kept scope.
 function recount() {
-  const scope = readScope()
-  for (const id of [...counted.keys()]) if (scope === KEPT || !id.startsWith(`${scope}|`)) counted.delete(id)
+  counted.clear()
   for (const cache of [kept, places]) for (const id of [...cache.keys()]) if (id.startsWith(`${KEPT}|`)) cache.delete(id)
-  if (scope === KEPT) for (const id of [...shown.keys()]) if (id.startsWith(`${KEPT}|`)) void loadStrip(id.slice(KEPT.length + 1), KEPT)
+  for (const level of new Set(['', readLevel()])) void loadStrip(level, readScope())
 }
 
 // A press on Keep: the new state shows at once, then it is saved. `from` is what was stored before the
@@ -361,20 +360,24 @@ export async function setKept(key: string, at: string, on: boolean, from: boolea
   wished.set(key, on)
   markKept(key, at, on)
   if (writing.has(key)) return
-  writing.add(key)
   let stored = from
-  for (let want = wished.get(key); want !== undefined && want !== stored; want = wished.get(key)) {
-    if (!(await writeKeep(key, want))) {
-      keepFailed = key
-      if (wished.has(key)) wished.set(key, stored)
-      markKept(key, at, stored)
-      if (await sessionGone()) onLost()
-      break
+  const save = (async () => {
+    for (let want = wished.get(key); want !== undefined && want !== stored; want = wished.get(key)) {
+      if (!(await writeKeep(key, want).catch(() => false))) {
+        keepFailed = key
+        if (wished.has(key)) wished.set(key, stored)
+        markKept(key, at, stored)
+        if (await sessionGone()) onLost()
+        break
+      }
+      stored = want
     }
-    stored = want
-  }
-  writing.delete(key)
-  recount()
+  })().finally(() => {
+    writing.delete(key)
+    recount()
+  })
+  writing.set(key, save)
+  await save
   if (readScope() === KEPT && !stored && !(await loadStrip('', KEPT))) await chooseScope('', key)
 }
 
@@ -405,6 +408,7 @@ let steps = 0
 export function open(key: string, how: Move = {}, level?: string, scope?: string) {
   steps += 1
   wanted = null
+  keepFailed = null
   go(key, how, level, scope)
 }
 
@@ -427,6 +431,8 @@ let choices = 0
 export async function chooseScope(scope: string, key?: string): Promise<'none' | undefined> {
   const turn = (choices += 1)
   const step = steps
+  // A keep that is still being saved is in the Kept scope once it is.
+  if (scope === KEPT) await Promise.all(writing.values())
   const found = scope && key ? await whereIs({ p_key: key }, scope) : { key }
   if (turn !== choices || step !== steps || found === undefined) return
   if (scope === KEPT && found === null) return 'none'

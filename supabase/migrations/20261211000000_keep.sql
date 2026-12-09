@@ -79,7 +79,8 @@ grant execute on function public.timeline_page(boolean, timestamp, text, integer
 
 -- The strip in the Kept scope too. Each dot says whether the caller kept the memory (`kept`); a stretch
 -- of more than 80 memories has no dots, and says instead when the caller's kept memories of the scope
--- in it are (`marks`, local times). Up to 500 are listed; beyond that an evenly spread 500 of them.
+-- in it are (`marks`, local times). Up to 500 are listed; beyond that every
+-- second, third or further one of them, so no more than 500 and evenly spread.
 create or replace function public.timeline_strip(p_from timestamp default null, p_to timestamp default null, p_slices integer default 96, p_person text default null)
 returns jsonb
 language plpgsql stable security invoker set search_path = ''

@@ -41,7 +41,7 @@
 .ts-dot:hover::before { background: var(--text); }
 .ts-dot[data-kept]::before { background: var(--mark); }
 .ts-dot[aria-current] { z-index: 1; }
-.ts-dot[aria-current]::before { width: 10px; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.ts-dot[aria-current]::before { width: 10px; background: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
 /* Each label is as wide as its stretch of the track, so two never overlap. A number that has no room
    is left out (data-quiet) and may not run past the track. */
 .ts-labels { flex: none; display: flex; height: 32px; margin-top: 4px; }

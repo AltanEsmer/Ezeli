@@ -149,9 +149,14 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
 function Scope({ scope, shown, onNothing }: { scope: string; shown: string; onNothing: () => void }) {
   const people = usePeople()
   const row = useRef<HTMLDivElement>(null)
+  // Also when the row changes its width: the count beside it comes and goes while a scope loads.
   useEffect(() => {
-    const chosen = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (row.current && chosen && (chosen.offsetLeft < row.current.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > row.current.scrollLeft + row.current.clientWidth)) row.current.scrollLeft = chosen.offsetLeft - 16
+    const sized = new ResizeObserver(() => {
+      const chosen = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      if (row.current && chosen && (chosen.offsetLeft < row.current.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > row.current.scrollLeft + row.current.clientWidth)) row.current.scrollLeft = chosen.offsetLeft - 16
+    })
+    if (row.current) sized.observe(row.current)
+    return () => sized.disconnect()
   }, [scope, people.length])
   return (
     <div ref={row} role="group" className="ts-scope" aria-label={t.scope} onWheel={(event) => { event.currentTarget.scrollLeft += event.deltaY }}>

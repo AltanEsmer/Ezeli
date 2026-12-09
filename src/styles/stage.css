@@ -86,7 +86,7 @@
 .acts .keep { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--s2); color: var(--soft); font-weight: 500; white-space: nowrap; transition: transform 0.2s var(--spring), color 0.15s; }
 .acts .keep:hover { background: var(--s3); color: var(--text); }
 .acts .keep:active { transform: scale(0.96); }
-.acts .keep[aria-pressed='true'] { color: var(--accent); }
+.acts .keep[data-kept] { color: var(--accent); }
 .acts p[role='alert'] { flex: 0 0 100%; font-size: var(--text-sm); color: var(--accent); }
 
 /* Older and newer. Wide: round arrows in a layer that does not move with the memory, beside the

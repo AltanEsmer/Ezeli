@@ -21,14 +21,16 @@ async function openAt(page: Page, local: string, query = '', lang = 'en-US') {
   await page.goto(`/m/${await keyAt(local)}${query}`)
   await expect(stageDate(page)).toHaveText(dateOf(local, lang))
 }
-const kept = (page: Page) => expect(keepButton(page)).toHaveAttribute('aria-pressed', 'true')
-const notKept = (page: Page) => expect(keepButton(page)).toHaveAttribute('aria-pressed', 'false')
+// The button's word is its state; it is not a pressed button as well, which would say the state twice.
+const kept = (page: Page) => expect(keepButton(page)).toHaveAccessibleName(/^(Kept|Saklandı)$/)
+const notKept = (page: Page) => expect(keepButton(page)).toHaveAccessibleName(/^(Keep|Sakla)$/)
+const isKept = async (page: Page) => /^(Kept|Saklandı)$/.test((await keepButton(page).textContent()) ?? '')
 const chosen = (page: Page, name: string | RegExp) => expect(scopeButton(page, name)).toHaveAttribute('aria-pressed', 'true')
 const levelOf = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('in'))
 // Keeps the memory on show, if it is not kept, and waits for the save to be done.
 const saved = (page: Page, method: 'POST' | 'DELETE') => page.waitForResponse((response) => response.url().includes('/rest/v1/keeps') && response.request().method() === method)
 async function keepIt(page: Page) {
-  if ((await keepButton(page).getAttribute('aria-pressed')) === 'true') return
+  if (await isKept(page)) return
   const done = saved(page, 'POST')
   await keepButton(page).click()
   await done
@@ -36,7 +38,7 @@ async function keepIt(page: Page) {
 }
 // Presses Keep; what it returns is awaited when the save is to be done (the button shows the new state before).
 async function press(page: Page) {
-  const done = saved(page, (await keepButton(page).getAttribute('aria-pressed')) === 'true' ? 'DELETE' : 'POST')
+  const done = saved(page, (await isKept(page)) ? 'DELETE' : 'POST')
   await keepButton(page).click()
   return done
 }
@@ -80,6 +82,7 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
       await keepButton(page).click()
       await expect(keepButton(page)).toHaveText('Kept', { timeout: 700 })
       await kept(page)
+      await expect(keepButton(page)).not.toHaveAttribute('aria-pressed')
       await first
       await page.unrouteAll({ behavior: 'wait' })
       await page.reload()
@@ -240,6 +243,27 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
       await expect.poll(() => levelOf(page)).toBeNull()
     })
 
+    test('in a window of 900 px with many names, the Kept button is in view whole once it is chosen', async () => {
+      test.skip(width < 900, 'the row is in the top line of the strip only in a wide window')
+      await page.setViewportSize({ width: 900, height: 700 })
+      await page.route('**/rest/v1/rpc/people_page*', (route) => route.fulfill({ json: Array.from({ length: 12 }, (_, i) => ({ id: `meyve-${i}`, name: `Meyve ${i}` })) }))
+      try {
+        await openAt(page, year(2014))
+        await expect(scopeBar(page).getByRole('button')).toHaveCount(14)
+        await scopeButton(page, 'Kept').click()
+        await chosen(page, 'Kept')
+        await expect(position(page, /^\d of \d$/)).toBeVisible()
+        await expect.poll(async () => {
+          const row = (await scopeBar(page).boundingBox())!
+          const button = (await scopeButton(page, 'Kept').boundingBox())!
+          return button.x + button.width - (row.x + row.width)
+        }).toBeLessThanOrEqual(0.5)
+      } finally {
+        await page.unrouteAll({ behavior: 'wait' })
+        await page.setViewportSize({ width, height })
+      }
+    })
+
     test('play walks forward through the kept memories only', async () => {
       test.setTimeout(60_000)
       await openAt(page, year(2012), '?of=_kept')
@@ -383,6 +407,47 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
       }
     })
 
+    test('Kept chosen while the first keep is still being saved waits for it and opens the Kept scope', async ({ browser }) => {
+      const fresh = await windowAt(browser, addPerson(fruit('Ayva')), width, height)
+      try {
+        const page = fresh.page
+        await openAt(page, year(2015))
+        await page.route('**/rest/v1/keeps*', async (route) => { await new Promise((done) => setTimeout(done, 800)); await route.continue() })
+        await keepButton(page).click()
+        await kept(page)
+        await scopeButton(page, 'Kept').click()
+        await expect.poll(() => scopeOf(page)).toBe('_kept')
+        await chosen(page, 'Kept')
+        await expect(position(page, '1 of 1')).toBeVisible()
+        await expect(stageDate(page)).toHaveText(dateOf(year(2015)))
+        await expect(page.getByText(NOTHING)).toHaveCount(0)
+      } finally {
+        await fresh.context.close()
+      }
+    })
+
+    test('a scope chosen while a keep is being saved shows the keep too, once it is saved', async ({ browser }) => {
+      const fresh = await windowAt(browser, addPerson(fruit('Nar')), width, height)
+      try {
+        const page = fresh.page
+        await openAt(page, year(2013), '?in=2013')
+        await expect(dots(page)).toHaveCount(1)
+        await scopeButton(page, 'Karpuz').click()
+        await chosen(page, 'Karpuz')
+        await expect(dots(page)).toHaveCount(1)
+        await page.route('**/rest/v1/keeps*', async (route) => { await new Promise((done) => setTimeout(done, 800)); await route.continue() })
+        const done = saved(page, 'POST')
+        await keepButton(page).click()
+        await expect(keptDots(page)).toHaveCount(1)
+        await scopeButton(page, 'Everyone').click()
+        await chosen(page, 'Everyone')
+        await done
+        await expect(keptDots(page)).toHaveCount(1)
+      } finally {
+        await fresh.context.close()
+      }
+    })
+
     test('undoing a keep inside the Kept scope leaves the memory on show, updates the counts, and a second press takes it back', async () => {
       await openAt(page, year(2014), '?of=_kept')
       await expect(position(page, '2 of 4')).toBeVisible()
@@ -478,7 +543,6 @@ test.describe('Keep in Turkish', () => {
       { const done = await press(page)
       await expect(keepButton(page)).toHaveText('Saklandı')
       await done }
-      await expect(keepButton(page)).toHaveAttribute('aria-pressed', 'true')
       await expect(scopeBar(page).getByRole('button').last()).toHaveText('Saklananlar')
       // The dot of a year looking closer is named "saklandı".
       await page.getByRole('button', { name: /^2016, 1 anı/ }).click()
