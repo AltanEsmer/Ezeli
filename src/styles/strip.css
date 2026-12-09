@@ -59,6 +59,11 @@
   .ts-top .steps button { flex: none; padding: 0 12px; }
   .ts-play { width: 44px; height: 44px; margin: 0; border-radius: 12px; background: var(--s2); }
   .ts-count { flex: 1; min-width: 0; text-align: center; margin-inline-start: 0; }
+  /* A very narrow phone has no room for the words beside play and the count: the arrows stay. */
+  @media (max-width: 379.98px) {
+    .ts-top .steps button { width: 44px; padding: 0; }
+    .ts-top .steps span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
   .ts-crumbs { flex: none; height: 36px; }
   .ts-labels button, .ts-labels p { font-size: 11px; }
 }

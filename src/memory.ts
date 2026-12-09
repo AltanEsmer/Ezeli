@@ -265,11 +265,12 @@ export function open(key: string, how: Move = {}, level?: string) {
 }
 
 // Play pressed at the newest memory starts again from the oldest (the same path the older arrow ends at:
-// once scopes exist, the oldest in scope). False when it could not be found.
-export async function openOldest(): Promise<boolean> {
-  const strip = await loadStrip('')
-  if (strip) open(strip.first.key, { direction: 'older' })
-  return !!strip
+// once scopes exist, the oldest in scope). False when it could not be found or is the one on show.
+export async function openOldest(shown?: string): Promise<boolean> {
+  const first = (await loadStrip(''))?.first.key
+  if (!first || first === shown) return false
+  open(first, { direction: 'older' })
+  return true
 }
 
 export const setLevel = (level: string) => navigate(location.pathname + (level ? `?in=${level}` : '') + location.hash, { replace: true, keep: true })

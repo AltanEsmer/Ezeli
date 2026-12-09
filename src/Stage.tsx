@@ -63,25 +63,24 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
 
   // Play: the next newer memory 4 seconds after the last one is on show (so a slow one never piles up
   // steps), through `step`, the path of the Newer arrow, so it follows a scope once scopes exist. It
-  // stops at the newest, when a step fails, when a dialog is open and on any press or key but its own.
+  // stops at the newest, when a step fails, when a dialog is open, and on any press, key or scroll but
+  // its own button's, on the browser's Back and when the tab is put away (also while a memory loads).
   const [playing, setPlaying] = useState(false)
   const caughtUp = !!ready && ready.key === wanted
   useEffect(() => {
     if (!playing) return
     if (!ready) return setPlaying(false)
-    if (!caughtUp) return
-    const timer = setTimeout(() => (after && !document.querySelector('[role="dialog"]') ? step('newer') : setPlaying(false)), 4000)
-    const stop = (event: Event) => ((event.target as Element).closest('.ts-play') && (event.type === 'pointerdown' || ['Enter', ' '].includes((event as KeyboardEvent).key))) || setPlaying(false)
-    addEventListener('pointerdown', stop, true)
-    addEventListener('keydown', stop, true)
+    const timer = caughtUp ? setTimeout(() => (after && !document.querySelector('[role="dialog"]') ? step('newer') : setPlaying(false)), 4000) : undefined
+    const stop = (event: Event) => ((event.target as Element).closest?.('.ts-play') && (event.type === 'pointerdown' || ['Enter', ' '].includes((event as KeyboardEvent).key))) || setPlaying(false)
+    const events = ['pointerdown', 'keydown', 'wheel', 'popstate', 'visibilitychange']
+    for (const name of events) addEventListener(name, stop, true)
     return () => {
       clearTimeout(timer)
-      removeEventListener('pointerdown', stop, true)
-      removeEventListener('keydown', stop, true)
+      for (const name of events) removeEventListener(name, stop, true)
     }
   }, [playing, ready?.key, caughtUp]) // eslint-disable-line react-hooks/exhaustive-deps
   // The play button: pressed at the newest memory it first goes back to the oldest.
-  const play = async () => setPlaying(!playing && (after !== null || await openOldest()))
+  const play = async () => setPlaying(!playing && (after !== null || await openOldest(ready?.key)))
   const stepKey = useRef(step)
   stepKey.current = step
   useEffect(() => {

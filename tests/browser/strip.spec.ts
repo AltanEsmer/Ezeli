@@ -508,6 +508,23 @@ for (const [where, size] of [['on a phone', { width: 390, height: 844 }], ['on a
       await stopsWith('2 of 4', () => older(page).click())
       await stopsWith('2 of 4', () => playButton(page).click())
       await stopsWith('2 of 4', () => page.keyboard.press('Shift'))
+      // A turn of the wheel (reading the conversation), and the tab put away.
+      await stopsWith('2 of 4', () => page.mouse.wheel(0, 40))
+      await stopsWith('2 of 4', () => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')) }))
+      // The button by the keyboard: Enter starts it and Space stops it; another key on it stops it too.
+      await playButton(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(playButton(page)).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press('Space')
+      await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+      await stays(page, '2 of 4')
+      await page.keyboard.press('Enter')
+      await expect(playButton(page)).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press('ArrowLeft')
+      await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+      await stays(page, '1 of 4')
+      await newer(page).click()
+      await expect(position(page, '2 of 4')).toBeVisible()
       await stopsWith('1 of 4', async () => { const box = (await track(page).boundingBox())!; await page.mouse.click(box.x + 2, box.y + box.height / 2) })
       await stopsWith('1 of 4', () => stagePhoto(page).click())
       await expect(page.getByRole('dialog', { name: 'Photo' })).toBeVisible()
@@ -515,6 +532,22 @@ for (const [where, size] of [['on a phone', { width: 390, height: 844 }], ['on a
 
   })
 }
+
+test('on a very narrow phone the row keeps its arrows, play and the count apart, with the names for a screen reader', async ({ browser }) => {
+  const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 320 })
+  await expect(position(page, '4 of 4')).toBeVisible()
+  await expect(older(page)).toHaveAccessibleName('Older memory')
+  const boxes = await Promise.all([older(page), playButton(page), position(page, '4 of 4'), newer(page)].map(async (each) => (await each.boundingBox())!))
+  for (const [i, box] of boxes.entries()) {
+    if (i) expect(box.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width)
+    if (i !== 2) expect(box.width).toBeGreaterThanOrEqual(44)
+    if (i !== 2) expect(box.width).toBeLessThanOrEqual(48)
+  }
+  // Room for a count of a real archive ("12,480 of 12,480") on one line.
+  expect(boxes[2]!.width).toBeGreaterThanOrEqual(120)
+  await expectNoSidewaysScroll(page)
+  await context.close()
+})
 
 test('the button is named in Turkish, and nothing runs off the side at 390 px', async ({ browser }) => {
   const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 390, locale: 'tr-TR' })
