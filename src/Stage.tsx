@@ -1,6 +1,6 @@
 import { Retry } from './Retry.tsx'
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import ArchiveAI from './ArchiveAI.tsx'
+import { Ask, type Part, type Shown } from './Ask.tsx'
 import { type Language, formatDate, formatDateTime, formatNameParts, language, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
@@ -30,6 +30,27 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   const { state, reload, relink } = useMemory(wanted, scope)
   const wide = useWide()
   const track = useRef<HTMLDivElement>(null)
+  // Ask Ezeli: the part open (none when closed) and the photo on show. The popup is one Back step.
+  const [ask, setAsk] = useState<Part | null>(null)
+  const [photo, setPhoto] = useState<Shown | null>(null)
+  useEffect(() => {
+    const closed = () => history.state?.layer !== 'ask' && setAsk(null)
+    addEventListener('popstate', closed)
+    return () => removeEventListener('popstate', closed)
+  }, [])
+  const showAsk = (part: Part) => {
+    if (!ask) pushLayer('ask')
+    setAsk(part)
+  }
+  const hideAsk = () => (history.state?.layer === 'ask' ? history.back() : setAsk(null))
+  // A source opens in the scope Everyone: the popup's entry is left, the memory opens in the one before it (so
+  // Back stays on the memory) and a wide screen opens the popup again; a narrow sheet covers the page.
+  const pick = (key: string) => {
+    if (history.state?.layer !== 'ask') return open(key, {}, undefined, '')
+    const part = ask
+    addEventListener('popstate', () => { open(key, {}, undefined, ''); if (wide && part) { pushLayer('ask'); setAsk(part) } }, { once: true })
+    history.back()
+  }
   // Set by a step made while something had the focus: a memory that goes away takes the focus with
   // it, so it is put on the track. A step with nothing focused leaves it so.
   const refocus = useRef(false)
@@ -129,10 +150,11 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   if (!ready) return <div aria-busy="true" aria-label={t.loading} />
   const move = movedTo(ready.key)
   return (
-    <div className={level ? 'stage ts-closer' : 'stage'} aria-busy={wanted !== ready.key}>
-      <Scene key={ready.key} move={move} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} />
+    <div className={`stage${level ? ' ts-closer' : ''}${ask ? ' asking' : ''}`} aria-busy={wanted !== ready.key}>
+      <Scene key={ready.key} move={move} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} onShow={setPhoto} onWhatIf={() => showAsk('whatif')} />
       {wide && <Steps before={before} after={after} onStep={step} />}
-      <Strip shown={ready.key} busy={wanted !== ready.key} before={before} after={after} onStep={step} track={track} playing={playing} onPlay={() => void play()} />
+      <Strip shown={ready.key} busy={wanted !== ready.key} before={before} after={after} onStep={step} track={track} playing={playing} onPlay={() => void play()} asking={ask !== null} onAsk={() => (ask ? hideAsk() : showAsk('archive'))} />
+      <Ask part={ask} onPart={setAsk} onClose={hideAsk} onPick={pick} photo={photo} onSessionLost={onSessionLost} />
     </div>
   )
 }
@@ -165,7 +187,7 @@ function useMore() {
   return { box, more }
 }
 
-function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, relink, move }: { move: ReturnType<typeof movedTo>; memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; otherMonths: string[]; relink: () => Promise<boolean> }) {
+function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, relink, move, onShow, onWhatIf }: { move: ReturnType<typeof movedTo>; memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; otherMonths: string[]; relink: () => Promise<boolean>; onShow: (photo: Shown) => void; onWhatIf: () => void }) {
   const [jump] = useState(conversationJump)
   const wide = useWide()
   const level = useLevel()
@@ -179,6 +201,8 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const timer = useRef<number>(undefined)
   const count = memory.photos.length
   const photo = memory.photos[selected]!
+  // Ask Ezeli's What if is about the photo on show.
+  useEffect(() => onShow({ id: photo.message, src: links.get(photo.thumb), by: photo.by }), [photo.message, links]) // eslint-disable-line react-hooks/exhaustive-deps
   const sentAt = (memory.messages.find((m) => m.id === photo.message)?.at ?? memory.at)
 
   const show = (index: number) => {
@@ -197,7 +221,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   }, [memory.photos])
   useEffect(() => {
     const closed = () => {
-      if ((history.state as { layer?: boolean } | null)?.layer) return
+      if ((history.state as { layer?: boolean } | null)?.layer === true) return
       setLeaving(true)
       timer.current = window.setTimeout(() => setOpen(null), fadeMs())
     }
@@ -278,10 +302,15 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
                 </a>
               })}
             </section>}
-            <ArchiveAI photoId={photo.message} onSessionLost={onSessionLost} />
           </div>
         </div>
-        <CommentField comments={comments} onSessionLost={onSessionLost}><Keep memoryKey={memoryKey} memory={memory} onSessionLost={onSessionLost} /></CommentField>
+        <CommentField comments={comments} onSessionLost={onSessionLost}>
+          <Keep memoryKey={memoryKey} memory={memory} onSessionLost={onSessionLost} />
+          <button type="button" className="whatif" onClick={onWhatIf}>
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c.5 4.200 3.800 7.500 8 8-4.200.500-7.500 3.800-8 8-.5-4.200-3.800-7.500-8-8 4.200-.500 7.500-3.800 8-8z" /></svg>
+            {t.whatIf}
+          </button>
+        </CommentField>
       </div>
       {open !== null && <Viewer photos={memory.photos} links={links} relink={relink} start={open} leaving={leaving} onClose={() => history.back()} />}
     </div>

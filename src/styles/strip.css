@@ -11,6 +11,12 @@
 .ts-play:hover, .ts-play[aria-pressed='true'] { background: var(--s3); color: var(--text); }
 .ts-play[aria-pressed='true'] { color: var(--accent); }
 .ts-count { flex: none; margin-inline-start: 12px; white-space: nowrap; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* Ask Ezeli: a button at the left of the top row (of the scope row on a narrow screen). */
+.ts-ask { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-inline-end: 8px; padding: 0 14px 0 12px; border-radius: 18px; background: var(--s2); color: var(--text); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; transition: background 0.15s; }
+.ts-ask svg { color: var(--accent); }
+.ts-ask:hover, .ts-ask[aria-expanded='true'] { background: var(--s4); }
+.ts-lead { flex: none; display: flex; align-items: center; height: 52px; }
+.ts-lead .ts-scope { flex: 1 1 0; height: 100%; }
 /* Whose memories: Everyone and a button for each person, the chosen one pressed and outlined in the
    accent. The row scrolls sideways when the buttons do not fit. */
 .ts-scope { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; margin-inline-end: 16px; overflow-x: auto; scrollbar-width: none; }
@@ -30,6 +36,8 @@
 /* Kept memories of a stretch with no dots: a small accent mark above the bars at each date. */
 .ts-marked .ts-bars { top: 14px; }
 .ts-kept { position: absolute; top: 0; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: var(--mark); pointer-events: none; }
+/* The memories the answer on show used: a ring at each date on the baseline (the kept marks are above the bars). */
+.ts-src { position: absolute; bottom: -4px; z-index: 1; box-sizing: border-box; width: 10px; height: 10px; margin-left: -5px; border: 2px solid var(--text); border-radius: 50%; background: var(--bg); pointer-events: none; }
 @keyframes grow { from { transform: scaleY(0); } }
 .ts-track { position: absolute; inset: -6px 0 0; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 6px; }
 .ts-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); transition: left 0.2s var(--ease); pointer-events: none; }
@@ -68,6 +76,7 @@
   .stage.ts-closer { --ts-h: 252px; }
   .ts { position: fixed; inset: auto 0 0; z-index: 4; height: calc(var(--ts-h) + env(safe-area-inset-bottom)); padding: 0 16px calc(8px + env(safe-area-inset-bottom)); }
   .ts-scope { flex: none; height: 52px; margin: 0; }
+  .ts-ask { min-height: 44px; padding: 0 16px 0 14px; border-radius: 22px; }
   .ts-scope button { min-height: 44px; padding: 0 18px; border-radius: 22px; }
   .ts-top { height: 56px; }
   .ts-top .steps { flex: 1; }

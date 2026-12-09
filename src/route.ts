@@ -73,7 +73,8 @@ export const conversationJump = () => conversationJumps.get(history.state?.conve
 // `keep` (with replace) keeps the rest of the entry: the same memory under another address.
 export function navigate(path: string, options: { replace?: boolean; keep?: boolean; from?: From; jump?: SearchJump } = {}) {
   const from = options.from ?? (options.replace ? cameFrom() : null)
-  if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from }, '', path)
+  // A popup of Ask Ezeli stays open (and its Back step stays) while the stage moves on under it.
+  if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from, layer: history.state?.layer === 'ask' ? 'ask' : undefined }, '', path)
   else {
     const conversationJump = options.jump ? crypto.randomUUID() : undefined
     if (conversationJump) conversationJumps.set(conversationJump, options.jump!)
@@ -95,9 +96,9 @@ export function takeOpeningPhoto(): string | undefined {
   return photo
 }
 
-// A viewer layer shares the current URL and gets its own Back step.
-export function pushLayer() {
-  history.pushState({ depth: depth() + 1, layer: true, from: cameFrom(), conversationJump: history.state?.conversationJump }, '')
+// A viewer layer (`true`) or the popup of Ask Ezeli (`'ask'`) shares the current URL and gets its own Back step.
+export function pushLayer(layer: true | 'ask' = true) {
+  history.pushState({ depth: depth() + 1, layer, from: cameFrom(), conversationJump: history.state?.conversationJump }, '')
 }
 
 // Discard stale viewer layers after a full reload.
