@@ -2,18 +2,20 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { fadeMs } from './fade.ts'
 import { type Language, formatCount, formatMonth, getLanguage, language, setLanguage, subscribeLanguage, t } from './i18n.ts'
 import { usePerson, useStrip } from './memory.ts'
-import { useWide } from './MemoryItem.tsx'
-import { KEPT, follow, globePath, rootPath, useScope } from './route.ts'
+import { useWide } from './photos.tsx'
+import { Jump } from './Jump.tsx'
+import { KEPT, follow, globePath, rootPath, showJump, useLayer, useScope } from './route.ts'
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
-type Place = 'search' | 'photo-import' | 'globe'
+type Place = 'photo-import' | 'globe'
 
 // The shell of a signed-in person: the header (the name Ezeli, which opens the newest memory of the
-// scope, links to the pages not yet moved onto the stage, and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
+// scope, the jump box button, links to the pages not yet moved onto the stage, and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
 export function Shell(props: {
   person: Person
   onSignOut: () => void
+  onSessionLost: () => void
   place?: Place
   screen: string
   stage: boolean
@@ -22,22 +24,39 @@ export function Shell(props: {
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
-  const { person } = props
+  const { person, stage } = props
   const home = rootPath(useScope())
+  const jump = useLayer() === 'jump'
+  // Ctrl or Cmd with K opens the jump box; so does the slash, unless a field has the focus. Not over another dialog (the popup of Ask Ezeli does not count).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const typing = (event.target as Element).closest('input, textarea, select, [contenteditable]')
+      const asked = event.key === '/' ? !typing && !event.ctrlKey && !event.metaKey && !event.altKey : (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'
+      if (!asked || event.defaultPrevented || document.querySelector('[role="dialog"]:not(.ask)')) return
+      event.preventDefault()
+      showJump(stage)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [stage])
   const link = (place: Place, path: string, label: string) => (
     <a href={path} aria-current={props.place === place ? 'page' : undefined} onClick={follow(path)}>
       {label}
     </a>
   )
   return (
-    <div className={props.stage ? 'shell on-stage' : 'shell'}>
+    <div className={stage ? 'shell on-stage' : 'shell'}>
       <header className="top">
         <nav aria-label={t.places}>
           <a className="brand" href={home} onClick={follow(home)}>
             Ezeli
           </a>
-          {props.stage && <ArchiveLine />}
-          {link('search', '/search', t.search)}
+          {stage && <ArchiveLine />}
+          <button className="jump-open" aria-label={t.jump} aria-haspopup="dialog" aria-expanded={jump} onClick={() => showJump(stage)}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.500 10.500 3 3" /></svg>
+            <span>{t.jump}</span>
+            <kbd aria-hidden="true">/</kbd>
+          </button>
           {link('globe', globePath, t.globe)}
           <a href="/import" aria-label={t.importPhotos} aria-current={props.place === 'photo-import' ? 'page' : undefined} onClick={follow('/import')}>
             <span className="import-full">{t.importPhotos}</span><span className="import-short">{t.importShort}</span>
@@ -59,6 +78,7 @@ export function Shell(props: {
           {props.children}
         </main>
       )}
+      {jump && <Jump onSessionLost={props.onSessionLost} />}
       {menuOpen && <Menu person={person} onClose={closeMenu} onSignOut={props.onSignOut} />}
     </div>
   )

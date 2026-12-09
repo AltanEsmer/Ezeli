@@ -1,6 +1,6 @@
 import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { formatCount, formatDate, formatMonth, language, monthName, t } from './i18n.ts'
-import { useWide, useWidth } from './MemoryItem.tsx'
+import { useWide, useWidth } from './photos.tsx'
 import { type Dot, type Place, type Strip as StripCounts, chooseScope, movedTo, open, seek, setLevel, showLevel, useKept, usePeople, usePlace, useSources, useStrip } from './memory.ts'
 import { KEPT, badLevel, useLevel, useScope } from './route.ts'
 

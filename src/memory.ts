@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { language } from './i18n.ts'
 import { KEPT, memoryPath, monthPath, navigate, readLevel, readScope, rootPath } from './route.ts'
+import type { SearchJump } from './searchMatch.tsx'
 import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
 
@@ -410,8 +411,8 @@ export function forPerson(id: string) {
 }
 
 // A move to another memory: which way it went (the stage slides in from there), or `quick` (a drag:
-// a short change that does not slide). Every move replaces the history entry, so Back leaves the stage.
-type Move = { direction?: 'older' | 'newer'; quick?: boolean }
+// a short change that does not slide), or `jump` (a line of the jump box: its words are marked). Every move replaces the history entry, so Back leaves the stage.
+type Move = { direction?: 'older' | 'newer'; quick?: boolean; jump?: SearchJump }
 let moved: (Move & { to: string }) | null = null
 export const movedTo = (key: string) => (moved?.to === key ? moved : null)
 // Leaving the stage forgets the last move: a memory opened again later does not slide.
@@ -419,7 +420,7 @@ export const forgetMove = () => { moved = null }
 
 function go(key: string, how: Move, level = readLevel(), scope = readScope()) {
   moved = { to: key, ...how }
-  navigate(memoryPath(key, level, scope), { replace: true })
+  navigate(memoryPath(key, level, scope), { replace: true, jump: how.jump })
 }
 
 // A step to a known memory. It wins over a place that is still being looked for (`steps` counts them).

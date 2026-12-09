@@ -1,5 +1,5 @@
-import type { SearchJump } from './searchMatch.tsx'
 import { type MouseEvent, useSyncExternalStore } from 'react'
+import type { SearchJump } from './searchMatch.tsx'
 
 // Memory URLs use lasting keys. The host must serve index.html for app routes.
 // The root address and an unknown path are the newest memory on the stage; a memory address is that memory.
@@ -73,11 +73,11 @@ export const conversationJump = () => conversationJumps.get(history.state?.conve
 // `keep` (with replace) keeps the rest of the entry: the same memory under another address.
 export function navigate(path: string, options: { replace?: boolean; keep?: boolean; from?: From; jump?: SearchJump } = {}) {
   const from = options.from ?? (options.replace ? cameFrom() : null)
-  // A popup of Ask Ezeli stays open (and its Back step stays) while the stage moves on under it.
-  if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from, layer: history.state?.layer === 'ask' ? 'ask' : undefined }, '', path)
+  const conversationJump = options.jump ? crypto.randomUUID() : undefined
+  if (conversationJump) conversationJumps.set(conversationJump, options.jump!)
+  // A popup (Ask Ezeli, the jump box) stays open, and its Back step stays, while the stage moves on under it.
+  if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from, layer: typeof history.state?.layer === 'string' ? history.state.layer : undefined, ...(conversationJump && { conversationJump }) }, '', path)
   else {
-    const conversationJump = options.jump ? crypto.randomUUID() : undefined
-    if (conversationJump) conversationJumps.set(conversationJump, options.jump!)
     // Only an opaque key goes in browser history. The signed-in screen keeps the camera in memory.
     const globeEntry = path === globePath ? crypto.getRandomValues(new Uint32Array(4)).join('-') : undefined
     history.pushState({ depth: depth() + 1, from, conversationJump, openingPhoto: from?.photo, globeEntry }, '', path)
@@ -96,10 +96,28 @@ export function takeOpeningPhoto(): string | undefined {
   return photo
 }
 
-// A viewer layer (`true`) or the popup of Ask Ezeli (`'ask'`) shares the current URL and gets its own Back step.
-export function pushLayer(layer: true | 'ask' = true) {
+// A viewer layer (`true`), the popup of Ask Ezeli (`'ask'`) or the jump box (`'jump'`) shares the current URL and gets its own Back step.
+export type Layer = true | 'ask' | 'jump'
+export function pushLayer(layer: Layer = true) {
   history.pushState({ depth: depth() + 1, layer, from: cameFrom(), conversationJump: history.state?.conversationJump }, '')
+  window.dispatchEvent(new Event(CHANGED))
 }
+
+// The jump box: from another page it first goes to the stage; over the popup of Ask Ezeli it leaves that one first.
+export function showJump(onStage: boolean) {
+  const push = () => {
+    if (!onStage) navigate(rootPath(readScope()))
+    pushLayer('jump')
+  }
+  if (history.state?.layer !== 'ask') return push()
+  addEventListener('popstate', push, { once: true })
+  history.back()
+}
+
+// The memory on show on the stage ('' while there is none): where a person or a level chosen in the jump box is looked for.
+let shown = ''
+export const viewed = (key: string) => { shown = key }
+export const viewing = () => shown
 
 // Discard stale layers after a full reload. The stage may have moved on under the popup: its address stays.
 if ((history.state as { layer?: unknown } | null)?.layer) {
@@ -134,25 +152,13 @@ const readGlobeEntry = () => (history.state as { globeEntry?: string } | null)?.
 export const useGlobeEntry = () => useSyncExternalStore(subscribe, readGlobeEntry)
 
 export const useLevel = () => useSyncExternalStore(subscribe, readLevel)
+export const useLayer = () => useSyncExternalStore(subscribe, () => (history.state as { layer?: Layer } | null)?.layer)
+// The line of a jump is part of the entry, so a second line of the same memory is a new one.
+export const useJumpId = () => useSyncExternalStore(subscribe, () => (history.state as { conversationJump?: string } | null)?.conversationJump ?? '')
 export const useScope = () => useSyncExternalStore(subscribe, readScope)
 
 const read = () => location.pathname
 export function useRoute(): Route {
   const pathname = useSyncExternalStore(subscribe, read)
   return parse(pathname)
-}
-
-// Restore a list by memory key, falling back to the memory that opened it.
-let lastViewed: string | null = null
-let openedKey: string | null = null
-export const viewed = (key: string) => {
-  lastViewed = key
-}
-export const opened = (key: string) => {
-  openedKey = key
-}
-export function takeReturnKeys(): string[] {
-  const keys = [lastViewed, openedKey].filter((key): key is string => key !== null)
-  lastViewed = openedKey = null
-  return keys
 }

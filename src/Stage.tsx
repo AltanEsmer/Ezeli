@@ -6,10 +6,10 @@ import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { Keep } from './Keep.tsx'
-import { useWide } from './MemoryItem.tsx'
+import { useWide } from './photos.tsx'
 import { type MemoryDetail, chooseScope, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest, usePerson } from './memory.ts'
 import type { Person } from './session.ts'
-import { KEPT, cameFrom, follow, globePath, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useLevel, useScope, viewed } from './route.ts'
+import { KEPT, cameFrom, follow, globePath, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useJumpId, useLevel, useScope, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
@@ -25,6 +25,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   const who = usePerson(scope)
   const newest = useNewest(memoryKey === undefined && !month, scope)
   const level = useLevel()
+  const jumped = useJumpId()
   const [monthFailed, setMonthFailed] = useState(false)
   const wanted = memoryKey ?? newest.key ?? null
   const { state, reload, relink } = useMemory(wanted, scope)
@@ -65,6 +66,9 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   // it, so it is put on the track. A step with nothing focused leaves it so.
   const refocus = useRef(false)
   const ready = state.status === 'ready' ? state : null
+  // A line of the jump box in the memory on show is a new scene, as its words are marked there: the key follows once the memory is the one asked for.
+  const scene = useRef('')
+  if (ready && ready.key === wanted) scene.current = jumped
   // The neighbours of a memory that is still in another scope are not stepped to.
   const { before, after } = ready?.scope === scope ? ready.memory : { before: null, after: null }
 
@@ -79,7 +83,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     if (!now || now === document.body || (now as HTMLButtonElement).disabled) track.current?.focus()
   }, [ready?.key, ready?.scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => forgetMove, [])
+  useEffect(() => () => { forgetMove(); viewed('') }, [])
   useEffect(() => {
     if (month) void openMonth(month).then((ok) => setMonthFailed(!ok))
   }, [month])
@@ -161,7 +165,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   const move = movedTo(ready.key)
   return (
     <div className={`stage${level ? ' ts-closer' : ''}${ask ? ' asking' : ''}`} aria-busy={wanted !== ready.key}>
-      <Scene key={ready.key} move={move} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} onShow={setPhoto} onWhatIf={() => showAsk('whatif')} />
+      <Scene key={ready.key + scene.current} move={move} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} onShow={setPhoto} onWhatIf={() => showAsk('whatif')} />
       {wide && <Steps before={before} after={after} onStep={step} />}
       <Strip shown={ready.key} busy={wanted !== ready.key} before={before} after={after} onStep={step} track={track} playing={playing} onPlay={() => void play()} asking={ask !== null} onAsk={() => (ask ? hideAsk() : showAsk('archive'))} />
       <Ask part={ask} onPart={setAsk} onClose={hideAsk} onPick={pick} photo={photo} onSessionLost={onSessionLost} />
