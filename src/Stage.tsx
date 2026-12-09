@@ -6,7 +6,7 @@ import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
-import { type MemoryDetail, follows, forgetMove, movedTo, open, openMonth, prefetch, useMemory, useNewest } from './memory.ts'
+import { type MemoryDetail, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest } from './memory.ts'
 import type { Person } from './session.ts'
 import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, useLevel, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
@@ -60,6 +60,27 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     refocus.current = document.activeElement !== document.body
     open(to, { direction })
   }
+
+  // Play: the next newer memory 4 seconds after the last one is on show (so a slow one never piles up
+  // steps), through `step`, the path of the Newer arrow, so it follows a scope once scopes exist. It
+  // stops at the newest, when a step fails, when a dialog is open, and on any press, key or scroll but
+  // its own button's, on the browser's Back and when the tab is put away (also while a memory loads).
+  const [playing, setPlaying] = useState(false)
+  const caughtUp = !!ready && ready.key === wanted
+  useEffect(() => {
+    if (!playing) return
+    if (!ready) return setPlaying(false)
+    const timer = caughtUp ? setTimeout(() => (after && !document.querySelector('[role="dialog"]') ? step('newer') : setPlaying(false)), 4000) : undefined
+    const stop = (event: Event) => ((event.target as Element).closest?.('.ts-play') && (event.type === 'pointerdown' || ['Enter', ' '].includes((event as KeyboardEvent).key))) || setPlaying(false)
+    const events = ['pointerdown', 'keydown', 'wheel', 'popstate', 'visibilitychange']
+    for (const name of events) addEventListener(name, stop, true)
+    return () => {
+      clearTimeout(timer)
+      for (const name of events) removeEventListener(name, stop, true)
+    }
+  }, [playing, ready?.key, caughtUp]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The play button: pressed at the newest memory it first goes back to the oldest.
+  const play = async () => setPlaying(!playing && (after !== null || await openOldest(ready?.key)))
   const stepKey = useRef(step)
   stepKey.current = step
   useEffect(() => {
@@ -89,7 +110,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     <div className={level ? 'stage ts-closer' : 'stage'} aria-busy={wanted !== ready.key}>
       <Scene key={ready.key} move={move} memory={ready.memory} memoryKey={ready.key} person={person} onSessionLost={onSessionLost} links={ready.links} otherMonths={ready.otherMonths} relink={relink} />
       {wide && <Steps before={before} after={after} onStep={step} />}
-      <Strip shown={ready.key} busy={wanted !== ready.key} before={before} after={after} onStep={step} track={track} />
+      <Strip shown={ready.key} busy={wanted !== ready.key} before={before} after={after} onStep={step} track={track} playing={playing} onPlay={() => void play()} />
     </div>
   )
 }

@@ -50,7 +50,7 @@ type Peek = { dot: Dot; left: number; width: number }
 // address). A press or a drag on the track opens the memory nearest that date; with 80 memories or
 // fewer on show each also has a dot. Older, newer and the count are drawn whether or not the counts
 // have come: a phone has no other way to step.
-export function Strip({ shown, busy, before, after, onStep, track }: { shown: string; busy: boolean; before: string | null; after: string | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null> }) {
+export function Strip({ shown, busy, before, after, onStep, track, playing, onPlay }: { shown: string; busy: boolean; before: string | null; after: string | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; playing: boolean; onPlay: () => void }) {
   const wide = useWide()
   const level = useLevel()
   const all = useStrip('', shown)
@@ -104,10 +104,16 @@ export function Strip({ shown, busy, before, after, onStep, track }: { shown: st
   }, [place?.key, dragging]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const counted = <p className="ts-count">{count}</p>
+  // Play and pause: a button that shows whether the memories are walking forward.
+  const play = (
+    <button className="ts-play" aria-pressed={playing} aria-label={t.play} onClick={onPlay}>
+      <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={playing ? 'M5.5 3v10M10.5 3v10' : 'M5 3.5v9l7.5-4.5z'} /></svg>
+    </button>
+  )
   const crumbs = level && <Crumbs level={level} onPick={pick} />
   return (
     <section className="ts" aria-label={t.timeline}>
-      <div className="ts-top">{wide ? <>{crumbs}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{counted}</Steps>}</div>
+      <div className="ts-top">{wide ? <>{crumbs}{play}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
       {!wide && crumbs}
       {on && <Track strip={on.strip} level={on.level} stale={!fresh} onPick={pick} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
       <p className="ts-live" role="status">{notice}</p>
