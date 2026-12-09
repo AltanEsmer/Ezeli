@@ -1,28 +1,26 @@
-// A memory on a list, and the timeline's jump, as a friend sees them: the photos in one block on a
+// A memory on a list (the search results, the one list left), as a friend sees it: the photos in one block on a
 // phone and in one row beside the words on a PC. The data is one chat imported here (a made-up
 // album, June 2016): 16 June three photos, 15th two, 14th one, 13th four and no line of
 // conversation, 12th eight.
 import { type Locator, type Page, expect, test } from '@playwright/test'
-import { addPerson, commentCount, expectNoSidewaysScroll, fruit, openWide, photoCount, quotedLine, sentBy, stageDate } from './support.ts'
+import { addPerson, commentCount, expectNoSidewaysScroll, fruit, loadUntil, openResults, openWide, photoCount, quotedLine, searchHere, sentBy } from './support.ts'
 
-const years = (page: Page) => page.getByRole('navigation', { name: 'Jump to a year or month' })
+// The list grows a page at a time through the whole archive down to June 2016, so the tests get time for it.
+test.setTimeout(120_000)
+
 const june = (page: Page) => page.locator('section[data-month="2016-06"]').getByRole('article')
 const [sixteenth, fifteenth, fourteenth, thirteenth, twelfth] = [0, 1, 2, 3, 4]
 
-// The root is the stage now, so the list is the page of Karpuz, who is in every made-up chat.
-async function openList(page: Page) {
-  await expect(stageDate(page)).toBeVisible()
-  await page.goto('/p/karpuz')
-  await expect(page.getByRole('article').first()).toBeVisible()
+// Limon is in every memory of the album, and the list grows until all five are in it. The cards are
+// then scrolled to, as the places of far ones are empty boxes.
+async function showJune(page: Page) {
+  await loadUntil(page, june(page), 5)
+  await june(page).nth(fourteenth).scrollIntoViewIfNeeded()
 }
 
 async function openJune(page: Page) {
-  await page.goto(addPerson(fruit('Karpuz')))
-  await openList(page)
-  await years(page).getByRole('button', { name: '2016', exact: true }).click()
-  await years(page).getByRole('button', { name: 'June 2016' }).click()
-  await expect(page.getByRole('heading', { name: 'June 2016' })).toBeInViewport()
-  await expect(june(page)).toHaveCount(5)
+  await openResults(page, 'Limon', addPerson(fruit('Karpuz')))
+  await showJune(page)
 }
 
 // Where each photo place of a memory is on the page.
@@ -120,30 +118,12 @@ test.describe('on a phone', () => {
     await page.getByRole('textbox').fill('bir not')
     await page.getByRole('button', { name: 'Add comment' }).click()
     await expect(page.getByRole('article').filter({ hasText: 'bir not' })).toBeVisible()
-    await page.getByRole('button', { name: 'Karpuz', exact: true }).click()
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await showJune(page)
     await expect(commentCount(june(page).nth(sixteenth))).toHaveText('1 comment')
 
     await june(page).nth(sixteenth).getByText('Sent by').click()
     await expect(page).toHaveURL(new RegExp(`/m/${key}$`))
-  })
-
-  test('the month heading stays in view while its month scrolls, under the strip of years', async ({ page }) => {
-    await openJune(page)
-    const heading = page.getByRole('heading', { name: 'June 2016' })
-
-    // Scroll down the month to its third memory, then look at the headings. Not a fixed distance, and
-    // all of it asked again until it holds: right after a jump the list is still loading around the
-    // month, and rows are drawn again while it does, so a memory can be gone or moved between two steps.
-    await settled(async () => {
-      await june(page).nth(fourteenth).scrollIntoViewIfNeeded({ timeout: 2000 })
-      await expect(june(page).nth(fourteenth)).toBeInViewport({ timeout: 2000 })
-      await expect(heading).toBeInViewport({ timeout: 2000 })
-      const bar = (await page.getByRole('navigation', { name: 'Pages' }).boundingBox())!
-      const strip = (await years(page).boundingBox())!
-      near(strip.y, bar.y + bar.height, 2)
-      const box = (await heading.boundingBox())!
-      near(box.y, strip.y + strip.height, 2)
-    })
   })
 
   test('a photo fades in once loaded, and the place has the photo\'s shape before that', async ({ page }) => {
@@ -221,30 +201,6 @@ test.describe('on a PC', () => {
     await context.close()
   })
 
-  test('the list of years at the right edge shows the year in view and jumps to a year or month', async ({ browser }) => {
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
-    await openList(page)
-    const list = years(page)
-
-    const edge = (await list.boundingBox())!
-    expect(edge.x + edge.width).toBeGreaterThanOrEqual(1440 - 1)
-    // One year is open, the year in view, with its months after it.
-    await expect(list.locator('[aria-current="true"]').first()).toBeVisible()
-
-    await list.getByRole('button', { name: '2016', exact: true }).click()
-    await list.getByRole('button', { name: 'June 2016' }).click()
-    const heading = page.getByRole('heading', { name: 'June 2016' })
-    await expect(heading).toBeInViewport()
-    await expect.poll(async () => (await heading.boundingBox())?.y ?? 9999).toBeLessThan(120)
-    await expect(list.getByRole('button', { name: '2016', exact: true })).toHaveAttribute('aria-current', 'true')
-    await expect(list.getByRole('button', { name: 'June 2016' })).toHaveAttribute('aria-current', 'true')
-
-    // The heading stays at the top while its month scrolls.
-    await page.evaluate(() => scrollBy(0, 700))
-    await expect.poll(async () => (await heading.boundingBox())?.y ?? 9999).toBeLessThan(120)
-    await context.close()
-  })
-
   test('does not scroll sideways at 900, 1440 and 1920 px', async ({ browser }) => {
     for (const width of [900, 1440, 1920]) {
       const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
@@ -256,9 +212,6 @@ test.describe('on a PC', () => {
 })
 
 async function openJuneWide(page: Page) {
-  await openList(page)
-  await years(page).getByRole('button', { name: '2016', exact: true }).click()
-  await years(page).getByRole('button', { name: 'June 2016' }).click()
-  await expect(page.getByRole('heading', { name: 'June 2016' })).toBeInViewport()
-  await expect(june(page)).toHaveCount(5)
+  await searchHere(page, 'Limon')
+  await showJune(page)
 }

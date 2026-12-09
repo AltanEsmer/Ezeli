@@ -28,7 +28,7 @@ async function device(browser: Browser, locale: string) {
 // Every piece of fixed text of one language: labels, and the fixed parts around the names in
 // sentences like "Sent by <names>". The names of the two languages themselves are not labels.
 function fragments(language: Language): string[] {
-  return Object.values(labels[language]).flatMap((label) => (typeof label === 'function' ? label('\u0000').split('\u0000') : [label])).filter(Boolean)
+  return Object.values(labels[language]).flatMap((label) => (typeof label === 'function' ? (label as (...args: string[]) => string)('\u0000', '\u0000').split('\u0000') : [label])).filter(Boolean)
 }
 
 // What a friend can read or hear on the screen: its text, and the names of its buttons and pictures.
@@ -98,28 +98,17 @@ for (const language of ['en', 'tr'] as const) {
       await page.unroute(/\/rest\/v1\/rpc\/search_memories/)
       await page.goto('/')
       await expect(stageDate(page)).toBeVisible()
-      // The people page, a person's page and one that is not there.
-      await page.getByRole('link', { name: labels[language].people }).click()
-      await expect(page.getByRole('list', { name: labels[language].people })).toBeVisible()
+      // The scope buttons, a person's scope (with the header line only a PC has room for) and a person who is not there.
+      await expect(page.getByRole('navigation', { name: labels[language].scope })).toBeVisible()
+      await expect(page.getByRole('button', { name: labels[language].everyone })).toHaveAttribute('aria-pressed', 'true')
       await expectOnly(page, language)
-      await page.getByRole('link', { name: /Limon/ }).click()
-      await expect(page.getByText(labels[language].firstMemory, { exact: true })).toBeVisible()
-      await expect(memories(page).first()).toBeVisible()
+      await page.getByRole('button', { name: 'Limon', exact: true }).click()
+      await expect.poll(() => new URL(page.url()).searchParams.get('of')).toBe('limon')
+      await expect(page.getByRole('button', { name: 'Limon', exact: true })).toHaveAttribute('aria-pressed', 'true')
       await expectOnly(page, language)
       await page.goto('/p/nobody')
       await expect(page.getByRole('heading', { name: labels[language].personMissingTitle })).toBeVisible()
       await expectOnly(page, language)
-      // The people page when it cannot load.
-      await page.route(/\/rpc\/people_page/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
-      await page.goto('/people')
-      await expect(page.getByRole('heading', { name: labels[language].failedTitle })).toBeVisible()
-      await expectOnly(page, language)
-      await page.unroute(/\/rpc\/people_page/)
-      await page.route(/\/rpc\/people_page/, (route) => route.fulfill({ json: [] }))
-      await page.goto('/people')
-      await expect(page.getByRole('heading', { name: labels[language].noPeople })).toBeVisible()
-      await expectOnly(page, language)
-      await page.unroute(/\/rpc\/people_page/)
       await page.goto('/')
       await expect(stageDate(page)).toBeVisible()
       // The timeline when it cannot load, and when it is empty.

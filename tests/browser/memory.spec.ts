@@ -402,9 +402,9 @@ test.describe('a friend on a memory', () => {
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
     await expect(heading(page)).toBeVisible()
-    await page.getByRole('link', { name: 'People', exact: true }).click()
-    await expect(page).toHaveURL(/\/people$/)
-    await expect(page.getByRole('list', { name: 'People' }).getByRole('listitem').first()).toBeVisible()
+    await page.getByRole('link', { name: 'Search', exact: true }).click()
+    await expect(page).toHaveURL(/\/search$/)
+    await expect(page.getByRole('search')).toBeVisible()
 
     expect(ownerCommand(['person', 'relink', '--name', name]).status).toBe(0)
 

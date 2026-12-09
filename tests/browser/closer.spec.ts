@@ -5,7 +5,7 @@
 // the slider (see support.ts). Tests run one after another: one of them hides a memory.
 import { createClient } from '@supabase/supabase-js'
 import { type Browser, type BrowserContextOptions, type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, labelButton, older, newer, openWide, ownerCommand, preview, publishableKey, secretKey, stageDate, strip, track } from './support.ts'
+import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, labelButton, older, newer, openWide, ownerCommand, preview, publishableKey, scopeBar, secretKey, stageDate, strip, track } from './support.ts'
 
 const owner = createClient(apiUrl, secretKey, { auth: { persistSession: false } })
 // The place the setup wrote on the memory of 14 March 2043, 10:00.
@@ -664,29 +664,29 @@ test.describe('Other years', () => {
 
 test.describe('sizes and looks', () => {
   test('the strip is as high at all years as before, and looking closer adds the way back: at the left of the top row wide, in a row of its own narrow', async ({ browser, page }) => {
-    // Narrow: 164 px at all years, with no row for the way back; 200 px when looking closer.
+    // Narrow: 216 px at all years (the row of scope buttons included), with no row for the way back; 252 px when looking closer.
     await openAt(page, MARCH_FIRST)
-    expect((await strip(page).boundingBox())!.height).toBe(164)
+    expect((await strip(page).boundingBox())!.height).toBe(216)
     await expect(crumbs(page)).toHaveCount(0)
     await labelButton(page, '2043, 161 memories').click()
     await expect(crumbs(page)).toBeVisible()
     const box = (await strip(page).boundingBox())!
-    expect(box.height).toBe(200)
+    expect(box.height).toBe(252)
     expect(box.y + box.height).toBe(844)
     const [back, row] = [(await older(page).boundingBox())!, (await crumbs(page).boundingBox())!]
     expect(row.y).toBeGreaterThanOrEqual(back.y + back.height)
-    expect(row.y + row.height).toBeLessThanOrEqual(box.y + 100)
+    expect(row.y + row.height).toBeLessThanOrEqual(box.y + 150)
     // The page's last content (the comment field) stays above the taller strip.
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
     const field = (await page.getByRole('textbox', { name: 'Add your note' }).boundingBox())!
     expect(field.y + field.height).toBeLessThanOrEqual((await strip(page).boundingBox())!.y)
     await labelButton(page, 'March 2043, 80 memories').click()
-    expect((await strip(page).boundingBox())!.height).toBe(200)
+    expect((await strip(page).boundingBox())!.height).toBe(252)
     await crumbs(page).getByRole('button', { name: 'All years' }).click()
     await expect(crumbs(page)).toHaveCount(0)
-    expect((await strip(page).boundingBox())!.height).toBe(164)
+    expect((await strip(page).boundingBox())!.height).toBe(216)
 
-    // Wide: 212 px at every level, and 196 px in a window under 780 px high; the way back is at the
+    // Wide: 212 px at every level, and 196 px in a window under 780 px high; the scope buttons and then the way back are at the
     // left of the top row and the count at its right.
     const { context, page: wide } = await wideAt(browser, MARCH_FIRST)
     for (const level of ['', '2043', '2043-03']) {
@@ -697,7 +697,10 @@ test.describe('sizes and looks', () => {
     const top = (await crumbs(wide).boundingBox())!
     const count = (await strip(wide).getByText(/ of 219$/).boundingBox())!
     const edge = (await strip(wide).boundingBox())!
-    expect(top.x).toBeLessThan(edge.x + 200)
+    // The scope buttons come first in the row; the way back follows them.
+    const whose = (await scopeBar(wide).boundingBox())!
+    expect(whose.x).toBeLessThan(edge.x + 200)
+    expect(top.x).toBeGreaterThanOrEqual(whose.x + whose.width - 1)
     expect(count.x).toBeGreaterThan(edge.x + edge.width - 300)
     expect(Math.abs(top.y + top.height / 2 - (count.y + count.height / 2))).toBeLessThan(4)
     await wide.setViewportSize({ width: 1440, height: 760 })

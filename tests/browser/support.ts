@@ -100,7 +100,38 @@ export const crumbs = (page: Page) => strip(page).getByRole('navigation', { name
 export const dots = (page: Page) => strip(page).getByRole('button', { name: /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), |^\d+ \S+ \d{4} (Pazartesi|Salı|Çarşamba|Perşembe|Cuma|Cumartesi|Pazar)/ })
 // The preview of a dot.
 export const preview = (page: Page) => page.getByRole('tooltip')
-export const position = (page: Page, text: string) => strip(page).getByText(text, { exact: true })
+export const position = (page: Page, text: string | RegExp) => strip(page).getByText(text, { exact: typeof text === 'string' })
+
+// The scope buttons of the strip (whose memories): Everyone, then one button for each person; the chosen one is pressed.
+export const scopeBar = (page: Page) => page.getByRole('navigation', { name: /^(Whose memories|Kimin anıları)$/ })
+export const scopeButton = (page: Page, name: string | RegExp) => scopeBar(page).getByRole('button', { name, exact: typeof name === 'string' })
+// The scope in the address, as a friend's reload would keep it: poll it, never read it straight after a press.
+export const scopeOf = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('of'))
+
+// The one list of memory cards left is the search results: signs in, finds `words` on the search screen
+// and waits for the first card. `loadUntil` scrolls down until the list has grown to hold `card`.
+export async function openResults(page: Page, words: string, link = addPerson(fruit('Karpuz'))) {
+  await page.goto(link)
+  await searchHere(page, words)
+}
+// The same, from a stage a friend is already signed in on.
+export async function searchHere(page: Page, words: string) {
+  await expect(stageDate(page)).toBeVisible()
+  await page.getByRole('link', { name: /^(Search|Ara)$/, exact: true }).click()
+  await findWords(page, words)
+}
+export async function findWords(page: Page, words: string) {
+  await page.getByRole('searchbox').fill(words)
+  await page.getByRole('searchbox').press('Enter')
+  await expect(page.getByRole('article').first()).toBeVisible()
+}
+export async function loadUntil(page: Page, cards: Locator, n = 1) {
+  for (let i = 0; i < 250 && (await cards.count()) < n; i += 1) {
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await page.waitForTimeout(300)
+  }
+  await expect(cards).toHaveCount(n)
+}
 
 // Opens the stage on the newest memory with a fresh friend and waits until it shows.
 export async function openStage(page: Page, link = addPerson(fruit('Karpuz'))) {

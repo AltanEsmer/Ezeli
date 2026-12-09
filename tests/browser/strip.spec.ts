@@ -3,7 +3,7 @@
 // archive is checked in large.spec.ts. Things are found by role and name; the bars are the one thing
 // with no name, so a test reads their `data-count`.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, stageDate, stagePhoto, strip, track, yearButton } from './support.ts'
+import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, scopeBar, stageDate, stagePhoto, strip, track, yearButton } from './support.ts'
 
 const NEWEST = 'Saturday, July 15, 2023'
 const SECOND = 'Friday, July 14, 2023'
@@ -349,9 +349,12 @@ test.describe('on a phone', () => {
     const box = (await strip(page).boundingBox())!
     expect(box.y + box.height).toBe(844)
     const [back, forward, count] = [(await older(page).boundingBox())!, (await newer(page).boundingBox())!, (await position(page, '4 of 4').boundingBox())!]
+    // The row of scope buttons is the first row of the strip; the top row of steps comes right under it.
+    const whose = (await scopeBar(page).boundingBox())!
+    expect(whose.y).toBeGreaterThanOrEqual(box.y)
     for (const part of [back, forward, count]) {
-      expect(part.y).toBeGreaterThanOrEqual(box.y)
-      expect(part.y + part.height).toBeLessThan(box.y + 60)
+      expect(part.y).toBeGreaterThanOrEqual(whose.y + whose.height - 1)
+      expect(part.y + part.height).toBeLessThan(whose.y + whose.height + 60)
     }
     expect(back.x + back.width).toBeLessThanOrEqual(count.x)
     expect(count.x + count.width).toBeLessThanOrEqual(forward.x)
@@ -485,6 +488,7 @@ for (const [where, size] of [['on a phone', { width: 390, height: 844 }], ['on a
       await page.goto('/search')
       await page.getByRole('link', { name: 'Ezeli' }).click()
       await older(page).click()
+      await expect(position(page, '3 of 4')).toBeVisible()
       await older(page).click()
       await expect(position(page, '2 of 4')).toBeVisible()
       await playButton(page).click()
