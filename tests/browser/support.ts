@@ -154,5 +154,6 @@ export async function stepTo(page: Page, date: string | RegExp) {
   await expect(heading).toHaveText(date)
 }
 
-// Waits until everything that moves has stopped (a step slides the memory in), so a measure is of the resting stage.
-export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
+// Waits until everything that moves has stopped (a step slides the memory in), so a measure is of the resting
+// stage. A slide cut short by the next step has stopped too.
+export const settled = (page: Page) => page.evaluate(async () => { await Promise.allSettled(document.getAnimations().map((animation) => animation.finished)) })
