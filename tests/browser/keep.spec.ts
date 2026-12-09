@@ -257,7 +257,8 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
           const row = (await scopeBar(page).boundingBox())!
           const button = (await scopeButton(page, 'Kept').boundingBox())!
           return button.x + button.width - (row.x + row.width)
-        }).toBeLessThanOrEqual(0.5)
+        // Widths are parts of a pixel and the row scrolls by whole ones.
+        }).toBeLessThan(1)
       } finally {
         await page.unrouteAll({ behavior: 'wait' })
         await page.setViewportSize({ width, height })
