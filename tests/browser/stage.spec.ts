@@ -63,8 +63,8 @@ test.describe('on a phone', () => {
   test('older and newer step through the memories, are disabled at the ends, and Back leaves the stage', async ({ page }) => {
     await page.goto(addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toBeVisible()
-    await page.getByRole('link', { name: 'Search' }).click()
-    await expect(page.getByRole('search')).toBeVisible()
+    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+    await expect(page).toHaveURL(/\/import$/)
     await page.getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toHaveText(NEWEST)
 
@@ -80,8 +80,8 @@ test.describe('on a phone', () => {
 
     // Stepping replaced the history entry, so one Back goes to where the stage was entered from.
     await page.goBack()
-    await expect(page.getByRole('search')).toBeVisible()
-    expect(await path(page)).toBe('/search')
+    await expect(page).toHaveURL(/\/import$/)
+    expect(await path(page)).toBe('/import')
   })
 
   test('a press of Older while the next memory is still on its way is not lost', async ({ page }) => {
@@ -316,8 +316,8 @@ test.describe('on a PC', () => {
   test('Back leaves the stage after any number of steps, the full-screen photo is one Back step, and Ezeli goes to the newest', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toBeVisible()
-    await page.goto('/search')
-    await expect(page.getByRole('search')).toBeVisible()
+    await page.goto('/import')
+    await expect(page).toHaveURL(/\/import$/)
     await page.getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toHaveText(NEWEST)
     await older(page).click()
@@ -336,7 +336,7 @@ test.describe('on a PC', () => {
     await page.goBack()
     await expect(stageDate(page)).toHaveText('Sunday, March 5, 2023')
     await page.goBack()
-    await expect(page.getByRole('search')).toBeVisible()
+    await expect(page).toHaveURL(/\/import$/)
     await context.close()
   })
 

@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { makeSmallExport } from './large.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, fruit, lineAddress, ownerCommand } from './support.ts'
 
 export const options = ['Karpuz', 'Limon', 'Fıstık']
 export const author = 'Limon'
@@ -15,12 +15,9 @@ export async function configureRound(page: Page, quotes: string[], year: number)
   }
 
   await page.goto(addPerson(fruit('Armut')))
-  await page.getByRole('link', { name: 'Search', exact: true }).click()
   const sources = []
   for (const quote of quotes) {
-    await page.getByRole('searchbox').fill(quote)
-    const card = page.getByRole('article').filter({ has: page.getByRole('blockquote').filter({ hasText: quote }) })
-    const address = (await card.getByRole('link').getAttribute('href'))!
+    const address = await lineAddress(page, quote, quote)
     const code = runOwner(['memory', address]).split('\n').find((line) => line.endsWith(quote))?.split(' ')[0]
     expect(code).toBeTruthy()
     sources.push({ address, code: code! })

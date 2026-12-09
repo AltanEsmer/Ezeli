@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { clipPeople, makeClipExport } from '../clip-export.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, findLines, fruit, jumpLines, ownerCommand } from './support.ts'
 
 test('restores playback in place, retains an omitted file, and hides one same-minute clip', async ({ page, browser, request }) => {
   test.setTimeout(90_000)
@@ -18,9 +18,8 @@ test('restores playback in place, retains an omitted file, and hides one same-mi
     rmSync(first)
     load()
     await page.goto(addPerson(fruit('Karpuz')))
-    await page.getByRole('link', { name: 'Search', exact: true }).click()
-    await page.getByRole('searchbox').fill('First clip caption')
-    await page.getByRole('article').filter({ hasText: 'Monday, November 21, 2022' }).getByRole('link').click()
+    await findLines(page, 'First clip caption')
+    await jumpLines(page).filter({ hasText: 'Nov 21, 2022' }).click()
     const memory = page.url()
     await expect(conversation.getByText('First clip caption')).toBeVisible()
     await expect(conversation.locator('video')).toHaveCount(2)

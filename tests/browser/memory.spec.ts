@@ -38,8 +38,8 @@ async function newestAddress(page: Page) {
 // Enters the stage from another page, so that one Back leaves it.
 async function openStageFromSearch(page: Page) {
   await openStage(page)
-  await page.getByRole('link', { name: 'Search' }).click()
-  await expect(page.getByRole('search')).toBeVisible()
+  await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+  await expect(page).toHaveURL(/\/import$/)
   await page.getByRole('link', { name: 'Ezeli' }).click()
   await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
 }
@@ -184,7 +184,7 @@ test.describe('a friend on a memory', () => {
 
     // Stepping replaced the entry of the stage, so Back goes to the search it was entered from.
     await page.goBack()
-    await expect(page.getByRole('search')).toBeVisible()
+    await expect(page).toHaveURL(/\/import$/)
     await page.goForward()
     await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
     await expect(page).toHaveURL(second)
@@ -276,7 +276,7 @@ test.describe('a friend on a memory', () => {
     await viewer.getByRole('button', { name: 'Close' }).click()
     await expect(viewer).toHaveCount(0)
     await page.goBack()
-    await expect(page.getByRole('search')).toBeVisible()
+    await expect(page).toHaveURL(/\/import$/)
   })
 
   test('asks for fresh links once when a photo\'s link has run out, then shows the photo', async ({ page }) => {
@@ -402,9 +402,9 @@ test.describe('a friend on a memory', () => {
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
     await expect(heading(page)).toBeVisible()
-    await page.getByRole('link', { name: 'Search', exact: true }).click()
-    await expect(page).toHaveURL(/\/search$/)
-    await expect(page.getByRole('search')).toBeVisible()
+    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+    await expect(page).toHaveURL(/\/import$/)
+    await expect(page).toHaveURL(/\/import$/)
 
     expect(ownerCommand(['person', 'relink', '--name', name]).status).toBe(0)
 

@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { makeSmallExport } from './large.ts'
-import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, newer, older, ownerCommand, secretKey } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, findLines, fruit, jumpLines, newer, older, ownerCommand, secretKey } from './support.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -21,13 +21,8 @@ async function importChat(chat: string, memories: Parameters<typeof makeSmallExp
   }
 }
 
-async function search(page: Page, query: string) {
-  await page.getByRole('link', { name: 'Search', exact: true }).click()
-  await page.getByRole('searchbox').fill(query)
-  await page.getByRole('searchbox').press('Enter')
-}
-
-const cardLink = (page: Page, caption: string) => page.getByRole('article').filter({ hasText: caption }).getByRole('link')
+const search = findLines
+const cardLink = (page: Page, caption: string) => jumpLines(page).filter({ hasText: caption }).first()
 const relatedMemories = (page: Page) => page.getByRole('region', { name: 'Related memories' })
 
 test('opens a nearby Memory from the same chat with no GPS and returns with Back', async ({ page }) => {
@@ -58,7 +53,6 @@ test('opens a nearby Memory from the same chat with no GPS and returns with Back
   await expect(nearby).toContainText('May 9, 2002')
   await expect(newer(page)).toBeVisible()
 
-  await page.goBack()
   await page.getByRole('button', { name: /^Menu/ }).click()
   const savedLanguage = page.waitForResponse((response) => response.url().includes('/rpc/set_my_language'))
   await page.getByRole('button', { name: 'Türkçe' }).click()

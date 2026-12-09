@@ -17,26 +17,25 @@ export default defineConfig({
     // Imports more chats of its own, so it runs after the timeline tests have counted.
     { name: 'memory-import', testMatch: 'memory.setup.ts', dependencies: ['memories'] },
     { name: 'memory', testMatch: ['memory.spec.ts', 'comments.spec.ts'], dependencies: ['memory-import'] },
-    // The full timeline: imports chats of its own, so it runs after the tests above have counted.
-    { name: 'full-timeline', testMatch: 'full-timeline.spec.ts', dependencies: ['memory'] },
+    // Two more chats, imported once: the tests below count them, so they run after the tests above have counted.
+    { name: 'full-timeline', testMatch: 'full-timeline.setup.ts', dependencies: ['memory'] },
     // The people pages: they read what the earlier projects imported and what people.setup.ts adds.
     { name: 'people-import', testMatch: 'people.setup.ts', dependencies: ['full-timeline'] },
     { name: 'people', testMatch: 'people.spec.ts', dependencies: ['people-import'] },
-    // Seed the shared Search fixtures before its parallel workers start.
-    { name: 'search-import', testMatch: 'search.setup.ts', dependencies: ['people'] },
-    { name: 'search', testMatch: 'search.spec.ts', dependencies: ['search-import'] },
+    // Seed the shared fixtures of the jump box before its parallel workers start.
+    { name: 'jump-import', testMatch: 'jump.setup.ts', dependencies: ['people'] },
+    { name: 'jump', testMatch: 'jump.spec.ts', dependencies: ['jump-import'] },
     // Last: a few thousand made-up memories, made at test time. They are removed once every test
     // that uses them has finished (the teardown), so one failure cannot take the data from the next.
-    { name: 'large-import', testMatch: 'large.setup.ts', dependencies: ['search'], teardown: 'large-clean' },
+    { name: 'large-import', testMatch: 'large.setup.ts', dependencies: ['jump'], teardown: 'large-clean' },
     { name: 'large', testMatch: 'large.spec.ts', dependencies: ['large-import'], fullyParallel: false },
     { name: 'large-clean', testMatch: 'large.teardown.ts' },
     // Hides things of a chat of its own, last: it adds a chat, and the tests above count memories.
     { name: 'hiding', testMatch: 'hiding.spec.ts', dependencies: ['large'] },
-    // A made-up album of June 2021, for the memory on a list: it adds a chat, so it runs last.
+    // A made-up album of June 2016 (the tests below find it): it adds a chat, so it runs last.
     { name: 'memory-list-import', testMatch: 'memory-list.setup.ts', dependencies: ['hiding'] },
-    { name: 'memory-list', testMatch: 'memory-list.spec.ts', dependencies: ['memory-list-import'] },
     // A long chat for the memory screen: it adds a memory, so it runs after everything that counts.
-    { name: 'memory-screen-import', testMatch: 'memory-screen.setup.ts', dependencies: ['memory-list'] },
+    { name: 'memory-screen-import', testMatch: 'memory-screen.setup.ts', dependencies: ['memory-list-import'] },
     { name: 'memory-screen', testMatch: 'memory-screen.spec.ts', dependencies: ['memory-screen-import'] },
     // Last: every screen, the private page and the menu at four widths, and less motion.
     { name: 'whole-interface', testMatch: 'whole-interface.spec.ts', dependencies: ['memory-screen'] },

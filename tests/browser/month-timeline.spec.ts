@@ -48,8 +48,8 @@ test('the old address of a month opens the stage on that month, with its memorie
   // The last memory of the month, by its dot; leaving the stage and coming Back, and a reload, keep it.
   await dots(page).last().click()
   await expect(stageDate(page)).toHaveText('Thursday, December 31, 2020')
-  await page.getByRole('link', { name: 'Search' }).click()
-  await expect(page.getByRole('search')).toBeVisible()
+  await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+  await expect(page).toHaveURL(/\/import$/)
   await page.goBack()
   await expect(stageDate(page)).toHaveText('Thursday, December 31, 2020')
   await expect(page).toHaveURL(/\?in=2020-12$/)

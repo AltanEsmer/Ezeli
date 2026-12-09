@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, newer, older, stageDate, stagePhoto } from './support.ts'
+import { addPerson, apiUrl, findLines, fruit, jumpLines, newer, older, ownerCommand, publishableKey, stageDate, stagePhoto } from './support.ts'
 
 const CHAT = 'Gizli Tatil'
 const stack = localStack()
@@ -174,22 +174,18 @@ test('with the friend\'s own token, nothing hidden can be read from the database
   expect(files.data!.some((file) => file.name.startsWith(july15))).toBe(false)
 })
 
-test('a memory whose address moved still opens from the search results, with its viewer, Older, Newer and Back', async ({ page }) => {
+test('a memory whose address moved still opens from the jump box, with its viewer, Older and Newer', async ({ page }) => {
   await signIn(page)
   const key = await addressOf(ids[0]!)
   expect(key).not.toBe(july14)
 
   // A word of a message that was not hidden finds the memory, under its new address.
-  await page.getByRole('link', { name: 'Search', exact: true }).click()
-  await page.getByRole('searchbox').fill('ışık şahane')
-  await page.getByRole('searchbox').press('Enter')
-  const card = page.getByRole('article').filter({ has: page.locator(`a[href$="/m/${key}"]`) })
-  await expect(card).toHaveCount(1)
-  const others = (await page.getByRole('article').count()) - 1
-  await card.getByRole('link').click()
+  await findLines(page, 'ışık şahane')
+  const line = jumpLines(page).and(page.locator(`[href$="/m/${key}"]`))
+  await expect(line).toHaveCount(1)
+  await line.click()
 
   // The photo that is left opens full screen, and the phone's Back closes it and stays here.
-  await expect(page.getByRole('button', { name: /Search$/ })).toBeVisible()
   await stagePhoto(page).click()
   const viewer = page.getByRole('dialog', { name: 'Photo' })
   await expect(viewer.getByText('1 / 1')).toBeVisible()
@@ -197,15 +193,10 @@ test('a memory whose address moved still opens from the search results, with its
   await expect(viewer).toHaveCount(0)
   await expect(page).toHaveURL(new RegExp(`/m/${key}$`))
 
-  // Earlier and Later step to the neighbours (the other results, when there are any), and Back still
-  // leads to the results.
-  if (others > 0) {
-    const later = newer(page)
-    const earlier = older(page)
-    await expect(later.or(earlier).first()).toBeEnabled()
-    await ((await later.isEnabled()) ? later : earlier).click()
-    await expect(page).not.toHaveURL(new RegExp(`/m/${key}$`))
-  }
-  await page.getByRole('button', { name: /Search$/ }).click()
-  await expect(page.getByRole('searchbox')).toHaveValue('ışık şahane')
+  // Older and Newer step to the neighbours.
+  const later = newer(page)
+  const earlier = older(page)
+  await expect(later.or(earlier).first()).toBeEnabled()
+  await ((await later.isEnabled()) ? later : earlier).click()
+  await expect(page).not.toHaveURL(new RegExp(`/m/${key}$`))
 })

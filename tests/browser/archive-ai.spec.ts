@@ -275,8 +275,8 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
         expect(new URL(page.url()).pathname).toBe(path)
         // Leaving the stage with the popup open and coming back finds it open, and Back closes it.
         await askButton(page).click()
-        await page.getByRole('link', { name: 'Search', exact: true }).click()
-        await expect(page.getByRole('searchbox')).toBeVisible()
+        await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+        await expect(page).toHaveURL(/\/import$/)
         await page.goBack()
         await expect(dialog(page)).toBeVisible()
         await page.goBack()

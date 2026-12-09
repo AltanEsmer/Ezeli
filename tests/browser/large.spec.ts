@@ -1,118 +1,14 @@
-// The timeline with a few thousand memories behind it (large.setup.ts). The search results (the one
-// list left) hold only the memories near the screen however far the friend goes, every memory is
-// reached once and in order, and coming back from a memory returns to it; the strip and a person's
+// The stage with a few thousand memories behind it (large.setup.ts): the strip and a person's
 // scope count, place and step through thousands. What is expected is read from the database, never
 // counted by hand.
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
 import { large } from './large.ts'
-import { addPerson, bars, crumbs, dots, fruit, newer, openResults, openWide, position, scopeButton, stageDate, track, yearButton } from './support.ts'
+import { addPerson, bars, crumbs, dots, fruit, newer, openWide, position, scopeButton, stageDate, track, yearButton } from './support.ts'
 
 test.setTimeout(300_000)
 
 const stack = localStack()
-const memories = (page: Page) => page.getByRole('article')
-// The most memories (and photos) the page may hold at once: a screen or two of them, not thousands.
-const MOST_MEMORIES = 80
-const MOST_PHOTOS = 120
-
-// The long list is the search results for a word of every memory of the chat ("Anı 17 öncesi").
-async function open(page: Page, name = fruit('Karpuz')) {
-  await openResults(page, 'Anı', addPerson(name))
-}
-
-// Scrolls the whole way in one direction, a bit less than the part of the page that is held at a
-// time, and returns every memory met, in the order of the screen, with the most held at once.
-// It stops the test at once if a memory is doubled in the page or a month's heading comes back.
-async function sweep(page: Page, direction: 'down' | 'up') {
-  return page.evaluate(async (way) => {
-    const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
-    const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
-    const order: string[] = []
-    const seen = new Set<string>()
-    let mostMemories = 0
-    let mostPhotos = 0
-    let steady = 0
-    let before = ''
-    for (let step = 0; step < 6000; step += 1) {
-      const keys = [...document.querySelectorAll<HTMLElement>('article[data-key]')].map((card) => card.dataset.key!)
-      if (new Set(keys).size !== keys.length) throw new Error('a memory is in the page twice')
-      const months = [...document.querySelectorAll<HTMLElement>('section[data-month]')].map((section) => section.dataset.month!).filter((month, i, all) => month !== all[i - 1])
-      if (new Set(months).size !== months.length) throw new Error(`a month comes back: ${months.join(' ')}`)
-      mostMemories = Math.max(mostMemories, keys.length)
-      mostPhotos = Math.max(mostPhotos, document.querySelectorAll('img').length)
-      const fresh = keys.filter((key) => !seen.has(key))
-      for (const key of fresh) seen.add(key)
-      if (way === 'down') order.push(...fresh)
-      else order.unshift(...fresh)
-
-      const atEnd = way === 'down' ? scrollY + innerHeight >= document.documentElement.scrollHeight - 4 : scrollY <= 0
-      const now = `${document.documentElement.scrollHeight}:${keys.length}:${seen.size}`
-      steady = atEnd && now === before ? steady + 1 : 0
-      before = now
-      if (steady >= 5) break
-      scrollBy(0, way === 'down' ? 2500 : -2500)
-      // Wait until what is held has stopped changing: the memories near the screen are in the page.
-      let held = -1
-      for (let calm = 0, waited = 0; calm < 3 && waited < 100; waited += 1) {
-        await frames()
-        await pause(10)
-        const now = document.querySelectorAll('article').length
-        calm = now === held && !document.querySelector('[role="status"]') ? calm + 1 : 0
-        held = now
-      }
-    }
-    return { order, mostMemories, mostPhotos }
-  }, direction)
-}
-
-function differs(found: string[], expected: string[]): string {
-  const at = expected.findIndex((key, i) => found[i] !== key)
-  return at < 0 && found.length === expected.length ? 'same' : `first difference at ${at} of ${expected.length} (found ${found.length}): expected ${expected.slice(at, at + 3)}, found ${found.slice(at, at + 3)}`
-}
-
-test('coming back from a memory returns to it, though it is far from the first', async ({ page }) => {
-  await open(page)
-  // Scroll on a long way, to a memory that is neither the first of its page nor on screen at the top.
-  for (let i = 0; i < 6; i += 1) {
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(250)
-  }
-  await memories(page).nth(6).scrollIntoViewIfNeeded()
-  const card = memories(page).nth(6)
-  const key = await card.getAttribute('data-key')
-  const date = await card.getByRole('heading').textContent()
-
-  await card.getByRole('link').click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(date!)
-  await page.goBack()
-  const same = page.locator(`article[data-key="${key}"]`)
-  await expect(same).toBeInViewport({ ratio: 0.5 })
-  expect(await memories(page).count()).toBeLessThan(MOST_MEMORIES)
-
-  // By the button too, and the memories above and below it load as they are reached.
-  await same.getByRole('link').click()
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.locator(`article[data-key="${key}"]`)).toBeInViewport({ ratio: 0.5 })
-  await page.evaluate(() => scrollBy(0, -5000))
-  await expect.poll(() => memories(page).count()).toBeGreaterThan(0)
-})
-
-test('says so when a page cannot be loaded, and loads it when tried again', async ({ page }) => {
-  await open(page)
-  const alert = page.getByRole('alert')
-  const pages = '**/rest/v1/rpc/search_memories_with_matches'
-
-  // More below fails: one line and a button, then the same page loads.
-  await page.route(pages, (route) => route.abort())
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-  await expect(alert).toContainText('Could not load')
-  const before = await page.locator('[data-chunk]').count()
-  await page.unroute(pages)
-  await alert.getByRole('button', { name: 'Try again' }).click()
-  await expect(alert).toHaveCount(0)
-  await expect.poll(() => page.locator('[data-chunk]').count()).toBeGreaterThan(before)
-})
 
 // A table of the database, all its rows (read with the owners' key, never through the functions the screen uses).
 async function read<T>(path: string): Promise<T[]> {
@@ -136,20 +32,6 @@ async function expectedPersonKeys(slug: string): Promise<string[]> {
   const all = await read<{ id: string; key: string }>('timeline?select=id,key&order=local_at.desc,key.desc')
   return all.filter((row) => took.has(row.id)).map((row) => row.key)
 }
-
-test('the search results scroll through every memory of the chat once and in order, with few in the page', async ({ page }) => {
-  const [chat] = await read<{ id: string }>(`chats?select=id&name=eq.${encodeURIComponent(large.chat)}`)
-  const mine = new Set((await read<{ key: string }>(`memories?select=key&chat_id=eq.${chat!.id}`)).map((row) => row.key))
-  const expected = (await archive()).filter((row) => mine.has(row.key)).map((row) => row.key).reverse()
-  expect(expected.length).toBe(large.memories)
-  await open(page)
-
-  const { order, mostMemories, mostPhotos } = await sweep(page, 'down')
-  // Words of other chats may also be found; the chat's own memories come once each and in order.
-  expect(differs(order.filter((key) => mine.has(key)), expected)).toBe('same')
-  expect(mostMemories).toBeLessThan(MOST_MEMORIES)
-  expect(mostPhotos).toBeLessThan(MOST_PHOTOS)
-})
 
 test("a person's scope counts, places and steps through only their memories, though thousands lie around them", async ({ browser }) => {
   const expected = await expectedPersonKeys('limon')

@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { makeSmallExport } from './large.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, fruit, lineAddress, ownerCommand } from './support.ts'
 
 test.use({ locale: 'en-US' })
 test.describe.configure({ mode: 'serial' })
@@ -13,10 +13,7 @@ test('a friend guesses once, opens the exact quote in context, and returns to th
   // The memory-screen setup imports this invented conversation through the owner CLI.
   const friend = fruit('Armut')
   await page.goto(addPerson(friend))
-  await page.getByRole('link', { name: 'Search', exact: true }).click()
-  await page.getByRole('searchbox').fill('Dileğimi')
-  const card = page.getByRole('article').filter({ hasText: 'July 21, 2018' })
-  const address = (await card.getByRole('link').getAttribute('href'))!
+  const address = await lineAddress(page, 'Dileğimi', quote)
   expect(address).toMatch(/^\/m\//)
   await page.goto(address)
   await expect(page.getByRole('region', { name: 'Conversation' }).getByRole('button', { name: /later messages/i })).toBeVisible()
@@ -98,10 +95,7 @@ test('an owner can curate a line beyond the first page of a long Memory', async 
 
   const friend = fruit('Armut')
   await page.goto(addPerson(friend))
-  await page.getByRole('link', { name: 'Search', exact: true }).click()
-  await page.getByRole('searchbox').fill(lateQuote)
-  const card = page.getByRole('article').filter({ hasText: lateQuote })
-  const address = (await card.getByRole('link').getAttribute('href'))!
+  const address = await lineAddress(page, lateQuote, lateQuote)
   const listed = ownerCommand(['memory', address])
   expect(listed.status, listed.stderr).toBe(0)
   const lines = listed.stdout.split('\n')

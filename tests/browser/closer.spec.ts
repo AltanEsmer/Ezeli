@@ -243,8 +243,8 @@ for (const [where, open] of [
 test.describe('the address', () => {
   test('carries the level, keeps it on a reload and on coming back, drops what is not a level, and Back from the stage leaves it', async ({ page }) => {
     await page.goto(addPerson(fruit('Karpuz')))
-    await page.getByRole('link', { name: 'Search' }).click()
-    await expect(page.getByRole('search')).toBeVisible()
+    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+    await expect(page).toHaveURL(/\/import$/)
     await page.getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
     const entries = await page.evaluate(() => history.length)
@@ -264,15 +264,15 @@ test.describe('the address', () => {
     await expect(bars(page)).toHaveCount(31)
 
     // Leaving the stage and coming Back keeps the level.
-    await page.getByRole('link', { name: 'Search' }).click()
-    await expect(page.getByRole('search')).toBeVisible()
+    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+    await expect(page).toHaveURL(/\/import$/)
     await page.goBack()
     await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
     await expect.poll(() => levelOf(page)).toBe('2043-03')
     await expect(bars(page)).toHaveCount(31)
     // The entry of the stage was replaced, so Back from it leaves for the page before.
     await page.goBack()
-    await expect(page.getByRole('search')).toBeVisible()
+    await expect(page).toHaveURL(/\/import$/)
   })
 
   test('drops a value that is not a year or a month, or does not hold the memory, without an error', async ({ page }) => {
@@ -363,11 +363,11 @@ test.describe('presses that overlap', () => {
     await slow(page, /\/rpc\/timeline_page/, 500)
     await year.click()
     await expect.poll(() => url(page).pathname).toBe('/timeline/2001-07')
-    await page.getByRole('link', { name: 'Search' }).click()
-    await expect(page.getByRole('search')).toBeVisible()
+    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+    await expect(page).toHaveURL(/\/import$/)
     await page.waitForTimeout(900)
-    expect(url(page).pathname).toBe('/search')
-    await expect(page.getByRole('search')).toBeVisible()
+    expect(url(page).pathname).toBe('/import')
+    await expect(page).toHaveURL(/\/import$/)
   })
 })
 
