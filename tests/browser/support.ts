@@ -156,3 +156,14 @@ export async function stepTo(page: Page, date: string | RegExp) {
 
 // Waits until everything that moves has stopped (a step slides the memory in), so a measure is of the resting stage.
 export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
+
+// Keep: the button in the row of the comment field (the scope button "Kept" is in the strip, so the row
+// tells them apart), and the marks the strip draws for kept memories where it draws no dots (decoration,
+// `data-mark`: nothing else tells a test they are there).
+export const keepRow = (page: Page) => page.getByRole('textbox', { name: /^(Add your note|Notunu ekle)$/ }).locator('xpath=..')
+export const keepButton = (page: Page) => keepRow(page).getByRole('button', { name: /^(Keep|Kept|Sakla|Saklandı)$/ })
+export const marks = (page: Page) => strip(page).locator('[data-mark]')
+// A kept memory's dot is named with the word "kept" last.
+export const keptDots = (page: Page) => strip(page).getByRole('button', { name: /, (kept|saklandı)$/ })
+// The bars of the strip added up: how many memories they count.
+export const barTotal = (page: Page) => bars(page).evaluateAll((all) => all.reduce((n, each) => n + Number((each as HTMLElement).dataset.count), 0))
