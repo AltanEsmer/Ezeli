@@ -84,6 +84,15 @@ export const stagePhoto = (page: Page) => page.getByRole('figure').getByRole('bu
 export const older = (page: Page) => page.getByRole('button', { name: /^(Older memory|Daha eski anı)$/ })
 export const newer = (page: Page) => page.getByRole('button', { name: /^(Newer memory|Daha yeni anı)$/ })
 
+// The timeline strip: its track (a slider named for the screen reader), the count beside it, the bars
+// (decoration with one number each, `data-count`: nothing else tells a test how tall they are) and a
+// button for each year.
+export const track = (page: Page) => page.getByRole('slider', { name: /^(Timeline|Zaman çizgisi)$/ })
+export const strip = (page: Page) => page.getByRole('region', { name: /^(Timeline|Zaman çizgisi)$/ })
+export const bars = (page: Page) => page.getByRole('img', { name: /^(Memories over time|Zamana göre anılar)$/ }).locator('i')
+export const yearButton = (page: Page, year: string) => page.getByRole('button', { name: new RegExp(`^${year}, `) })
+export const position = (page: Page, text: string) => strip(page).getByText(text, { exact: true })
+
 // Opens the stage on the newest memory with a fresh friend and waits until it shows.
 export async function openStage(page: Page, link = addPerson(fruit('Karpuz'))) {
   await page.goto(link)

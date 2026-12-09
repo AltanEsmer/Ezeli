@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { memoryPath, navigate } from './route.ts'
 import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
 
@@ -145,4 +146,126 @@ export function useMemory(key: string | null): { state: MemoryState; reload: () 
 
   useEffect(() => { void reload() }, [reload])
   return { state, reload, relink }
+}
+
+// Where a memory is among all of them, in the order the arrows step through. The stage and the strip
+// ask only here for counts and places.
+export type Place = { key: string; at: string; position: number }
+type End = { key: string; at: string }
+export type Strip = { total: number; first: End; last: End; from: string; to: string; counts: number[]; years: Record<string, number> }
+
+// The strip's counts are kept for five minutes and shared by everyone who shows them (the strip, the
+// header). What was learned about places goes with them, as an import or a hidden memory changes both.
+// `shown` is the last answer: undefined until the first one, null when the request failed.
+let counted: { at: number; found: Promise<Strip | null> } | null = null
+let shown: Strip | null | undefined
+const watching = new Set<() => void>()
+const places = new Map<string, Place>()
+
+function loadStrip(): Promise<Strip | null> {
+  if (counted && Date.now() - counted.at < KEPT_MS) return counted.found
+  places.clear()
+  const found = Promise.resolve(supabase.rpc('timeline_strip')).then(({ data, error }) => {
+    const strip = error || !(data as Strip | null)?.total ? null : (data as Strip)
+    if (counted?.found !== found) return strip
+    // A failed request is asked again the next time a memory is opened.
+    if (!strip) counted = null
+    shown = strip
+    for (const tell of watching) tell()
+    return strip
+  })
+  counted = { at: Date.now(), found }
+  return found
+}
+
+const watch = (tell: () => void) => {
+  watching.add(tell)
+  return () => { watching.delete(tell) }
+}
+
+export function useStrip(): Strip | null | undefined {
+  useEffect(() => { void loadStrip() }, [])
+  return useSyncExternalStore(watch, () => shown)
+}
+
+async function whereIs(args: { p_key: string } | { p_at: string }): Promise<Place | null> {
+  const { data } = await supabase.rpc('timeline_place', args)
+  const place = data as Place | null
+  if (place) places.set(place.key, place)
+  return place
+}
+
+// The place of the memory on show. The last one stays until the new one is known; when it cannot be
+// found there is none, so the count and the marker never stay on another memory. Each new memory also
+// asks for the counts again once they are five minutes old.
+export function usePlace(key: string): Place | null {
+  const [place, setPlace] = useState<Place | null>(null)
+  useEffect(() => {
+    void loadStrip()
+    const known = places.get(key)
+    if (known) return setPlace(known)
+    let stale = false
+    void whereIs({ p_key: key }).then((found) => { if (!stale) setPlace(found) })
+    return () => { stale = true }
+  }, [key])
+  return place
+}
+
+// A move to another memory: which way it went (the stage slides in from there), or `quick` (a drag:
+// a short change that does not slide). Every move replaces the history entry, so Back leaves the stage.
+type Move = { direction?: 'older' | 'newer'; quick?: boolean }
+let moved: (Move & { to: string }) | null = null
+export const movedTo = (key: string) => (moved?.to === key ? moved : null)
+// Leaving the stage forgets the last move: a memory opened again later does not slide.
+export const forgetMove = () => { moved = null }
+
+function go(key: string, how: Move) {
+  moved = { to: key, ...how }
+  navigate(memoryPath(key), { replace: true })
+}
+
+// A step to a known memory. It wins over a place that is still being looked for (`steps` counts them).
+let steps = 0
+export function open(key: string, how: Move = {}) {
+  steps += 1
+  wanted = null
+  go(key, how)
+}
+
+// Opens the memory nearest a moment (as the strip writes it: the clock time, with no zone). One request
+// at a time, and only the latest wish is asked after it: a drag asks for one place at a time. Past
+// either end it is that end's memory, so no request is needed. When the nearest is the memory already
+// on show, `stay` is called instead.
+let seeking = false
+let wanted: { at: string; quick: boolean; from: Place | null; stay?: () => void } | null = null
+export async function seek(at: string, quick: boolean, from: Place | null, stay?: () => void) {
+  wanted = { at, quick, from, stay }
+  if (seeking) return
+  seeking = true
+  try {
+    for (; wanted;) {
+      const now: NonNullable<typeof wanted> = wanted
+      const step = steps
+      wanted = null
+      const strip = await loadStrip()
+      if (!strip) return
+      const found = now.at <= strip.first.at ? { ...strip.first, position: 1 } : now.at >= strip.last.at ? { ...strip.last, position: strip.total } : await whereIs({ p_at: now.at })
+      if (!found || step !== steps) continue
+      if (found.key === now.from?.key) now.stay?.()
+      else {
+        places.set(found.key, found)
+        go(found.key, now.quick ? { quick: true } : { direction: now.from && found.at < now.from.at ? 'older' : 'newer' })
+      }
+    }
+  } finally {
+    seeking = false
+  }
+}
+
+// The first memory of a year (or of the next year that has one).
+export async function openYear(year: string, from: Place | null) {
+  const step = steps
+  const { data } = await supabase.rpc('timeline_page', { p_newer: true, p_at: `${year}-01-01T00:00:00`, p_key: '', p_limit: 1, p_inclusive: true, p_person: null })
+  const key = (data as { key: string }[] | null)?.[0]?.key
+  if (key && step === steps) open(key, { direction: from && year > from.at.slice(0, 4) ? 'newer' : 'older' })
 }

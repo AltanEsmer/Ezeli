@@ -50,10 +50,10 @@ test.describe('on a phone', () => {
     const photo = (await stagePhoto(page).boundingBox())!
     expect([photo.x, photo.width]).toEqual([0, 390])
     const [back, forward] = [(await older(page).boundingBox())!, (await newer(page).boundingBox())!]
-    // One row, side by side, at the foot of the window, and under the photo.
+    // One row, side by side, in the top row of the strip at the foot of the window, and under the photo.
     expect(back.y).toBe(forward.y)
     expect(back.x + back.width).toBeLessThanOrEqual(forward.x)
-    expect(back.y + back.height).toBeGreaterThan(844 - 90)
+    expect(back.y).toBeGreaterThan(844 - 164)
     expect(back.y).toBeGreaterThan(photo.y + photo.height)
     await expect(newer(page)).toBeDisabled()
     await expect(older(page)).toBeEnabled()
@@ -180,7 +180,9 @@ test.describe('on a PC', () => {
     const row = (await field(page).boundingBox())!
     // At the bottom of the column, under the panels, level with the column's left edge.
     expect(row.y).toBeGreaterThan(panels[1]!.y + panels[1]!.height)
-    expect(row.y + row.height).toBeGreaterThan(900 - 40)
+    // Above the 212 px strip.
+    expect(row.y + row.height).toBeGreaterThan(900 - 212 - 40)
+    expect(row.y + row.height).toBeLessThanOrEqual(900 - 212)
     expect(row.x).toBeCloseTo(panels[0]!.x, 0)
     await context.close()
   })
