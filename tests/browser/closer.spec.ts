@@ -77,7 +77,7 @@ for (const [where, open] of [
       // A year the memory on show is not in: its first memory opens with it.
       await labelButton(page, '2043, 161 memories').click()
       await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
-      expect(levelOf(page)).toBe('2043')
+      await expect.poll(() => levelOf(page)).toBe('2043')
       await expect(crumbs(page).getByRole('button')).toHaveText(['All years'])
       await expect(crumbs(page).getByText('2043')).toBeVisible()
       await expect(bars(page)).toHaveCount(96)
@@ -91,7 +91,7 @@ for (const [where, open] of [
       // A month the memory on show is in: it stays, and the strip shows the month with its days.
       await labelButton(page, 'March 2043, 80 memories').click()
       await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
-      expect(levelOf(page)).toBe('2043-03')
+      await expect.poll(() => levelOf(page)).toBe('2043-03')
       await expect(crumbs(page).getByRole('button')).toHaveText(['All years', '2043'])
       await expect(crumbs(page).getByText('March', { exact: true })).toBeVisible()
       await expect(bars(page)).toHaveCount(31)
@@ -109,18 +109,18 @@ for (const [where, open] of [
 
       // The way back, one level at a time; the memory on show stays.
       await crumbs(page).getByRole('button', { name: '2043' }).click()
-      expect(levelOf(page)).toBe('2043')
+      await expect.poll(() => levelOf(page)).toBe('2043')
       await expect(labelButton(page, 'March 2043, 80 memories')).toBeVisible()
       await expect(crumbs(page).getByRole('button')).toHaveText(['All years'])
       await crumbs(page).getByRole('button', { name: 'All years' }).click()
-      expect(levelOf(page)).toBeNull()
+      await expect.poll(() => levelOf(page)).toBeNull()
       await expect(crumbs(page)).toHaveCount(0)
       await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
       // A press on a month from the year, at a memory outside the month: the month's first memory.
       await labelButton(page, '2043, 161 memories').click()
       await labelButton(page, 'April 2043, 81 memories').click()
       await expect(stageDate(page)).toHaveText(dateOf(APRIL_FIRST))
-      expect(levelOf(page)).toBe('2043-04')
+      await expect.poll(() => levelOf(page)).toBe('2043-04')
     })
 
     test('the keys do the same: Tab, Enter, the way back, Home, End and the page keys, one label at a time', async ({ page }) => {
@@ -129,15 +129,31 @@ for (const [where, open] of [
       await track(page).focus()
       await labelButton(page, '2043, 161 memories').focus()
       await page.keyboard.press('Enter')
-      expect(levelOf(page)).toBe('2043')
-      await labelButton(page, 'March 2043, 80 memories').focus()
+      await expect.poll(() => levelOf(page)).toBe('2043')
+      // The pressed button is gone with the years: the focus is on the track, and a screen reader hears the level.
+      await expect(track(page)).toBeFocused()
+      await expect(strip(page).getByRole('status')).toHaveText('2043')
+      await expect(labelButton(page, 'March 2043, 80 memories')).toBeVisible()
+      await page.keyboard.press('Tab')
+      await expect(labelButton(page, 'March 2043, 80 memories')).toBeFocused()
       await page.keyboard.press('Enter')
-      expect(levelOf(page)).toBe('2043-03')
+      await expect.poll(() => levelOf(page)).toBe('2043-03')
+      await expect(track(page)).toBeFocused()
+      await expect(strip(page).getByRole('status')).toHaveText('March 2043')
+      // The way back by the keyboard does the same.
+      await crumbs(page).getByRole('button', { name: 'All years' }).focus()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => levelOf(page)).toBeNull()
+      await expect(track(page)).toBeFocused()
+      await expect(strip(page).getByRole('status')).toHaveText('All years')
+      await labelButton(page, '2043, 161 memories').click()
+      await labelButton(page, 'March 2043, 80 memories').click()
+      await expect.poll(() => levelOf(page)).toBe('2043-03')
 
       await track(page).focus()
       await page.keyboard.press('End')
       await shows(page, MARCH_LAST)
-      expect(levelOf(page)).toBe('2043-03')
+      await expect.poll(() => levelOf(page)).toBe('2043-03')
       await page.keyboard.press('Home')
       await shows(page, MARCH_FIRST)
       // Page Down: a day on, to the memory nearest 2 March, 04:00 (there is one at that very time).
@@ -151,7 +167,7 @@ for (const [where, open] of [
       await track(page).focus()
       await page.keyboard.press('PageDown')
       await shows(page, APRIL_FIRST)
-      expect(levelOf(page)).toBe('2043')
+      await expect.poll(() => levelOf(page)).toBe('2043')
       // Home and End are the ends of the year, not of the archive.
       await page.keyboard.press('End')
       await shows(page, '2043-04-30T10:00:00')
@@ -163,7 +179,7 @@ for (const [where, open] of [
       await track(page).focus()
       await page.keyboard.press('PageUp')
       await shows(page, '2025-07-15T12:00:00')
-      expect(levelOf(page)).toBeNull()
+      await expect.poll(() => levelOf(page)).toBeNull()
     })
 
     test('the marker is on the strip at every level, and a step out of the stretch moves the strip to the next one of the same level', async ({ page }) => {
@@ -207,19 +223,19 @@ for (const [where, open] of [
       await open(page, '2050-03-10T10:00:00')
       await labelButton(page, '2025, 1 memory').click()
       await expect(stageDate(page)).toHaveText(dateOf('2025-07-15T12:00:00'))
-      expect(levelOf(page)).toBe('2025')
+      await expect.poll(() => levelOf(page)).toBe('2025')
       // 8 January 2025 is nearer to July 2024 than to July 2025, but 2024 is not on show.
       const box = (await track(page).boundingBox())!
       await page.mouse.click(box.x + box.width * 0.02, box.y + box.height / 2)
       await page.waitForTimeout(400)
       await expect(stageDate(page)).toHaveText(dateOf('2025-07-15T12:00:00'))
-      expect(levelOf(page)).toBe('2025')
+      await expect.poll(() => levelOf(page)).toBe('2025')
       // And at the far end of a month, the month's own last memory.
       await page.goto(`/m/${await keyAt(MARCH_FIRST)}?in=2043-03`)
       const march = (await track(page).boundingBox())!
       await page.mouse.click(march.x + march.width - 1, march.y + march.height / 2)
       await expect(stageDate(page)).toHaveText(dateOf(MARCH_LAST))
-      expect(levelOf(page)).toBe('2043-03')
+      await expect.poll(() => levelOf(page)).toBe('2043-03')
     })
   })
 }
@@ -236,15 +252,15 @@ test.describe('the address', () => {
     // A year, then a month: the address changes, and no entry is added.
     await labelButton(page, '2043, 161 memories').click()
     await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
-    expect(levelOf(page)).toBe('2043')
+    await expect.poll(() => levelOf(page)).toBe('2043')
     await labelButton(page, 'March 2043, 80 memories').click()
-    expect(levelOf(page)).toBe('2043-03')
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
     expect(url(page).pathname).toMatch(/^\/m\/[0-9a-f]+$/i)
     expect(await page.evaluate(() => history.length)).toBe(entries)
 
     await page.reload()
     await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
-    expect(levelOf(page)).toBe('2043-03')
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
     await expect(bars(page)).toHaveCount(31)
 
     // Leaving the stage and coming Back keeps the level.
@@ -252,7 +268,7 @@ test.describe('the address', () => {
     await expect(page.getByRole('search')).toBeVisible()
     await page.goBack()
     await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
-    expect(levelOf(page)).toBe('2043-03')
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
     await expect(bars(page)).toHaveCount(31)
     // The entry of the stage was replaced, so Back from it leaves for the page before.
     await page.goBack()
@@ -273,12 +289,12 @@ test.describe('the address', () => {
     // A good one is kept, on a memory's address and on the root.
     await page.goto(`/m/${march}?in=2043`)
     await expect(crumbs(page)).toBeVisible()
-    expect(levelOf(page)).toBe('2043')
+    await expect.poll(() => levelOf(page)).toBe('2043')
     await page.goto('/?in=2050')
     await expect(stageDate(page)).toHaveText(dateOf('2050-03-10T10:00:00'))
     await expect(crumbs(page)).toBeVisible()
     expect(url(page).pathname).toBe('/')
-    expect(levelOf(page)).toBe('2050')
+    await expect.poll(() => levelOf(page)).toBe('2050')
     // On the root, the newest memory is not in 2043: the level goes, the root stays.
     await page.goto('/?in=2043')
     await expect(stageDate(page)).toHaveText(dateOf('2050-03-10T10:00:00'))
@@ -291,17 +307,67 @@ test.describe('the address', () => {
     await expect(stageDate(page)).toBeVisible()
     await page.goto('/timeline/2043-03')
     await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
-    expect(levelOf(page)).toBe('2043-03')
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
     expect(url(page).pathname).toMatch(/^\/m\//)
     await expect(dots(page)).toHaveCount(80)
     // A month with no memory: the first memory after it, with the strip on the month that memory is in.
     await page.goto('/timeline/2043-08')
     await expect(stageDate(page)).toHaveText(dateOf('2046-02-01T04:00:00'))
-    expect(levelOf(page)).toBe('2046-02')
+    await expect.poll(() => levelOf(page)).toBe('2046-02')
     // After the newest: the newest, with the strip on its month.
     await page.goto('/timeline/2060-01')
     await expect(stageDate(page)).toHaveText(dateOf('2050-03-10T10:00:00'))
-    expect(levelOf(page)).toBe('2050-03')
+    await expect.poll(() => levelOf(page)).toBe('2050-03')
+  })
+})
+
+test.describe('presses that overlap', () => {
+  const slow = (page: Page, rpc: RegExp, ms: number) => page.route(rpc, async (route) => {
+    await new Promise((done) => setTimeout(done, ms))
+    await route.continue().catch(() => {})
+  })
+
+  test('of two years pressed one after the other, the last one is shown', async ({ page }) => {
+    await openAt(page, MARCH_FIRST)
+    await expect(labelButton(page, '2046, 30 memories')).toBeVisible()
+    await slow(page, /\/rpc\/timeline_page/, 400)
+    await labelButton(page, '2046, 30 memories').click()
+    await labelButton(page, '2050, 3 memories').click()
+    await shows(page, '2050-01-10T10:00:00')
+    await expect.poll(() => levelOf(page)).toBe('2050')
+    await page.waitForTimeout(600)
+    await shows(page, '2050-01-10T10:00:00')
+    expect(levelOf(page)).toBe('2050')
+  })
+
+  test('a month pressed right after a step out of it opens that month, not the one the step went to', async ({ page }) => {
+    await openAt(page, MARCH_LAST, '2043')
+    await shows(page, MARCH_LAST)
+    await slow(page, /\/rpc\/timeline_place/, 400)
+    await newer(page).click()
+    await expect(stageDate(page)).toHaveText(headingOf(APRIL_FIRST))
+    // The place of the April memory is not known yet: the press is still read against the memory on show.
+    await labelButton(page, 'March 2043, 80 memories').click()
+    await shows(page, MARCH_FIRST)
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
+    await page.waitForTimeout(600)
+    expect(levelOf(page)).toBe('2043-03')
+  })
+
+  test('an old month address that is left before it has opened changes nothing', async ({ page }) => {
+    // "Other years" goes by the old address of a month. Search is pressed before it has opened.
+    await openAt(page, '2013-07-15T12:00:00')
+    await page.getByText('Other years', { exact: true }).click()
+    const year = page.getByRole('link', { name: '2001', exact: true })
+    await expect(year).toBeVisible()
+    await slow(page, /\/rpc\/timeline_page/, 500)
+    await year.click()
+    await expect.poll(() => url(page).pathname).toBe('/timeline/2001-07')
+    await page.getByRole('link', { name: 'Search' }).click()
+    await expect(page.getByRole('search')).toBeVisible()
+    await page.waitForTimeout(900)
+    expect(url(page).pathname).toBe('/search')
+    await expect(page.getByRole('search')).toBeVisible()
   })
 })
 
@@ -351,7 +417,8 @@ test.describe('the dots', () => {
 
   test('a dot opens its memory; the preview shows the photo, date, place and first line on hover and focus and goes on Escape, blur and leaving', async ({ browser }) => {
     const { context, page } = await wideAt(browser, MARCH_FIRST, '2043-03')
-    const dot = strip(page).getByRole('button', { name: /March 14, 2043, Seksen 35$/ })
+    // The name of a dot says its place too: a screen reader need not wait for the preview.
+    const dot = strip(page).getByRole('button', { name: `${dateOf('2043-03-14T10:00:00')}, ${PLACE}, Seksen 35` })
     await expect(dots(page)).toHaveCount(80)
     await expect(preview(page)).toHaveCount(0)
 
@@ -403,7 +470,7 @@ test.describe('the dots', () => {
     await expect(stageDate(page)).toHaveText(headingOf(PLACED))
     await expect(dot).toHaveAttribute('aria-current', 'true')
     await expect(page.getByText(PLACE).first()).toBeVisible()
-    expect(levelOf(page)).toBe('2043-03')
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
     await context.close()
   })
 })
@@ -500,7 +567,7 @@ test.describe('the strip keeps its counts for each stretch', () => {
       await route.continue()
     })
     await labelButton(page, 'March 2043, 80 memories').click()
-    expect(levelOf(page)).toBe('2043-03')
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
     // The year's bars and dots are not the month's: until the month's counts come there are none.
     await page.waitForTimeout(300)
     await expect(bars(page)).toHaveCount(0)
@@ -509,13 +576,14 @@ test.describe('the strip keeps its counts for each stretch', () => {
     await expect(bars(page)).toHaveCount(31)
     await expect(dots(page)).toHaveCount(80)
 
-    // A failed request: no track, but older and newer work, and the next memory asks again.
+    // A failed request: nothing on the track, but older and newer work, and the next memory asks again.
     await page.unroute(/\/rpc\/timeline_strip/)
     await page.route(/\/rpc\/timeline_strip/, (route) => ((route.request().postDataJSON() as { p_from?: string }).p_from === '2043-04-01T00:00:00' ? route.abort() : route.continue()))
     await crumbs(page).getByRole('button', { name: '2043' }).click()
     await labelButton(page, 'April 2043, 81 memories').click()
     await expect(stageDate(page)).toHaveText(dateOf(APRIL_FIRST))
-    await expect(track(page)).toHaveCount(0)
+    await expect(bars(page)).toHaveCount(0)
+    await expect(labelButton(page, /memories$/)).toHaveCount(0)
     await page.unroute(/\/rpc\/timeline_strip/)
     await newer(page).click()
     await expect(bars(page)).toHaveCount(30)
@@ -563,7 +631,7 @@ test.describe('the strip keeps its counts for each stretch', () => {
     expect(asked.length).toBeGreaterThan(0)
     expect(asked.length).toBeLessThan(31)
     for (const each of asked) expect(each).toMatchObject({ p_from: '2043-03-01T00:00:00', p_to: '2043-04-01T00:00:00' })
-    expect(levelOf(page)).toBe('2043-03')
+    await expect.poll(() => levelOf(page)).toBe('2043-03')
   })
 })
 
@@ -589,7 +657,7 @@ test.describe('Other years', () => {
 
     await years.last().click()
     await expect(stageDate(page)).toHaveText(dateOf('2001-07-15T12:00:00'))
-    expect(levelOf(page)).toBe('2001-07')
+    await expect.poll(() => levelOf(page)).toBe('2001-07')
     await expect(crumbs(page).getByText('July', { exact: true })).toBeVisible()
   })
 })
@@ -714,7 +782,7 @@ test.describe('sizes and looks', () => {
       // The dots (3 to 1 for a mark), the one on show in the accent.
       const dotColour = (locator: ReturnType<typeof strip>) => locator.evaluate((element) => getComputedStyle(element, '::before').backgroundColor)
       expect(ratio(await dotColour(dots(page).first()), background)).toBeGreaterThanOrEqual(3)
-      const current = strip(page).getByRole('button', { name: /March 14, 2043, Seksen 35$/ })
+      const current = strip(page).getByRole('button', { name: `${dateOf('2043-03-14T10:00:00')}, ${PLACE}, Seksen 35` })
       await current.click()
       expect(ratio(await dotColour(current), background)).toBeGreaterThanOrEqual(3)
       // The preview.
@@ -731,6 +799,8 @@ test.describe('sizes and looks', () => {
 
 // The last two tests change the data: they hide a memory, and end a session.
 test.describe('hiding and the database functions', () => {
+  // The last test reads what the first one hid.
+  test.describe.configure({ mode: 'serial' })
   test('a hidden memory has no dot and is not counted at any level', async ({ browser }) => {
     const newest = await keyAt('2050-03-10T10:00:00')
     const { context, page } = await wideAt(browser, '2050-01-10T10:00:00', '2050')

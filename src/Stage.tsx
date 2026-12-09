@@ -6,7 +6,7 @@ import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { useWide } from './MemoryItem.tsx'
-import { type MemoryDetail, forgetMove, movedTo, open, openMonth, prefetch, useMemory, useNewest } from './memory.ts'
+import { type MemoryDetail, follows, forgetMove, movedTo, open, openMonth, prefetch, useMemory, useNewest } from './memory.ts'
 import type { Person } from './session.ts'
 import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, personPath, pushLayer, quotePath, conversationJump, takeOpeningPhoto, useLevel, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
@@ -125,6 +125,7 @@ function useMore() {
 function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, relink, move }: { move: ReturnType<typeof movedTo>; memory: MemoryDetail; memoryKey: string; person: Person; onSessionLost: () => void; links: Map<string, string>; otherMonths: string[]; relink: () => Promise<boolean> }) {
   const [jump] = useState(conversationJump)
   const wide = useWide()
+  const level = useLevel()
   const from = cameFrom()
   const comments = useComments(memoryKey, onSessionLost)
   const column = useMore()
@@ -223,8 +224,9 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
             {!!memory.related?.length && <section className="related" aria-labelledby="related-memories">
               <h2 id="related-memories">{t.relatedMemories}</h2>
               {memory.related.map((candidate) => {
-                const path = memoryPath(candidate.key)
-                return <a key={candidate.key} href={path} onClick={follow(path, { path: memoryPath(memoryKey), name: t.relatedMemories })}>
+                const path = memoryPath(candidate.key, level)
+                const go = follow(path, { path: memoryPath(memoryKey, level), name: t.relatedMemories })
+                return <a key={candidate.key} href={path} onClick={(event) => { follows(candidate.key); go(event) }}>
                   <span>
                     <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone, 'long')}</time> · <span lang="tr">{candidate.place?.trim() || candidate.chat_name}</span>
                   </span>

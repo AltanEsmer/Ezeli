@@ -34,8 +34,12 @@ const dateOf = (at: string) => formatDate(language, `${at}Z`, 'UTC')
 const labelAway = (at: string, level: string, n: number) => {
   const moment = new Date(time(at))
   if (!level) moment.setUTCFullYear(moment.getUTCFullYear() + n)
-  else if (level.length === 4) moment.setUTCMonth(moment.getUTCMonth() + n)
-  else moment.setUTCDate(moment.getUTCDate() + n)
+  else if (level.length === 4) {
+    // The same day of the next month, or its last day: 31 January is not followed by 3 March.
+    const day = moment.getUTCDate()
+    moment.setUTCMonth(moment.getUTCMonth() + n, 1)
+    moment.setUTCDate(Math.min(day, new Date(Date.UTC(moment.getUTCFullYear(), moment.getUTCMonth() + 1, 0)).getUTCDate()))
+  } else moment.setUTCDate(moment.getUTCDate() + n)
   return moment.toISOString().slice(0, 19)
 }
 const PEEK = 'ts-peek'
@@ -50,7 +54,12 @@ export function Strip({ shown, busy, before, after, onStep, track }: { shown: st
   const wide = useWide()
   const level = useLevel()
   const all = useStrip('', shown)
-  const strip = useStrip(level, shown)
+  // The track stays, with the focus it may have, while the counts of another level are on their way;
+  // nothing counted for the last level is drawn meanwhile (`stale`).
+  const fresh = useStrip(level, shown)
+  const last = useRef<{ strip: StripCounts; level: string } | null>(null)
+  if (fresh) last.current = { strip: fresh, level }
+  const on = last.current
   const place = usePlace(shown)
   const [dragging, setDragging] = useState(false)
   const told = useRef<string | null>(null)
@@ -67,6 +76,19 @@ export function Strip({ shown, busy, before, after, onStep, track }: { shown: st
     setLevel(movedTo(shown) ? place.at.slice(0, level.length) : '')
   }, [level, place, shown, busy])
 
+  // A screen reader hears the new level. A press on a label or on the way back takes its button away,
+  // so the focus goes to the track first.
+  const levelNow = useRef(level)
+  useEffect(() => {
+    if (levelNow.current === level) return
+    levelNow.current = level
+    setNotice(level.length === 7 ? formatMonth(language, level) : level || t.allYears)
+  }, [level])
+  const pick = (next: string) => {
+    track.current?.focus()
+    void showLevel(next, shown)
+  }
+
   // A screen reader hears the date and the count when the memory changes: not on the first load, and
   // after a drag or a run of steps only the last (the notice waits until the memory has stayed for
   // 300 ms). The count keeps two memories of one day apart.
@@ -82,30 +104,30 @@ export function Strip({ shown, busy, before, after, onStep, track }: { shown: st
   }, [place?.key, dragging]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const counted = <p className="ts-count">{count}</p>
-  const crumbs = level && <Crumbs level={level} place={place} />
+  const crumbs = level && <Crumbs level={level} onPick={pick} />
   return (
     <section className="ts" aria-label={t.timeline}>
       <div className="ts-top">{wide ? <>{crumbs}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{counted}</Steps>}</div>
       {!wide && crumbs}
-      {strip && <Track strip={strip} level={level} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
+      {on && <Track strip={on.strip} level={on.level} stale={!fresh} onPick={pick} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
       <p className="ts-live" role="status">{notice}</p>
     </section>
   )
 }
 
 // The way back: each earlier level is a button, the last one is plain text.
-function Crumbs({ level, place }: { level: string; place: Place | null }) {
+function Crumbs({ level, onPick }: { level: string; onPick: (level: string) => void }) {
   const parts = [{ level: '', name: t.allYears }, { level: level.slice(0, 4), name: level.slice(0, 4) }, ...(level.length === 7 ? [{ level, name: monthName(language, level) }] : [])]
   return (
     <nav className="ts-crumbs" aria-label={t.timelineLevel}>
       {parts.map((part, i) => i === parts.length - 1
         ? <span key={part.level} aria-current="location">{part.name}</span>
-        : <Fragment key={part.level}><button onClick={() => void showLevel(part.level, place)}>{part.name}</button><span aria-hidden="true">/</span></Fragment>)}
+        : <Fragment key={part.level}><button onClick={() => onPick(part.level)}>{part.name}</button><span aria-hidden="true">/</span></Fragment>)}
     </nav>
   )
 }
 
-function Track({ strip, level, shown, place, onStep, track, dragging, setDragging }: { strip: StripCounts; level: string; shown: string; place: Place | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; dragging: boolean; setDragging: (dragging: boolean) => void }) {
+function Track({ strip, level, stale, onPick, shown, place, onStep, track, dragging, setDragging }: { strip: StripCounts; level: string; stale: boolean; onPick: (level: string) => void; shown: string; place: Place | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; dragging: boolean; setDragging: (dragging: boolean) => void }) {
   // Where a finger went down, until it moves sideways or lifts: it may be scrolling the page instead.
   const finger = useRef<number | null>(null)
   const [peek, setPeek] = useState<Peek | null>(null)
@@ -122,7 +144,7 @@ function Track({ strip, level, shown, place, onStep, track, dragging, setDraggin
     return new Date(from + fraction * span).toISOString().slice(0, 19)
   }
   const keys = (event: KeyboardEvent) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (stale && !event.key.startsWith('Arrow'))) return
     // A label away is the memory nearest that date in the whole archive (the strip follows it);
     // when that is the one on show, it is one step.
     const label = (n: number) => place && void seek(labelAway(place.at, level, n), false, place, '', () => onStep(n < 0 ? 'older' : 'newer'))
@@ -155,13 +177,13 @@ function Track({ strip, level, shown, place, onStep, track, dragging, setDraggin
     <>
       <div className={strip.memories ? 'ts-plot ts-dots' : 'ts-plot'} style={{ '--n': strip.memories?.length } as CSSProperties}>
         <div className="ts-bars" role="img" aria-label={t.timelineBars}>
-          {strip.counts.map((n, i) => <i key={i} data-count={n} style={{ '--h': n / most, '--i': i, '--near': near(i) } as CSSProperties} />)}
+          {!stale && strip.counts.map((n, i) => <i key={i} data-count={n} style={{ '--h': n / most, '--i': i, '--near': near(i) } as CSSProperties} />)}
         </div>
         <div
           ref={track} className="ts-track" role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={1} aria-valuemax={strip.total}
           aria-valuenow={place?.position} aria-valuetext={place ? dateOf(place.at) : undefined} onKeyDown={keys}
           onPointerDown={(event) => {
-            if (event.button !== 0) return
+            if (event.button !== 0 || stale) return
             event.currentTarget.setPointerCapture(event.pointerId)
             if (event.pointerType === 'touch') return void (finger.current = event.clientX)
             setDragging(true)
@@ -185,20 +207,20 @@ function Track({ strip, level, shown, place, onStep, track, dragging, setDraggin
             setDragging(false)
           }}
         >
-          {mark !== null && <i className="ts-mark" style={{ left: `${mark * 100}%` }} />}
+          {mark !== null && !stale && <i className="ts-mark" style={{ left: `${mark * 100}%` }} />}
         </div>
         {/* A dot lies above the track at its date. Dots at one place lie on each other; Tab reaches each. */}
-        {strip.memories?.map((dot) => (
+        {!stale && strip.memories?.map((dot) => (
           <button
             key={dot.key} className="ts-dot" style={{ left: `${along(dot.at) * 100}%` }} aria-current={dot.key === shown ? 'true' : undefined}
-            aria-label={[dateOf(dot.at), dot.line].filter(Boolean).join(', ')} aria-describedby={peek?.dot.key === dot.key ? PEEK : undefined}
+            aria-label={[dateOf(dot.at), dot.place, dot.line].filter(Boolean).join(', ')} aria-describedby={peek?.dot.key === dot.key ? PEEK : undefined}
             onClick={() => dot.key !== shown && open(dot.key, { direction: place && dot.at < place.at ? 'older' : 'newer' })}
             onPointerEnter={(event) => event.pointerType !== 'touch' && show(dot, event.currentTarget)} onPointerLeave={() => setPeek(null)}
             onFocus={(event) => event.currentTarget.matches(':focus-visible') && show(dot, event.currentTarget)} onBlur={() => setPeek(null)}
           />
         ))}
       </div>
-      <Labels strip={strip} level={level} along={along} place={place} />
+      {!stale && <Labels strip={strip} level={level} along={along} onPick={onPick} />}
       {peek && (
         <div id={PEEK} role="tooltip" className="ts-peek" style={{ left: peek.left, width: peek.width }}>
           {link && <img src={link} alt="" />}
@@ -232,7 +254,7 @@ function labelsOf(level: string, strip: StripCounts): Label[] {
 // Each label is as wide as its stretch of the track, so two never overlap. A number shows only when
 // it fits before the end of the track and clear of the last one shown: on a phone with many years, or
 // with a month of days, only some show their number.
-function Labels({ strip, level, along, place }: { strip: StripCounts; level: string; along: (at: string) => number; place: Place | null }) {
+function Labels({ strip, level, along, onPick }: { strip: StripCounts; level: string; along: (at: string) => number; onPick: (level: string) => void }) {
   const wide = useWide()
   const [box, setBox] = useState<HTMLElement | null>(null)
   const width = useWidth(box)
@@ -250,7 +272,7 @@ function Labels({ strip, level, along, place }: { strip: StripCounts; level: str
         const grow = { flexGrow: (items[i + 1] ? along(items[i + 1]!.at) : 1) - start }
         return item.open === undefined
           ? <p key={item.id} style={grow} data-quiet={quiet || undefined}>{label}</p>
-          : <button key={item.id} style={grow} data-quiet={quiet || undefined} disabled={item.n === 0} aria-label={item.name} onClick={() => void showLevel(item.open!, place)}>{label}</button>
+          : <button key={item.id} style={grow} data-quiet={quiet || undefined} disabled={item.n === 0} aria-label={item.name} onClick={() => onPick(item.open!)}>{label}</button>
       })}
     </div>
   )

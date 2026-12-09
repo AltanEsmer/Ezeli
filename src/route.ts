@@ -11,7 +11,7 @@ export const monthPath = (month: string) => `/timeline/${month}`
 // The level of the strip is part of the address: `?in=2024` is a year, `?in=2024-08` a month, and
 // nothing is all years. Anything else reads as nothing.
 export const memoryPath = (key: string, level = '') => `/m/${encodeURIComponent(key)}${level ? `?in=${level}` : ''}`
-const LEVEL = /^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/
+const LEVEL = /^[12]\d{3}(?:-(?:0[1-9]|1[0-2]))?$/
 export const readLevel = () => {
   const level = new URLSearchParams(location.search).get('in')
   return level !== null && LEVEL.test(level) ? level : ''
@@ -57,10 +57,11 @@ export const cameFrom = (): From | null => (history.state as { from?: From } | n
 const conversationJumps = new Map<string, SearchJump>()
 export const conversationJump = () => conversationJumps.get(history.state?.conversationJump)
 
-export function navigate(path: string, options: { replace?: boolean; from?: From; jump?: SearchJump } = {}) {
+// `keep` (with replace) keeps the rest of the entry: the same memory under another address.
+export function navigate(path: string, options: { replace?: boolean; keep?: boolean; from?: From; jump?: SearchJump } = {}) {
   lastWasPop = false
   const from = options.from ?? (options.replace ? cameFrom() : null)
-  if (options.replace) history.replaceState({ depth: depth(), from }, '', path)
+  if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from }, '', path)
   else {
     const conversationJump = options.jump ? crypto.randomUUID() : undefined
     if (conversationJump) conversationJumps.set(conversationJump, options.jump!)

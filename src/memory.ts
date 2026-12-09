@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { memoryPath, navigate, readLevel } from './route.ts'
+import { memoryPath, monthPath, navigate, readLevel } from './route.ts'
 import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
 
@@ -264,7 +264,7 @@ export function open(key: string, how: Move = {}, level?: string) {
   go(key, how, level)
 }
 
-export const setLevel = (level: string) => navigate(location.pathname + (level ? `?in=${level}` : ''), { replace: true })
+export const setLevel = (level: string) => navigate(location.pathname + (level ? `?in=${level}` : '') + location.hash, { replace: true, keep: true })
 
 // The first memory at or after the start of a stretch (a level), if any. Throws when the request fails.
 async function firstFrom(level: string): Promise<{ key: string; local_at: string } | undefined> {
@@ -274,15 +274,24 @@ async function firstFrom(level: string): Promise<{ key: string; local_at: string
   return (data as { key: string; local_at: string }[])[0]
 }
 
-// Shows another level, replacing the history entry. The memory on show stays when it is inside the
-// stretch; when not, the first memory of the stretch opens with it, so the marker is always on the strip.
-export async function showLevel(level: string, from: Place | null) {
-  if (from && from.at.startsWith(level)) return setLevel(level)
+// Shows another level, replacing the history entry. The memory on show (`key`) stays when it is inside
+// the stretch; when not, the first memory of the stretch opens with it, so the marker is always on the
+// strip. The last press wins, and a step or a press on the track after it wins over it (`levels`).
+let levels = 0
+export async function showLevel(level: string, key: string) {
+  const turn = (levels += 1)
   const step = steps
+  const late = () => turn !== levels || step !== steps
+  const from = places.get(key) ?? await whereIs({ p_key: key })
+  if (late()) return
+  if (!level || from?.at.startsWith(level)) return setLevel(level)
   const first = await firstFrom(level).catch(() => undefined)
-  if (!first?.local_at.startsWith(level) || step !== steps) return
+  if (!first?.local_at.startsWith(level) || late()) return
   open(first.key, { direction: from && first.local_at < from.at ? 'older' : 'newer' }, level)
 }
+
+// A link on the stage to another memory keeps the level: the strip follows the memory to its stretch.
+export const follows = (key: string) => { moved = { to: key } }
 
 // Opens the memory nearest a moment (as the strip writes it: the clock time, with no zone) inside the
 // stretch of `level`. One request at a time, and only the latest wish is asked after it: a drag asks
@@ -292,6 +301,7 @@ let seeking = false
 let wanted: { at: string; quick: boolean; from: Place | null; level: string; stay?: () => void } | null = null
 export async function seek(at: string, quick: boolean, from: Place | null, level = '', stay?: () => void) {
   wanted = { at, quick, from, level, stay }
+  levels += 1
   if (seeking) return
   seeking = true
   try {
@@ -300,7 +310,7 @@ export async function seek(at: string, quick: boolean, from: Place | null, level
       const step = steps
       wanted = null
       const strip = await loadStrip(now.level)
-      if (!strip) return
+      if (!strip) continue
       const found = now.at <= strip.first.at ? strip.first : now.at >= strip.last.at ? strip.last : await whereIs({ p_at: now.at, ...bounds(now.level) })
       if (!found || step !== steps) continue
       if (found.key === now.from?.key) now.stay?.()
@@ -320,6 +330,8 @@ export async function seek(at: string, quick: boolean, from: Place | null, level
 export async function openMonth(month: string): Promise<boolean> {
   try {
     const row = (await firstFrom(month)) ?? await newestRow()
+    // The friend may have left the old address while it was being looked up.
+    if (location.pathname !== monthPath(month)) return true
     navigate(row ? memoryPath(row.key, row.local_at.slice(0, 7)) : '/', { replace: true })
     return true
   } catch {

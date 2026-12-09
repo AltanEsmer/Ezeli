@@ -69,7 +69,7 @@ begin
       select array_agg(coalesce(c.n, 0) order by s.i)
       from generate_series(0, v_slices - 1) s(i)
       left join (
-        select floor(extract(epoch from t.local_at - v_from) / extract(epoch from v_to - v_from) * v_slices)::integer as i, count(*)::integer as n
+        select floor(extract(epoch from t.local_at - v_from) * v_slices / extract(epoch from v_to - v_from))::integer as i, count(*)::integer as n
         from public.timeline t
         where t.local_at >= v_from and t.local_at < v_to
         group by 1
