@@ -436,3 +436,110 @@ test('the new database functions give nothing to a visitor, and nothing once the
   expect(await (await call(friend, 'timeline_place', { p_at: '2023-03-06T00:00:00' })).json()).toBeNull()
   await context.close()
 })
+
+// Play, on the same four memories: it goes to the next newer one 4 seconds after the last is on show.
+// The clock is Playwright's, so no test waits for real.
+const playButton = (page: Page) => page.getByRole('button', { name: /^(Play|Oynat)$/ })
+// Lets 4 seconds pass until the stage shows `date`. The next step is only asked for once the memory
+// is on show, so a press that comes too early does nothing and is made again.
+async function until(page: Page, date: string) {
+  for (let i = 0; i < 20; i += 1) {
+    await page.clock.fastForward(4000)
+    if (await expect(stageDate(page)).toHaveText(date, { timeout: 1500 }).then(() => true, () => false)) return
+  }
+  await expect(stageDate(page)).toHaveText(date)
+}
+// Ten more seconds pass and the memory has not changed.
+async function stays(page: Page, text: string) {
+  await page.clock.fastForward(10_000)
+  await expect(position(page, text)).toBeVisible()
+  await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+}
+
+for (const [where, size] of [['on a phone', { width: 390, height: 844 }], ['on a PC', { width: 1440, height: 900 }]] as const) {
+  test.describe(`play ${where}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize(size)
+      await openStage(page)
+      await expect(position(page, '4 of 4')).toBeVisible()
+      await page.clock.install()
+    })
+
+    test('at the newest it starts from the oldest, steps every 4 seconds, and stops at the newest', async ({ page }) => {
+      await expect(playButton(page)).toHaveAccessibleName('Play')
+      await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+      await expectNoSidewaysScroll(page)
+      await playButton(page).click()
+      await expect(position(page, '1 of 4')).toBeVisible()
+      await expect(stageDate(page)).toHaveText(FIRST)
+      await expect(playButton(page)).toHaveAttribute('aria-pressed', 'true')
+      await page.clock.fastForward(3000)
+      await expect(position(page, '1 of 4')).toBeVisible()
+      await until(page, THIRD)
+      await until(page, SECOND)
+      await until(page, NEWEST)
+      await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    test('pressed on another memory it goes forward from there, and Back leaves the stage after the steps', async ({ page }) => {
+      await page.goto('/search')
+      await page.getByRole('link', { name: 'Ezeli' }).click()
+      await older(page).click()
+      await older(page).click()
+      await expect(position(page, '2 of 4')).toBeVisible()
+      await playButton(page).click()
+      await until(page, SECOND)
+      await until(page, NEWEST)
+      await page.goBack()
+      await expect(page.getByRole('search')).toBeVisible()
+      expect(await path(page)).toBe('/search')
+    })
+
+    test('a press on Older, a key, the track, the photo or the button itself stops it', async ({ page }) => {
+      const stopsWith = async (text: string, act: () => Promise<void>) => {
+        await playButton(page).click()
+        await expect(playButton(page)).toHaveAttribute('aria-pressed', 'true')
+        await act()
+        await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+        await stays(page, text)
+      }
+      await older(page).click()
+      await expect(position(page, '3 of 4')).toBeVisible()
+      await stopsWith('2 of 4', () => older(page).click())
+      await stopsWith('2 of 4', () => playButton(page).click())
+      await stopsWith('2 of 4', () => page.keyboard.press('Shift'))
+      await stopsWith('1 of 4', async () => { const box = (await track(page).boundingBox())!; await page.mouse.click(box.x + 2, box.y + box.height / 2) })
+      await stopsWith('1 of 4', () => stagePhoto(page).click())
+      await expect(page.getByRole('dialog', { name: 'Photo' })).toBeVisible()
+    })
+
+  })
+}
+
+test('the button is named in Turkish, and nothing runs off the side at 390 px', async ({ browser }) => {
+  const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 390, locale: 'tr-TR' })
+  await expect(position(page, '4 / 4')).toBeVisible()
+  await expect(playButton(page)).toHaveAccessibleName('Oynat')
+  await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+  await expectNoSidewaysScroll(page)
+  await context.close()
+})
+
+test('with the device set to less motion play still steps, and nothing slides', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } })
+  await context.addInitScript(() => {
+    const seen: string[] = []
+    ;(window as unknown as { seen: string[] }).seen = seen
+    for (const name of ['animationstart', 'transitionrun']) document.addEventListener(name, (event) => seen.push(`${name} ${(event.target as Element).tagName}`), true)
+  })
+  const page = await context.newPage()
+  await page.goto(addPerson(fruit('Karpuz')))
+  await expect(position(page, '4 of 4')).toBeVisible()
+  await page.clock.install()
+  await playButton(page).click()
+  await expect(position(page, '1 of 4')).toBeVisible()
+  await until(page, THIRD)
+  await until(page, SECOND)
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([])
+  await context.close()
+})

@@ -264,6 +264,14 @@ export function open(key: string, how: Move = {}, level?: string) {
   go(key, how, level)
 }
 
+// Play pressed at the newest memory starts again from the oldest (the same path the older arrow ends at:
+// once scopes exist, the oldest in scope). False when it could not be found.
+export async function openOldest(): Promise<boolean> {
+  const strip = await loadStrip('')
+  if (strip) open(strip.first.key, { direction: 'older' })
+  return !!strip
+}
+
 export const setLevel = (level: string) => navigate(location.pathname + (level ? `?in=${level}` : '') + location.hash, { replace: true, keep: true })
 
 // The first memory at or after the start of a stretch (a level), if any. Throws when the request fails.
