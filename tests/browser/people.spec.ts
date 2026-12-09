@@ -287,6 +287,8 @@ test.describe('a person is chosen', () => {
     await openStage(page)
     await choose(page, 'Limon')
     await expect(stageDate(page)).toHaveText(LIMON[0]!)
+    // The arrow is back once the memory is on show in the new scope: the menu is then the scope's.
+    await expect(older(page)).toBeEnabled()
     const menu = page.getByText('Other years', { exact: true })
     await menu.click()
     await expect(page.getByRole('link', { name: /^\d{4}$/ })).toHaveText(['2023'])
@@ -306,6 +308,7 @@ test.describe('a person is chosen', () => {
     await expect(position(page, '6 of 11')).toBeVisible()
     await expect(menu).toHaveCount(0)
     await choose(page, 'Everyone')
+    await expect(newer(page)).toBeEnabled()
     await menu.click()
     await expect(page.getByRole('link', { name: '2018', exact: true })).toBeVisible()
   })
