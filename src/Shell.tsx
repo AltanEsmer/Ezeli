@@ -3,7 +3,7 @@ import { fadeMs } from './fade.ts'
 import { type Language, formatCount, formatMonth, getLanguage, language, setLanguage, subscribeLanguage, t } from './i18n.ts'
 import { usePerson, useStrip } from './memory.ts'
 import { useWide } from './MemoryItem.tsx'
-import { follow, globePath, rootPath, useScope } from './route.ts'
+import { KEPT, follow, globePath, rootPath, useScope } from './route.ts'
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
@@ -65,7 +65,7 @@ export function Shell(props: {
 }
 
 // "1,480 memories since March 2019", or for a person "In 212 of 1,480 memories, 38 photos sent": on the
-// stage of a wide screen only, as a narrow header has no room.
+// stage of a wide screen only, as a narrow header has no room. The Kept scope: "12 kept of 774 memories".
 function ArchiveLine() {
   const scope = useScope()
   const everyone = useStrip()
@@ -73,6 +73,7 @@ function ArchiveLine() {
   const who = usePerson(scope)
   const count = (n: number) => formatCount(language, n)
   if (!useWide() || !everyone) return null
+  if (scope === KEPT) return mine ? <p className="line">{t.keptOf(count(mine.total), count(everyone.total))}</p> : null
   if (scope) return who?.status === 'ready' && mine ? <p className="line">{t.inMemories(count(mine.total), count(everyone.total))}, {t.photosSent(count(who.photos))}</p> : null
   return <p className="line">{t.memoryCount(count(everyone.total))}{t.sinceMonth(formatMonth(language, everyone.first.at.slice(0, 7)))}</p>
 }

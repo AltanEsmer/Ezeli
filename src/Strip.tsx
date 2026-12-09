@@ -1,8 +1,8 @@
 import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { formatCount, formatDate, formatMonth, language, monthName, t } from './i18n.ts'
 import { useWide, useWidth } from './MemoryItem.tsx'
-import { type Dot, type Place, type Strip as StripCounts, chooseScope, movedTo, open, seek, setLevel, showLevel, usePeople, usePlace, useStrip } from './memory.ts'
-import { badLevel, useLevel, useScope } from './route.ts'
+import { type Dot, type Place, type Strip as StripCounts, chooseScope, movedTo, open, seek, setLevel, showLevel, useKept, usePeople, usePlace, useStrip } from './memory.ts'
+import { KEPT, badLevel, useLevel, useScope } from './route.ts'
 
 export type Direction = 'older' | 'newer'
 
@@ -65,7 +65,24 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
   const [dragging, setDragging] = useState(false)
   const told = useRef<string | null>(null)
   const [notice, setNotice] = useState('')
-  const count = place && all ? `${formatCount(language, place.position)} ${t.ofTotal(formatCount(language, all.total))}` : ''
+  // The line that says there is nothing kept yet: heard at once, seen until the next action or 5 seconds.
+  const [nothing, setNothing] = useState(false)
+  useEffect(() => {
+    if (!nothing) return
+    const stop = () => { setNothing(false); setNotice('') }
+    const timer = setTimeout(stop, 5000)
+    addEventListener('pointerdown', stop, true)
+    addEventListener('keydown', stop, true)
+    return () => {
+      clearTimeout(timer)
+      removeEventListener('pointerdown', stop, true)
+      removeEventListener('keydown', stop, true)
+    }
+  }, [nothing])
+  // A memory let go inside the Kept scope stays on show: it counts as the kept memory before it.
+  const unkept = useKept(shown) === false
+  const letGo = scope === KEPT && unkept
+  const count = place && all ? `${formatCount(language, Math.max(1, place.position - (letGo ? 1 : 0)))} ${t.ofTotal(formatCount(language, all.total))}` : ''
 
   // A level that is not a year or a month goes. So does one that does not hold the memory, unless a
   // step or a key just left its stretch: then the strip follows the memory to the next one.
@@ -112,13 +129,14 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
     </button>
   )
   const crumbs = level && <Crumbs level={level} onPick={pick} />
-  const whose = <Scope scope={scope} shown={shown} />
+  const whose = <Scope scope={scope} shown={shown} onNothing={() => { setNotice(`${t.nothingKeptTitle}. ${t.keepHow}`); setNothing(true) }} />
   return (
     <section className="ts" aria-label={t.timeline}>
       {!wide && whose}
       <div className="ts-top">{wide ? <>{whose}{crumbs}{play}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
       {!wide && crumbs}
       {on && <Track strip={on.strip} level={on.level} stale={!fresh} onPick={pick} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
+      {nothing && <p className="ts-nothing" aria-hidden="true">{t.nothingKeptTitle}. {t.keepHow}</p>}
       <p className="ts-live" role="status">{notice}</p>
     </section>
   )
@@ -126,8 +144,9 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
 
 // Whose memories: Everyone and one button for each person, the chosen one pressed. Wide: in the top
 // row, where the mouse wheel scrolls the names that do not fit. Narrow: a row of its own that scrolls
-// sideways. The chosen one is kept in view.
-function Scope({ scope, shown }: { scope: string; shown: string }) {
+// sideways. The chosen one is kept in view. The last button is the friend's kept memories: with none
+// kept it changes nothing and says so (`onNothing`).
+function Scope({ scope, shown, onNothing }: { scope: string; shown: string; onNothing: () => void }) {
   const people = usePeople()
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -138,6 +157,7 @@ function Scope({ scope, shown }: { scope: string; shown: string }) {
     <div ref={row} role="group" className="ts-scope" aria-label={t.scope} onWheel={(event) => { event.currentTarget.scrollLeft += event.deltaY }}>
       <button aria-pressed={!scope} onClick={() => void chooseScope('', shown)}>{t.everyone}</button>
       {people.map((person) => <button key={person.id} lang="tr" aria-pressed={person.id === scope} onClick={() => void chooseScope(person.id, shown)}>{person.name}</button>)}
+      <button aria-pressed={scope === KEPT} onClick={() => void chooseScope(KEPT, shown).then((none) => none && onNothing())}>{t.keptScope}</button>
     </div>
   )
 }
@@ -202,10 +222,12 @@ function Track({ strip, level, stale, onPick, shown, place, onStep, track, dragg
 
   return (
     <>
-      <div className={strip.memories ? 'ts-plot ts-dots' : 'ts-plot'} style={{ '--n': strip.memories?.length } as CSSProperties}>
+      <div className={strip.memories ? 'ts-plot ts-dots' : strip.marks ? 'ts-plot ts-marked' : 'ts-plot'} style={{ '--n': strip.memories?.length } as CSSProperties}>
         <div className="ts-bars" role="img" aria-label={t.timelineBars}>
           {!stale && strip.counts.map((n, i) => <i key={i} data-count={n} style={{ '--h': n / most, '--i': i, '--near': near(i) } as CSSProperties} />)}
         </div>
+        {/* The friend's kept memories of a stretch with no dots: a small mark above the bars at each date. */}
+        {!stale && strip.marks?.map((at, i) => <i key={i} className="ts-kept" data-mark style={{ left: `${along(at) * 100}%` }} />)}
         <div
           ref={track} className="ts-track" role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={1} aria-valuemax={strip.total}
           aria-valuenow={place?.position} aria-valuetext={place ? dateOf(place.at) : undefined} onKeyDown={keys}
@@ -239,8 +261,8 @@ function Track({ strip, level, stale, onPick, shown, place, onStep, track, dragg
         {/* A dot lies above the track at its date. Dots at one place lie on each other; Tab reaches each. */}
         {!stale && strip.memories?.map((dot) => (
           <button
-            key={dot.key} className="ts-dot" style={{ left: `${along(dot.at) * 100}%` }} aria-current={dot.key === shown ? 'true' : undefined}
-            aria-label={[dateOf(dot.at), dot.place, dot.line].filter(Boolean).join(', ')} aria-describedby={peek?.dot.key === dot.key ? PEEK : undefined}
+            key={dot.key} className="ts-dot" style={{ left: `${along(dot.at) * 100}%` }} aria-current={dot.key === shown ? 'true' : undefined} data-kept={dot.kept || undefined}
+            aria-label={[dateOf(dot.at), dot.place, dot.line, dot.kept && t.kept.toLowerCase()].filter(Boolean).join(', ')} aria-describedby={peek?.dot.key === dot.key ? PEEK : undefined}
             onClick={() => dot.key !== shown && open(dot.key, { direction: place && dot.at < place.at ? 'older' : 'newer' })}
             onPointerEnter={(event) => event.pointerType !== 'touch' && show(dot, event.currentTarget)} onPointerLeave={() => setPeek(null)}
             onFocus={(event) => event.currentTarget.matches(':focus-visible') && show(dot, event.currentTarget)} onBlur={() => setPeek(null)}

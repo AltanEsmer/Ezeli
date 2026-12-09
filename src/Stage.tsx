@@ -5,10 +5,11 @@ import { type Language, formatDate, formatDateTime, formatNameParts, language, t
 import { Notice } from './Notice.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
+import { Keep } from './Keep.tsx'
 import { useWide } from './MemoryItem.tsx'
 import { type MemoryDetail, chooseScope, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest, usePerson } from './memory.ts'
 import type { Person } from './session.ts'
-import { cameFrom, follow, globePath, goBack, memoryPath, monthPath, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useLevel, useScope, viewed } from './route.ts'
+import { KEPT, cameFrom, follow, globePath, goBack, memoryPath, monthPath, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useLevel, useScope, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
@@ -114,8 +115,8 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   // A person with no memory: the way out is Everyone. (Not until the person is known: a missing one says so.)
   if (memoryKey === undefined && newest.key === null && who?.status !== 'loading') {
     return <section className="tl-note">
-      <h1>{t.emptyTitle}</h1>
-      <p>{t.emptyBody}</p>
+      <h1>{scope === KEPT ? t.nothingKeptTitle : t.emptyTitle}</h1>
+      <p>{scope === KEPT ? t.keepHow : t.emptyBody}</p>
       {scope && <button className="btn" onClick={() => void chooseScope('')}>{t.everyone}</button>}
     </section>
   }
@@ -280,7 +281,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
             <ArchiveAI photoId={photo.message} onSessionLost={onSessionLost} />
           </div>
         </div>
-        <CommentField comments={comments} onSessionLost={onSessionLost} />
+        <CommentField comments={comments} onSessionLost={onSessionLost}><Keep memoryKey={memoryKey} memory={memory} onSessionLost={onSessionLost} /></CommentField>
       </div>
       {open !== null && <Viewer photos={memory.photos} links={links} relink={relink} start={open} leaving={leaving} onClose={() => history.back()} />}
     </div>
