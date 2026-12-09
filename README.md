@@ -4,7 +4,7 @@ Ezeli is a private archive for a friend group's WhatsApp and Discord history. Ow
 
 Friends can browse the photo timeline, search for exact lines, explore memories by person, leave comments, and see photos with known capture locations on a globe.
 
-Open **What if?** in a memory to generate a fictional story about its selected photo. Open **Archive assistant** on the Search screen to ask a question and follow the answer’s source links. When the shared AI quota is reached, the AI controls show the wait time and the archive stays browsable. The [AI roadmap and synthetic fixtures](docs/ai/airoadmap.md) describe the checks behind these features.
+Open **Ask Ezeli** (bottom left of the timeline strip). **Ask the archive** answers a question and links to the memories it used; **What if?** (also a button on the stage) writes a fictional story about the photo on show. When the shared AI quota is reached, a line shows the wait time and the archive stays browsable. The [AI roadmap and synthetic fixtures](docs/ai/airoadmap.md) describe the checks behind these features.
 
 ## Run locally
 
