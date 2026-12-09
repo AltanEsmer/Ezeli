@@ -57,12 +57,20 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     if (lost) onSessionLost()
   }, [lost, onSessionLost])
 
+  // A press made while the next memory loads is kept (the last one) and made once that one is on show.
+  const queued = useRef<Direction | null>(null)
   const step = (direction: Direction) => {
+    if (ready && wanted !== ready.key) return void (queued.current = direction)
     const to = direction === 'older' ? before : after
     if (!to) return
     refocus.current = document.activeElement !== document.body
     open(to, { direction })
   }
+  useEffect(() => {
+    const next = queued.current
+    queued.current = null
+    if (next) step(next)
+  }, [ready?.key, ready?.scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Play: the next newer memory 4 seconds after the last one is on show (so a slow one never piles up
   // steps), through `step`, the path of the Newer arrow, so it follows a scope once scopes exist. It

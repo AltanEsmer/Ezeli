@@ -99,7 +99,7 @@ for (const language of ['en', 'tr'] as const) {
       await page.goto('/')
       await expect(stageDate(page)).toBeVisible()
       // The scope buttons, a person's scope (with the header line only a PC has room for) and a person who is not there.
-      await expect(page.getByRole('navigation', { name: labels[language].scope })).toBeVisible()
+      await expect(page.getByRole('group', { name: labels[language].scope })).toBeVisible()
       await expect(page.getByRole('button', { name: labels[language].everyone })).toHaveAttribute('aria-pressed', 'true')
       await expectOnly(page, language)
       await page.getByRole('button', { name: 'Limon', exact: true }).click()

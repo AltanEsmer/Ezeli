@@ -103,7 +103,7 @@ export const preview = (page: Page) => page.getByRole('tooltip')
 export const position = (page: Page, text: string | RegExp) => strip(page).getByText(text, { exact: typeof text === 'string' })
 
 // The scope buttons of the strip (whose memories): Everyone, then one button for each person; the chosen one is pressed.
-export const scopeBar = (page: Page) => page.getByRole('navigation', { name: /^(Whose memories|Kimin anıları)$/ })
+export const scopeBar = (page: Page) => page.getByRole('group', { name: /^(Whose memories|Kimin anıları)$/ })
 export const scopeButton = (page: Page, name: string | RegExp) => scopeBar(page).getByRole('button', { name, exact: typeof name === 'string' })
 // The scope in the address, as a friend's reload would keep it: poll it, never read it straight after a press.
 export const scopeOf = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('of'))

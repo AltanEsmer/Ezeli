@@ -125,19 +125,20 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
 }
 
 // Whose memories: Everyone and one button for each person, the chosen one pressed. Wide: in the top
-// row. Narrow: a row of its own that scrolls sideways, with the chosen one kept in view.
+// row, where the mouse wheel scrolls the names that do not fit. Narrow: a row of its own that scrolls
+// sideways. The chosen one is kept in view.
 function Scope({ scope, shown }: { scope: string; shown: string }) {
   const people = usePeople()
-  const row = useRef<HTMLElement>(null)
+  const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const chosen = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
     if (row.current && chosen && (chosen.offsetLeft < row.current.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > row.current.scrollLeft + row.current.clientWidth)) row.current.scrollLeft = chosen.offsetLeft - 16
   }, [scope, people.length])
   return (
-    <nav ref={row} className="ts-scope" aria-label={t.scope}>
+    <div ref={row} role="group" className="ts-scope" aria-label={t.scope} onWheel={(event) => { event.currentTarget.scrollLeft += event.deltaY }}>
       <button aria-pressed={!scope} onClick={() => void chooseScope('', shown)}>{t.everyone}</button>
       {people.map((person) => <button key={person.id} lang="tr" aria-pressed={person.id === scope} onClick={() => void chooseScope(person.id, shown)}>{person.name}</button>)}
-    </nav>
+    </div>
   )
 }
 

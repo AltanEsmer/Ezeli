@@ -6,7 +6,7 @@
 // these people and do not count everyone, so a later fixture with another person changes nothing; the
 // size of the archive is read from the stage itself.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, scopeBar, scopeButton, scopeOf, stageDate, strip, track, yearButton } from './support.ts'
+import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, scopeBar, scopeButton, scopeOf, stageDate, stepTo, strip, track, yearButton } from './support.ts'
 
 const LIMON = [
   'Saturday, January 20, 2024', 'Thursday, January 18, 2024', 'Sunday, January 14, 2024', 'Saturday, September 2, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023',
@@ -92,7 +92,7 @@ test.describe('the scope buttons', () => {
     }
   })
 
-  test('on a PC are in the top row of the strip before the way back, and nothing scrolls sideways at 900, 1440 and 1920 px', async ({ browser }) => {
+  test('on a PC are in the top row of the strip before the way back, give way to a narrow window and scroll with the wheel, and nothing scrolls sideways', async ({ browser }) => {
     for (const width of [900, 1440, 1920]) {
       const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
       await expect(stageDate(page)).toBeVisible()
@@ -106,6 +106,14 @@ test.describe('the scope buttons', () => {
       expect(whose.x + whose.width).toBeLessThanOrEqual(way.x + 1)
       expect(way.x + way.width).toBeLessThanOrEqual(play.x + 1)
       expect(play.x + play.width).toBeLessThanOrEqual(count.x + 1)
+      // The row gives way to the window: the names scroll, and the count is never pushed out of sight.
+      expect(count.x + count.width).toBeLessThanOrEqual(width - 63)
+      if (width === 900) {
+        expect(await scopeBar(page).evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true)
+        await scopeBar(page).hover()
+        await page.mouse.wheel(0, 400)
+        await expect.poll(() => scopeBar(page).evaluate((row) => row.scrollLeft)).toBeGreaterThan(0)
+      }
       await expectNoSidewaysScroll(page)
       await context.close()
     }
@@ -114,7 +122,7 @@ test.describe('the scope buttons', () => {
   test('say their labels in Turkish, and keep the names as they are', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width: 390, locale: 'tr-TR' })
     await expect(stageDate(page)).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Kimin anıları' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Kimin anıları' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Herkes', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Çilek', exact: true })).toBeVisible()
     await context.close()
@@ -258,6 +266,48 @@ test.describe('a person is chosen', () => {
     // Nothing of Limon's is older than March 2018: the oldest of the scope.
     await expect(stageDate(page)).toHaveText(LIMON[10]!)
     await expect(position(page, '1 of 11')).toBeVisible()
+  })
+
+  test('and of two names pressed one after the other, the last one is the scope', async ({ page }) => {
+    await openStage(page)
+    // Both answers are still on their way when the second name is pressed.
+    await page.route(/\/rpc\/timeline_place/, async (route) => {
+      await new Promise((done) => setTimeout(done, 400))
+      await route.continue()
+    })
+    await scopeButton(page, 'Limon').click()
+    await scopeButton(page, 'Karpuz').click()
+
+    await pressed(page, 'Karpuz')
+    await pressedNot(page, 'Limon')
+    await expect.poll(() => scopeOf(page)).toBe('karpuz')
+  })
+
+  test('and Other years offers only the years they have that month in, and goes to their memory of it', async ({ page }) => {
+    await openStage(page)
+    await choose(page, 'Limon')
+    await expect(stageDate(page)).toHaveText(LIMON[0]!)
+    const menu = page.getByText('Other years', { exact: true })
+    await menu.click()
+    await expect(page.getByRole('link', { name: /^\d{4}$/ })).toHaveText(['2023'])
+
+    await page.getByRole('link', { name: '2023', exact: true }).click()
+
+    await expect(stageDate(page)).toHaveText(LIMON[7]!)
+    await expect.poll(() => scopeOf(page)).toBe('limon')
+    await expect.poll(() => levelOf(page)).toBe('2023-01')
+    await pressed(page, 'Limon')
+    // March 2018 is other people's: at Limon's March there is nothing to offer, and with everyone there is.
+    await crumbs(page).getByRole('button', { name: 'All years' }).click()
+    await track(page).focus()
+    await page.keyboard.press('End')
+    await expect(stageDate(page)).toHaveText(LIMON[0]!)
+    await stepTo(page, LIMON[5]!)
+    await expect(position(page, '6 of 11')).toBeVisible()
+    await expect(menu).toHaveCount(0)
+    await choose(page, 'Everyone')
+    await menu.click()
+    await expect(page.getByRole('link', { name: '2018', exact: true })).toBeVisible()
   })
 
   test('and a reload and Back keep the scope', async ({ page }) => {
@@ -488,6 +538,25 @@ test.describe('the old addresses and the ones that are not right', () => {
     await page.getByRole('button', { name: 'Everyone' }).click()
     await expect(stageDate(page)).toBeVisible()
     expect(await scopeOf(page)).toBeNull()
+  })
+
+  test('a person who is in no memory, chosen from the strip or by a memory\'s address, also says so', async ({ page }) => {
+    await openStage(page)
+    await older(page).click()
+    await expect.poll(() => path(page)).toMatch(/^\/m\//)
+    const address = await path(page)
+    await page.route(/\/rpc\/timeline_(page|place)/, (route) => ((route.request().postDataJSON() as { p_person?: string }).p_person === 'limon'
+      ? route.fulfill({ json: route.request().url().includes('timeline_page') ? [] : null }) : route.continue()))
+
+    await scopeButton(page, 'Limon').click()
+
+    await expect(page.getByRole('heading', { name: 'No memories yet' })).toBeVisible()
+    await expect.poll(() => scopeOf(page)).toBe('limon')
+    await page.getByRole('button', { name: 'Everyone' }).click()
+    await expect(stageDate(page)).toBeVisible()
+
+    await page.goto(`${address}?of=limon`)
+    await expect(page.getByRole('heading', { name: 'No memories yet' })).toBeVisible()
   })
 
   test('a session that ended shows the private page, not a missing person', async ({ page }) => {

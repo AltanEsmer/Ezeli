@@ -4,13 +4,13 @@
    (whose memories) first in its top row. Narrow: fixed at the bottom, with the scope buttons in a row
    of their own, older, the count and newer in the top row, and the way back in a row of its own when
    looking closer. Docs: docs/design.md. */
-.ts { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 0 var(--pad) 12px; border-top: 1px solid var(--s4); background: var(--bg); }
+.ts { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--pad) 12px; border-top: 1px solid var(--s4); background: var(--bg); }
 .ts-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 52px; }
 /* Play: a round button, pressed while the memories walk forward. */
 .ts-play { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-inline-start: auto; border-radius: 50%; color: var(--soft); transition: background 0.15s, color 0.15s; }
 .ts-play:hover, .ts-play[aria-pressed='true'] { background: var(--s3); color: var(--text); }
 .ts-play[aria-pressed='true'] { color: var(--accent); }
-.ts-count { margin-inline-start: 12px; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ts-count { flex: none; margin-inline-start: 12px; white-space: nowrap; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 /* Whose memories: Everyone and a button for each person, the chosen one pressed and outlined in the
    accent. The row scrolls sideways when the buttons do not fit. */
 .ts-scope { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; margin-inline-end: 16px; overflow-x: auto; scrollbar-width: none; }

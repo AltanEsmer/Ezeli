@@ -45,12 +45,13 @@ async function sign(memory: MemoryDetail): Promise<Map<string, string> | null> {
   return links
 }
 
-async function otherYearMonths({ at, timezone }: MemoryDetail): Promise<string[]> {
+// The same month of other years that hold a memory of the scope, newest first.
+async function otherYearMonths({ at, timezone }: MemoryDetail, scope: string): Promise<string[]> {
   const parts = new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: '2-digit' }).formatToParts(new Date(at))
   const year = parts.find(({ type }) => type === 'year')!.value.padStart(4, '0')
   const month = parts.find(({ type }) => type === 'month')!.value
-  const { data } = await supabase.from('timeline_months').select('month').like('month', `%-${month}`).neq('month', `${year}-${month}`).order('month', { ascending: false })
-  return (data as { month: string }[] | null)?.map((row) => row.month) ?? []
+  const months = Object.keys((await loadStrip('', scope))?.months ?? {})
+  return months.filter((each) => each.endsWith(`-${month}`) && each !== `${year}-${month}`).sort().reverse()
 }
 
 async function fetchMemory(key: string, scope: string): Promise<Found> {
@@ -59,7 +60,7 @@ async function fetchMemory(key: string, scope: string): Promise<Found> {
   const memory = found.data as MemoryDetail | null
   // A missing Memory and an ended session both return null.
   if (!memory) return { status: (await sessionGone()) ? 'gone' : 'missing' }
-  const years = otherYearMonths(memory).catch(() => [])
+  const years = otherYearMonths(memory, scope).catch(() => [])
   const links = await sign(memory)
   return links ? { status: 'ready', memory, links, years } : { status: 'failed' }
 }
@@ -230,8 +231,10 @@ export function useStrip(level = '', shownKey?: string, scope = ''): Strip | nul
   return useSyncExternalStore(watch, () => shown.get(stripId(level, scope)))
 }
 
-async function whereIs(args: { p_key: string } | { p_at: string; p_from?: string; p_to?: string }, scope: string): Promise<Place | null> {
-  const { data } = await supabase.rpc('timeline_place', { ...args, p_person: scope || null })
+// Null is a scope that holds nothing; a request that failed is `undefined`.
+async function whereIs(args: { p_key: string } | { p_at: string; p_from?: string; p_to?: string }, scope: string): Promise<Place | null | undefined> {
+  const { data, error } = await supabase.rpc('timeline_place', { ...args, p_person: scope || null })
+  if (error) return undefined
   const place = data as Place | null
   if (place) places.set(`${scope}|${place.key}`, place)
   return place
@@ -240,8 +243,9 @@ async function whereIs(args: { p_key: string } | { p_at: string; p_from?: string
 // The place of the memory on show in its scope. The last one stays until the new one is known, but not
 // into another scope; when it cannot be found there is none, so the count and the marker never stay on
 // another memory. When the memory is not in the scope, the scope's nearest older memory is opened
-// instead (or its oldest: the database says which). Each new memory also asks for the counts of all
-// years again once they are five minutes old.
+// instead (or its oldest: the database says which), and when the scope holds nothing at all, its root
+// address, which says so. Each new memory also asks for the counts of all years again once they are
+// five minutes old.
 export function usePlace(key: string, scope: string): Place | null {
   const [found, setFound] = useState<{ scope: string; place: Place | null }>({ scope, place: null })
   useEffect(() => {
@@ -252,7 +256,8 @@ export function usePlace(key: string, scope: string): Place | null {
     void whereIs({ p_key: key }, scope).then((place) => {
       if (stale) return
       if (place && place.key !== key) return open(place.key, {}, undefined, scope)
-      setFound({ scope, place })
+      if (place === null && scope && location.pathname !== '/') return navigate(rootPath(scope), { replace: true })
+      setFound({ scope, place: place ?? null })
     })
     return () => { stale = true }
   }, [key, scope])
@@ -334,13 +339,16 @@ export async function openOldest(shown?: string): Promise<boolean> {
 
 // Another scope, replacing the history entry: everyone or a person (their lasting id). The memory on
 // show stays when the scope holds it; when not, the nearest older memory of the scope opens, or the
-// oldest of it. With no memory on show (`key` missing) it is the root address of the scope.
+// oldest of it. With no memory on show (`key` missing), or a person who is in none, it is the root
+// address of the scope. The last press wins (`choices`), a step made after it wins over it, and a
+// request that failed changes nothing.
+let choices = 0
 export async function chooseScope(scope: string, key?: string) {
+  const turn = (choices += 1)
   const step = steps
-  const found = scope && key ? await whereIs({ p_key: key }, scope) : null
-  if (step !== steps) return
-  const to = found?.key ?? key
-  if (to) open(to, {}, undefined, scope)
+  const found = scope && key ? await whereIs({ p_key: key }, scope) : { key }
+  if (turn !== choices || step !== steps || found === undefined) return
+  if (found?.key) open(found.key, {}, undefined, scope)
   else navigate(rootPath(scope, readLevel()), { replace: true })
 }
 
