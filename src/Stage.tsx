@@ -9,7 +9,7 @@ import { Keep } from './Keep.tsx'
 import { useWide } from './MemoryItem.tsx'
 import { type MemoryDetail, chooseScope, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest, usePerson } from './memory.ts'
 import type { Person } from './session.ts'
-import { KEPT, cameFrom, follow, globePath, goBack, memoryPath, monthPath, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useLevel, useScope, viewed } from './route.ts'
+import { KEPT, cameFrom, follow, globePath, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useLevel, useScope, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
@@ -31,15 +31,25 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   const wide = useWide()
   const track = useRef<HTMLDivElement>(null)
   // Ask Ezeli: the part open (none when closed) and the photo on show. The popup is one Back step.
-  const [ask, setAsk] = useState<Part | null>(null)
+  // It is open wherever its entry is: after Forward, and when the stage comes back to it from another page.
+  const [ask, setAsk] = useState<Part | null>(() => (history.state?.layer === 'ask' ? 'archive' : null))
   const [photo, setPhoto] = useState<Shown | null>(null)
+  // The stage moves on under the popup: when its entry is left, the one before it takes the memory now on show.
+  const asked = useRef<{ depth: number; at: string } | null>(null)
+  if (history.state?.layer === 'ask') asked.current = { depth: history.state.depth, at: location.pathname + location.search }
   useEffect(() => {
-    const closed = () => history.state?.layer !== 'ask' && setAsk(null)
-    addEventListener('popstate', closed)
-    return () => removeEventListener('popstate', closed)
+    const moved = () => {
+      if (history.state?.layer === 'ask') return setAsk((now) => now ?? 'archive')
+      const was = asked.current
+      asked.current = null
+      setAsk(null)
+      if (was && (history.state?.depth ?? 0) === was.depth - 1 && location.pathname + location.search !== was.at) navigate(was.at, { replace: true, keep: true })
+    }
+    addEventListener('popstate', moved)
+    return () => removeEventListener('popstate', moved)
   }, [])
   const showAsk = (part: Part) => {
-    if (!ask) pushLayer('ask')
+    if (history.state?.layer !== 'ask') pushLayer('ask')
     setAsk(part)
   }
   const hideAsk = () => (history.state?.layer === 'ask' ? history.back() : setAsk(null))

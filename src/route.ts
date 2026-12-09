@@ -101,8 +101,12 @@ export function pushLayer(layer: true | 'ask' = true) {
   history.pushState({ depth: depth() + 1, layer, from: cameFrom(), conversationJump: history.state?.conversationJump }, '')
 }
 
-// Discard stale viewer layers after a full reload.
-if ((history.state as { layer?: boolean } | null)?.layer) history.back()
+// Discard stale layers after a full reload. The stage may have moved on under the popup: its address stays.
+if ((history.state as { layer?: unknown } | null)?.layer) {
+  const at = location.pathname + location.search
+  addEventListener('popstate', () => navigate(at, { replace: true, keep: true }), { once: true })
+  history.back()
+}
 
 // A plain click: modified ones are left to the browser.
 export const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey

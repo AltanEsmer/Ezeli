@@ -199,7 +199,7 @@ const tr: Labels = {
   aiArchiveSharing: 'Soru sorduğunda sorun ve eşleşen arşiv alıntıları, yazar adlarıyla birlikte Groq’a gönderilir.',
   aiWait: (seconds: string) => `Yapay zekâ meşgul. ${seconds} sn sonra tekrar dene.`,
   aiSources: 'Kaynaklar',
-  aiAbout: 'Hikâye gösterilen fotoğraf hakkında',
+  aiAbout: 'Hikâye ekrandaki fotoğraf hakkında',
   scope: 'Kimin anıları',
   inMemories: (n: string, all: string) => `${all} anıdan ${n} tanesinde`,
   sinceMonth: (month: string) => `, ${month} tarihinden beri`,

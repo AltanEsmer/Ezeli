@@ -4,7 +4,7 @@
 // sources of an answer are decoration, found by `data-source` (see support.ts).
 import { createClient } from '@supabase/supabase-js'
 import { type Browser, type Page, type Route, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, appUrl, expectNoSidewaysScroll, fruit, keepButton, keptDots, newer, older, openWide, secretKey, sourceMarks, stageDate, strip } from './support.ts'
+import { addPerson, apiUrl, appUrl, expectNoSidewaysScroll, fruit, keepButton, keptDots, newer, older, openWide, secretKey, sourceMarks, stageDate, stagePhoto, strip } from './support.ts'
 
 const owner = createClient(apiUrl, secretKey, { auth: { persistSession: false } })
 const NAME = /^(Ask Ezeli|Ezeli’ye sor)$/
@@ -75,6 +75,16 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
           await page.keyboard.press('Tab')
           expect(await dialog(page).evaluate((element) => element.contains(document.activeElement))).toBe(true)
         }
+        // The two parts are tabs: one stop for Tab, and the arrow keys go between them.
+        await tab(page, 'Ask the archive').focus()
+        await page.keyboard.press('ArrowRight')
+        await expect(tab(page, 'What if?')).toBeFocused()
+        await expect(tab(page, 'What if?')).toHaveAttribute('aria-selected', 'true')
+        await page.keyboard.press('ArrowLeft')
+        await expect(tab(page, 'Ask the archive')).toBeFocused()
+        await expect(tab(page, 'Ask the archive')).toHaveAttribute('aria-selected', 'true')
+        await page.keyboard.press('Tab')
+        await expect(tab(page, 'What if?')).not.toBeFocused()
         await page.keyboard.press('Escape')
         await expect(dialog(page)).toBeHidden()
         await expect(askButton(page)).toBeFocused()
@@ -123,6 +133,9 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
         await kept
         await askButton(page).click()
         await expect(dialog(page).getByText(ARCHIVE_LINE)).toBeVisible()
+        // The line is tied to the field and the button, so it is heard before sending.
+        await expect(dialog(page).getByLabel('Ask about your memories')).toHaveAccessibleDescription(ARCHIVE_LINE)
+        await expect(dialog(page).getByRole('button', { name: 'Ask', exact: true })).toHaveAccessibleDescription(ARCHIVE_LINE)
         await expect(sourceMarks(page)).toHaveCount(0)
         await ask(page)
         await expect(dialog(page).getByText('Tarçınlı elma çayı içtik.')).toBeVisible()
@@ -190,6 +203,7 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
         await whatIfButton(page).click()
         await expect(tab(page, 'What if?')).toHaveAttribute('aria-selected', 'true')
         await expect(dialog(page).getByText(PHOTO_LINE)).toBeVisible()
+        await expect(dialog(page).getByRole('button', { name: 'Generate story' })).toHaveAccessibleDescription(PHOTO_LINE)
         const first = await dialog(page).locator('figure img').getAttribute('src')
         expect(first).toBeTruthy()
         await dialog(page).getByRole('button', { name: 'Generate story' }).click()
@@ -211,6 +225,86 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
         await dialog(page).getByRole('button', { name: 'Try again' }).click()
         await expect(dialog(page).getByText(`Kurmaca hikâye: ${premise}`)).toBeVisible()
         expect(bodies.slice(1)).toEqual(Array(2).fill({ photoId: photos[1]!.message_id, question: premise }))
+      } finally {
+        await context.close()
+      }
+    })
+
+    test('closing the popup after the stage moved on under it stays on the memory now on show', async ({ browser }) => {
+      const { context, page } = await windowAt(browser, width, height)
+      try {
+        await open(page)
+        const first = (await stageDate(page).textContent())!
+        for (const how of ['its button', 'Escape', 'Back', 'a reload']) {
+          await page.goto(path)
+          await expect(stageDate(page)).toHaveText(first)
+          await askButton(page).click()
+          await expect(dialog(page)).toBeVisible()
+          await older(page).click()
+          await expect(stageDate(page)).not.toHaveText(first)
+          const moved = (await stageDate(page).textContent())!
+          const at = new URL(page.url()).pathname
+          expect(at, how).not.toBe(path)
+          if (how === 'its button') await dialog(page).getByRole('button', { name: 'Close' }).click()
+          else if (how === 'Escape') await page.keyboard.press('Escape')
+          else if (how === 'Back') await page.goBack()
+          else await page.reload()
+          await expect(dialog(page), how).toBeHidden()
+          await expect(stageDate(page), how).toHaveText(moved)
+          await expect.poll(() => new URL(page.url()).pathname, how).toBe(at)
+          expect(await page.evaluate(() => history.state?.layer), how).toBeUndefined()
+        }
+      } finally {
+        await context.close()
+      }
+    })
+
+    test('Forward after Back opens the popup again, and one press closes it', async ({ browser }) => {
+      const { context, page } = await windowAt(browser, width, height)
+      try {
+        await open(page)
+        await askButton(page).click()
+        await expect(dialog(page)).toBeVisible()
+        await page.goBack()
+        await expect(dialog(page)).toBeHidden()
+        await page.goForward()
+        await expect(dialog(page)).toBeVisible()
+        await dialog(page).getByRole('button', { name: 'Close' }).click()
+        await expect(dialog(page)).toBeHidden()
+        expect(await page.evaluate(() => history.state?.layer)).toBeUndefined()
+        expect(new URL(page.url()).pathname).toBe(path)
+        // Leaving the stage with the popup open and coming back finds it open, and Back closes it.
+        await askButton(page).click()
+        await page.getByRole('link', { name: 'Search', exact: true }).click()
+        await expect(page.getByRole('searchbox')).toBeVisible()
+        await page.goBack()
+        await expect(dialog(page)).toBeVisible()
+        await page.goBack()
+        await expect(dialog(page)).toBeHidden()
+        expect(new URL(page.url()).pathname).toBe(path)
+      } finally {
+        await context.close()
+      }
+    })
+
+    test('the full-screen photo over the popup closes alone with Escape', async ({ browser }) => {
+      test.skip(width < 1180, 'the photo is beside the popup only in a wide window')
+      const { context, page } = await windowAt(browser, width, height)
+      try {
+        await open(page)
+        await askButton(page).click()
+        await expect(dialog(page)).toBeVisible()
+        await stagePhoto(page).click()
+        const viewer = page.getByRole('dialog', { name: 'Photo' })
+        await expect(viewer).toBeVisible()
+        await viewer.getByRole('img').first().click()
+        await page.keyboard.press('Escape')
+        await expect(viewer).toHaveCount(0)
+        await expect(dialog(page)).toBeVisible()
+        expect(await page.evaluate(() => history.state?.layer)).toBe('ask')
+        await page.keyboard.press('Escape')
+        await expect(dialog(page)).toBeHidden()
+        expect(await page.evaluate(() => history.state?.layer)).toBeUndefined()
       } finally {
         await context.close()
       }
@@ -263,7 +357,8 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
         await askButton(page).click()
         await ask(page)
         const wait = dialog(page).getByRole('status').filter({ hasText: /AI is busy/ })
-        await expect(wait).toHaveText(/AI is busy\. Try again in [1-4]s\./)
+        await expect(wait).toHaveText(/AI is busy\. Try again in [34]s\./)
+        const said = await wait.textContent()
         await expect(dialog(page).getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
         await tab(page, 'What if?').click()
         await expect(dialog(page).getByRole('button', { name: 'Generate story' })).toBeDisabled()
@@ -275,6 +370,9 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
           await ((await older(page).isEnabled()) ? older(page) : newer(page)).click()
           await expect(stageDate(page)).not.toHaveText(date!)
         }
+        // The line counts down for the eye; a screen reader was told once, not every second.
+        await expect(dialog(page).getByText('AI is busy. Try again in 1s.')).toBeVisible()
+        await expect(wait).toHaveText(said!)
         await expect(wait).toBeHidden({ timeout: 8000 })
         await dialog(page).getByRole('button', { name: 'Ask', exact: true }).click()
         await expect(dialog(page).getByText('Tarçınlı elma çayı içtik.')).toBeVisible()

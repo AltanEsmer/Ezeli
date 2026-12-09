@@ -242,7 +242,7 @@ function Track({ strip, level, stale, onPick, shown, place, onStep, track, dragg
         </div>
         {/* The friend's kept memories of a stretch with no dots: a small mark above the bars at each date. */}
         {!stale && strip.marks?.map((at, i) => <i key={i} className="ts-kept" data-mark style={{ left: `${along(at) * 100}%` }} />)}
-        {!stale && sources.map((at) => <i key={at} className="ts-src" data-source style={{ left: `${along(at) * 100}%` }} />)}
+        {!stale && sources.map((at, i) => <i key={i} className="ts-src" data-source style={{ left: `${along(at) * 100}%` }} />)}
         <div
           ref={track} className="ts-track" role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={1} aria-valuemax={strip.total}
           aria-valuenow={place?.position} aria-valuetext={place ? dateOf(place.at) : undefined} onKeyDown={keys}

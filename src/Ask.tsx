@@ -34,18 +34,18 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
     const clock = window.setInterval(() => setNow(Date.now()), 1_000)
     return () => clearInterval(clock)
   }, [waiting])
+  const said = useRef({ at: 0, text: '' })
   const shown = part !== null
   useEffect(() => {
     if (!shown) return
     const opener = document.activeElement as HTMLElement | null
     close.current?.focus()
     const onKey = (event: KeyboardEvent) => {
-      // Another dialog (the full-screen photo, the menu) has its own keys.
-      const other = document.activeElement?.closest('[role="dialog"]')
-      if (other && other !== dialog.current) return
+      // Another dialog over it (the full-screen photo, the menu) has its own keys.
+      if ([...document.querySelectorAll('[role="dialog"]')].some((each) => each !== dialog.current)) return
       if (event.key === 'Escape') return onClose()
       if (event.key !== 'Tab') return
-      const inside = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, a[href]')].filter((each) => each.checkVisibility())
+      const inside = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, a[href]')].filter((each) => each.offsetParent)
       const here = dialog.current!.contains(document.activeElement)
       if (!here || document.activeElement === inside[event.shiftKey ? 0 : inside.length - 1]) {
         event.preventDefault()
@@ -60,15 +60,20 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
     }
   }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
   const common = { waiting, tick: () => setNow(Date.now()), onSessionLost }
-  const tab = (id: Part, label: string) => <button role="tab" id={`ask-${id}-tab`} aria-controls={`ask-${id}`} aria-selected={part === id} onClick={() => onPart(id)}>{label}</button>
+  const tab = (id: Part, label: string) => <button role="tab" id={`ask-${id}-tab`} aria-controls={`ask-${id}`} aria-selected={part === id} tabIndex={part === id ? 0 : -1} onClick={() => onPart(id)}>{label}</button>
+  // The arrow keys go between the two tabs, as tabs do.
+  const other = part === 'archive' ? 'whatif' : 'archive'
+  const turn = (event: { key: string }) => { if (/^Arrow(Left|Right)$/.test(event.key)) { onPart(other); document.getElementById(`ask-${other}-tab`)?.focus() } }
+  // The wait is said once to a screen reader, not every second.
+  if (waiting && said.current.at !== retryAt) said.current = { at: retryAt, text: t.aiWait(String(remaining)) }
   return (
     <div ref={dialog} className="ask" role={shown ? 'dialog' : undefined} aria-modal={shown || undefined} aria-label={t.askEzeli} hidden={!shown}>
       <div className="ask-head">
         <h2>{t.askEzeli}</h2>
         <button ref={close} aria-label={t.close} onClick={onClose}>×</button>
       </div>
-      <div role="tablist" aria-label={t.askEzeli}>{tab('archive', t.askArchive)}{tab('whatif', t.whatIf)}</div>
-      {waiting && <p role="status" className="ask-wait">{t.aiWait(String(remaining))}</p>}
+      <div role="tablist" aria-label={t.askEzeli} onKeyDown={turn}>{tab('archive', t.askArchive)}{tab('whatif', t.whatIf)}</div>
+      {waiting && <p className="ask-wait"><span role="status" className="ts-live">{said.current.text}</span><span aria-hidden="true">{t.aiWait(String(remaining))}</span></p>}
       <div role="tabpanel" id="ask-archive" aria-labelledby="ask-archive-tab" hidden={part !== 'archive'}>
         <Thread
           {...common} name="archive-assistant" label={t.aiQuestion} note={t.aiArchiveSharing} button={t.aiAsk} marks={part === 'archive'} onPick={onPick}
@@ -111,10 +116,14 @@ function Thread({ name, label, note, button, optional, marks, before, body, vali
   const requests = useRef(new Set<AbortController>())
   const busy = entries.some((entry) => entry.state === 'pending')
   useEffect(() => () => requests.current.forEach((each) => each.abort()), [])
-  useEffect(() => { log.current?.scrollTo(0, log.current.scrollHeight) }, [entries])
+  // The newest question is brought to the top of the log, so its answer is read from the start.
+  useEffect(() => { const last = log.current?.lastElementChild as HTMLElement | null; if (last) log.current!.scrollTop = last.offsetTop - log.current!.offsetTop }, [entries])
   const last = marks ? entries.findLast((entry) => typeof entry.state === 'object')?.state : undefined
-  useEffect(() => { if (marks !== undefined) showSources(marks && typeof last === 'object' ? last.sources : []) }, [last, marks])
-  useEffect(() => () => { if (marks !== undefined) showSources([]) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (marks === undefined) return
+    showSources(marks && typeof last === 'object' ? last.sources : [])
+    return () => showSources([])
+  }, [last, marks])
   const send = async (id: number, question: string) => {
     const stop = new AbortController()
     requests.current.add(stop)
@@ -131,7 +140,7 @@ function Thread({ name, label, note, button, optional, marks, before, body, vali
     }
     if (reply.response?.status === 401) onSessionLost()
     if (reply.error || reply.response?.status === 401 || !valid(reply.data)) return set('failed')
-    const result = await done(reply.data)
+    const result = await Promise.resolve(done(reply.data)).catch(() => 'failed' as const)
     if (!stop.signal.aborted) set(result)
   }
   const submit = (event: FormEvent) => {
@@ -151,7 +160,7 @@ function Thread({ name, label, note, button, optional, marks, before, body, vali
           <div key={id}>
             {question && <p className="ask-me" lang="tr">{question}</p>}
             {state === 'pending' && <p role="status">{t.loading}</p>}
-            {state === 'failed' && <div role="alert"><p>{t.failedTitle}</p><Retry onClick={() => void send(id, question)} /></div>}
+            {state === 'failed' && <div role="alert"><p>{t.failedTitle}</p><Retry onClick={() => { if (!waiting && !busy) void send(id, question) }} /></div>}
             {typeof state === 'object' && (
               <div className="ask-a">
                 {state.title && <h3 lang="tr">{state.title}</h3>}
@@ -165,10 +174,10 @@ function Thread({ name, label, note, button, optional, marks, before, body, vali
       <form onSubmit={submit}>
         <label>
           {label}
-          <textarea maxLength={500} required={!optional} value={text} onChange={(event) => setText(event.target.value)} />
+          <textarea maxLength={500} required={!optional} aria-describedby={`ask-${name}-note`} value={text} onChange={(event) => setText(event.target.value)} />
         </label>
-        <p>{note}</p>
-        <button className="btn" disabled={waiting || busy}>{button}</button>
+        <p id={`ask-${name}-note`}>{note}</p>
+        <button className="btn" aria-describedby={`ask-${name}-note`} disabled={waiting || busy}>{button}</button>
       </form>
     </>
   )
