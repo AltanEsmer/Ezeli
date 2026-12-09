@@ -6,7 +6,7 @@
 // these people and do not count everyone, so a later fixture with another person changes nothing; the
 // size of the archive is read from the stage itself.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, scopeBar, scopeButton, scopeOf, stageDate, stepTo, strip, track, yearButton } from './support.ts'
+import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, scopeBar, scopeButton, scopeOf, settled, stageDate, stepTo, strip, track, yearButton } from './support.ts'
 
 const LIMON = [
   'Saturday, January 20, 2024', 'Thursday, January 18, 2024', 'Sunday, January 14, 2024', 'Saturday, September 2, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023',
@@ -177,8 +177,10 @@ test.describe('a person is chosen', () => {
     await expect(stageDate(page)).toHaveText(LIMON[5]!)
 
     // A press at the far left of the track is the oldest memory of the scope, not of the archive.
+    // (Measured once the step's slide is over, and a little inside the edge.)
+    await settled(page)
     const box = (await track(page).boundingBox())!
-    await page.mouse.click(box.x + 1, box.y + box.height / 2)
+    await page.mouse.click(box.x + 3, box.y + box.height / 2)
     await expect(stageDate(page)).toHaveText(LIMON[10]!)
     await expect(position(page, '1 of 11')).toBeVisible()
   })
@@ -287,6 +289,8 @@ test.describe('a person is chosen', () => {
     await openStage(page)
     await choose(page, 'Limon')
     await expect(stageDate(page)).toHaveText(LIMON[0]!)
+    // The arrow is back once the memory is on show in the new scope: the menu is then the scope's.
+    await expect(older(page)).toBeEnabled()
     const menu = page.getByText('Other years', { exact: true })
     await menu.click()
     await expect(page.getByRole('link', { name: /^\d{4}$/ })).toHaveText(['2023'])
@@ -306,6 +310,7 @@ test.describe('a person is chosen', () => {
     await expect(position(page, '6 of 11')).toBeVisible()
     await expect(menu).toHaveCount(0)
     await choose(page, 'Everyone')
+    await expect(newer(page)).toBeEnabled()
     await menu.click()
     await expect(page.getByRole('link', { name: '2018', exact: true })).toBeVisible()
   })
