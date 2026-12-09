@@ -44,6 +44,7 @@
 .years summary { min-height: 44px; display: flex; align-items: center; padding: 0 var(--space-2); margin-left: -8px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
 .years > div { position: absolute; z-index: 4; inset-inline-start: 0; min-width: 100%; max-height: min(45vh, 264px); overflow: auto; background: var(--s1); border: 1px solid var(--s4); border-radius: 12px; }
 .years a { display: grid; place-items: center; min-height: 44px; padding: 0 var(--space-4); color: var(--text); text-decoration: none; }
+.years { scroll-margin-top: calc(var(--bar-h) + 8px); }
 .years a:hover, .years a:focus-visible { background: var(--s3); outline-offset: -2px; }
 .nm { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; text-decoration: underline; text-decoration-color: var(--s4); text-underline-offset: 3px; }
 .nm:hover { text-decoration-color: currentColor; }
@@ -96,6 +97,8 @@
 /* Narrow: the photo is edge to edge, at the shape of the first photo kept between 0.8 and 1.5 so the
    page does not move between its photos; the page scrolls. */
 @media (max-width: 899.98px) {
+  /* The open list takes its room in the page and stops above the strip, so no entry is behind it. */
+  .years > div { position: static; max-height: calc(100dvh - var(--bar-h) - var(--ts-h) - 72px); }
   .photo { aspect-ratio: var(--arp); border-radius: 0; }
   .left figcaption { padding: 8px var(--space-4) 0; }
   .side { padding: var(--space-4) var(--space-4) 0; gap: var(--space-4); }

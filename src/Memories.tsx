@@ -21,9 +21,9 @@ export function groupRows(chunks: Chunk[], headings: boolean) {
   })
 }
 
-// The archive grows as the friend scrolls. A person or month can scope the timeline.
-export function Memories({ onSessionLost, person = null, listName, month }: { onSessionLost: () => void; person?: string | null; listName?: string; month?: string }) {
-  const { timeline, reload, grow, retry, jump } = useTimeline(onSessionLost, person, month)
+// The archive grows as the friend scrolls: a person's memories.
+export function Memories({ onSessionLost, person = null, listName }: { onSessionLost: () => void; person?: string | null; listName?: string }) {
+  const { timeline, reload, grow, retry, jump } = useTimeline(onSessionLost, person)
   const [current, setCurrent] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const heights = useRef(new Map<number, number>())
@@ -59,7 +59,7 @@ export function Memories({ onSessionLost, person = null, listName, month }: { on
 
   // The month whose heading is last above the top of the screen is the one the tabs show as open.
   useEffect(() => {
-    if (!ready || month) return
+    if (!ready) return
     let frame = 0
     const update = () => {
       frame = 0
@@ -79,7 +79,7 @@ export function Memories({ onSessionLost, person = null, listName, month }: { on
       window.removeEventListener('scroll', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [ready?.change.n, month])
+  }, [ready?.change.n])
 
   const rows = useMemo(() => groupRows(ready?.chunks ?? [], true), [ready?.chunks])
 
@@ -105,10 +105,10 @@ export function Memories({ onSessionLost, person = null, listName, month }: { on
   }
 
   return (
-    <ListName.Provider value={month ? formatMonth(language, month) : listName}>
-      <div className={month ? 'tl tl-month' : 'tl'} ref={list}>
+    <ListName.Provider value={listName}>
+      <div className="tl" ref={list}>
         <End side="newer" timeline={timeline} grow={grow} retry={retry} />
-        {!month && <YearList months={timeline.months} current={current} busy={timeline.busy === 'jump'} onJump={jump} />}
+        <YearList months={timeline.months} current={current} busy={timeline.busy === 'jump'} onJump={jump} />
         {rows.map(({ chunk, groups }) => (
           <ChunkView key={chunk.id} chunk={chunk} groups={groups} heights={heights.current} lang={language} />
         ))}

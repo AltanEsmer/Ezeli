@@ -195,18 +195,22 @@ test('matches trimmed recorded place names across dates and chats and prefers pl
   await setRecordedPlace(distant, 'MAPLE STATION')
   await setRecordedPlace(different, 'Maplé Station')
 
-  await page.goto(origin)
+  // With the strip on a month, a related memory of another year keeps the level: the strip goes to
+  // the month that holds it, and Back returns to the first month.
+  await page.goto(`${origin}?in=2006-05`)
   const links = relatedMemories(page).getByRole('link')
   await expect(links).toHaveCount(2)
   await expect(links).toContainText(['Same recorded place', 'Same recorded place'])
-  await expect(links.nth(0)).toHaveAttribute('href', local)
-  await expect(links.nth(1)).toHaveAttribute('href', distant)
+  await expect(links.nth(0)).toHaveAttribute('href', `${local}?in=2006-05`)
+  await expect(links.nth(1)).toHaveAttribute('href', `${distant}?in=2006-05`)
   await expect(links.nth(1)).toContainText('Apr 17, 2009')
   await expect(links.nth(1)).toContainText('MAPLE STATION')
   await links.nth(1).click()
   await expect(page.getByRole('region', { name: 'Conversation' }).getByText(anotherYear)).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`${distant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?in=2009-04$`))
   await page.goBack()
   await expect(links).toHaveCount(2)
+  await expect(page).toHaveURL(/\?in=2006-05$/)
 })
 
 async function setCoordinates(path: string, latitude: number, longitude: number, photoIndex = 0) {

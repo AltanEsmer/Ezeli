@@ -2,7 +2,7 @@
 // Kaş Tatili and Mart Gezisi chats) plus one more chat imported here, whose memory is the newest:
 // 2 September 2023, two photos, links, a video, a voice message and a document (memory.setup.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, fruit, newer, older, openStage, ownerCommand, publishableKey, stageDate, stagePhoto, stepTo } from './support.ts'
+import { addPerson, apiUrl, crumbs, dots, fruit, newer, older, openStage, ownerCommand, publishableKey, stageDate, stagePhoto, stepTo } from './support.ts'
 
 const address = /\/m\/[0-9a-f]{32}$/
 const CHAT = 'Gezi Notları'
@@ -192,25 +192,25 @@ test.describe('a friend on a memory', () => {
     await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
   })
 
-  test('opened from a month, goes back to it by the button and by the browser\'s Back', async ({ page }) => {
+  test('opened by the old address of a month, shows the strip on that month; a dot opens a memory of it, and Back leaves the stage', async ({ page }) => {
     await signIn(page)
     await page.goto('/timeline/2023-07')
-    const cards = page.getByRole('article')
-    await expect(cards).toHaveCount(2)
-    await cards.first().getByRole('link').click()
-    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
-
-    await page.getByRole('button', { name: /July 2023/ }).click()
-    await expect(cards.first()).toBeVisible()
-    await expect(page).toHaveURL(/\/timeline\/2023-07$/)
-
-    await cards.last().getByRole('link').click()
+    // The first memory of the month, with the strip on the month (the old address is replaced).
     await expect(heading(page)).toHaveText('Friday, July 14, 2023')
-    // Stepping keeps the way back, and the browser's Back leaves for the month too.
-    await newer(page).click()
-    await expect(page.getByRole('button', { name: /July 2023/ })).toBeVisible()
+    await expect(page).toHaveURL(/\/m\/[0-9a-f]{32}\?in=2023-07$/)
+    await expect(crumbs(page).getByText('July', { exact: true })).toBeVisible()
+    await expect(dots(page)).toHaveCount(2)
+
+    await dots(page).last().click()
+    await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
+    await expect(page).toHaveURL(/\?in=2023-07$/)
+    // Stepping keeps the level, and the browser's Back leaves the stage for the page before it.
+    await older(page).click()
+    await expect(heading(page)).toHaveText('Friday, July 14, 2023')
+    await expect(page).toHaveURL(/\?in=2023-07$/)
     await page.goBack()
-    await expect(cards.first()).toBeVisible()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
   })
 
   test('opens a pasted address in a new tab of the same device', async ({ page, context }) => {

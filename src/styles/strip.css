@@ -1,29 +1,59 @@
 /* The timeline strip along the bottom of the stage (spec 116): bars for how many memories each slice
-   of the archive holds, one label per year, and a marker at the memory on show. Wide: a band under
-   both columns. Narrow: fixed at the bottom, with older, the count and newer in its top row.
-   Docs: docs/design.md. */
+   of the stretch on show holds, labels (years, months or days), a dot for each memory when there are
+   80 or fewer, and a marker at the memory on show. Wide: a band under both columns. Narrow: fixed at
+   the bottom, with older, the count and newer in its top row, and the way back in a row of its own
+   when looking closer. Docs: docs/design.md. */
 .ts { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 0 var(--pad) 12px; border-top: 1px solid var(--s4); background: var(--bg); }
-.ts-top { flex: none; display: flex; align-items: center; justify-content: flex-end; height: 52px; }
-.ts-count { color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ts-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 52px; }
+.ts-count { margin-inline-start: auto; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* The way back: earlier levels are buttons, the last one is plain text. */
+.ts-crumbs { display: flex; align-items: center; min-width: 0; font-size: var(--text-sm); color: var(--text); }
+.ts-crumbs button { min-height: 32px; padding: 0 8px; margin-inline-start: -8px; border-radius: 8px; color: var(--mut); }
+.ts-crumbs button:hover { background: var(--s3); color: var(--text); }
+.ts-crumbs span[aria-hidden] { color: var(--mut); margin-inline: -2px 6px; }
 .ts-plot { position: relative; flex: 1; min-height: 0; }
 .ts-bars { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 2px; }
+.ts-dots .ts-bars { top: 22px; }
 .ts-bars i { flex: 1; min-width: 0; height: max(calc(var(--h) * 100%), 3px); border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--mut) calc(var(--near) * 0.7%), var(--s4)); transform-origin: bottom; animation: grow 0.2s var(--ease) calc(var(--i) * 3ms) both; transition: background 0.4s; }
 @keyframes grow { from { transform: scaleY(0); } }
 .ts-track { position: absolute; inset: -6px 0 0; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 6px; }
 .ts-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); transition: left 0.2s var(--ease); pointer-events: none; }
-.ts-years { flex: none; display: flex; height: 32px; margin-top: 4px; }
-.ts-years button { flex: 0 0 0; min-width: 0; height: 32px; padding: 0; overflow: hidden; border-radius: 8px; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; text-align: left; container-type: inline-size; }
-.ts-years button:hover { background: var(--s3); color: var(--text); }
-/* A year with too little room for its number keeps its button and loses the number. */
-@container (max-width: 29px) { .ts-years span { visibility: hidden; } }
+/* A dot: a round mark in a button above the track. The button is 4 to 12px wide, as the room for all of
+   them allows, and the mark is no wider than its button (8px at most), so eighty still read as dots on
+   a phone. It lets a vertical swipe scroll the page. */
+.ts-dot { position: absolute; top: -6px; width: clamp(4px, calc(100% / var(--n)), 12px); height: 22px; translate: -50% 0; padding: 0; touch-action: pan-y; border-radius: 6px; }
+.ts-dot::before { content: ''; position: absolute; left: 50%; top: 50%; width: min(8px, 100%); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--soft); box-shadow: 0 0 0 1px var(--bg); }
+.ts-dot:hover::before { background: var(--text); }
+.ts-dot[aria-current] { z-index: 1; }
+.ts-dot[aria-current]::before { width: 10px; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+/* Each label is as wide as its stretch of the track, so two never overlap. A number that has no room
+   is left out (data-quiet) and may not run past the track. */
+.ts-labels { flex: none; display: flex; height: 32px; margin-top: 4px; }
+.ts-labels button, .ts-labels p { flex: 0 0 0; min-width: 0; height: 32px; padding: 0; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; text-align: left; line-height: 32px; white-space: nowrap; }
+.ts-labels button { border-radius: 8px; }
+.ts-labels button:hover:not(:disabled) { background: var(--s3); color: var(--text); }
+.ts-labels button:disabled { opacity: 0.45; cursor: default; }
+.ts-labels span { position: relative; }
+.ts-labels [data-quiet] span { visibility: hidden; }
+.ts-days p { text-align: center; }
+/* The preview of a dot: it never takes the pointer, and its place is worked out by the strip so it stays in the window. */
+.ts-peek { position: absolute; z-index: 5; bottom: calc(100% + 6px); display: flex; gap: 10px; padding: 10px; border: 1px solid var(--s4); border-radius: 12px; background: var(--s1); color: var(--text); font-size: var(--text-sm); pointer-events: none; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
+.ts-peek img { flex: none; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--s4); }
+.ts-peek div { min-width: 0; }
+.ts-peek p { overflow: hidden; line-height: 1.35; }
+.ts-peek .ts-where { color: var(--mut); }
+.ts-peek .ts-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 2px; color: var(--soft); }
 .ts-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 899.98px) {
+  /* Looking closer adds a row for the way back; the page's room under the strip grows with it. */
+  .stage.ts-closer { --ts-h: 200px; }
   .ts { position: fixed; inset: auto 0 0; z-index: 4; height: calc(var(--ts-h) + env(safe-area-inset-bottom)); padding: 0 16px calc(8px + env(safe-area-inset-bottom)); }
   .ts-top { height: 56px; }
   .ts-top .steps { flex: 1; }
   .ts-top .steps div { justify-content: space-between; }
   .ts-top .steps button { flex: none; padding: 0 12px; }
-  .ts-count { flex: 1; text-align: center; }
-  .ts-years button { font-size: 11px; }
+  .ts-count { flex: 1; text-align: center; margin-inline-start: 0; }
+  .ts-crumbs { flex: none; height: 36px; }
+  .ts-labels button, .ts-labels p { font-size: 11px; }
 }

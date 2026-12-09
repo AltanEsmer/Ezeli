@@ -91,6 +91,15 @@ export const track = (page: Page) => page.getByRole('slider', { name: /^(Timelin
 export const strip = (page: Page) => page.getByRole('region', { name: /^(Timeline|Zaman çizgisi)$/ })
 export const bars = (page: Page) => page.getByRole('img', { name: /^(Memories over time|Zamana göre anılar)$/ }).locator('i')
 export const yearButton = (page: Page, year: string) => page.getByRole('button', { name: new RegExp(`^${year}, `) })
+// A label button of the strip under a level: a year ("2019, 212 memories") or a month ("August 2024, 31 memories").
+export const labelButton = (page: Page, name: string | RegExp) => strip(page).getByRole('button', { name })
+// The way back (a `nav` with a name): its buttons are the earlier levels, its last part is plain text.
+export const crumbs = (page: Page) => strip(page).getByRole('navigation', { name: /^(Timeline level|Zaman çizgisi düzeyi)$/ })
+// A dot is a button named with the date (the weekday first, or last in Turkish) and the first line; no
+// label button of the strip is named that way.
+export const dots = (page: Page) => strip(page).getByRole('button', { name: /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), |^\d+ \S+ \d{4} (Pazartesi|Salı|Çarşamba|Perşembe|Cuma|Cumartesi|Pazar)/ })
+// The preview of a dot.
+export const preview = (page: Page) => page.getByRole('tooltip')
 export const position = (page: Page, text: string) => strip(page).getByText(text, { exact: true })
 
 // Opens the stage on the newest memory with a fresh friend and waits until it shows.

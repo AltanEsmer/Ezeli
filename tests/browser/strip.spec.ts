@@ -3,7 +3,7 @@
 // archive is checked in large.spec.ts. Things are found by role and name; the bars are the one thing
 // with no name, so a test reads their `data-count`.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, bars, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, stageDate, stagePhoto, strip, track, yearButton } from './support.ts'
+import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, stageDate, stagePhoto, strip, track, yearButton } from './support.ts'
 
 const NEWEST = 'Saturday, July 15, 2023'
 const SECOND = 'Friday, July 14, 2023'
@@ -148,9 +148,14 @@ for (const [where, open] of [
       await open(page)
       for (let tabs = 0; tabs < 80 && !(await track(page).evaluate((el) => el === document.activeElement)); tabs += 1) await page.keyboard.press('Tab')
       await expect(track(page)).toBeFocused()
+      // The four memories have a dot each (the stretch holds 80 or fewer); the year button follows them.
+      for (let n = 0; n < 4; n += 1) {
+        await page.keyboard.press('Tab')
+        await expect(dots(page).nth(n)).toBeFocused()
+      }
       await page.keyboard.press('Tab')
       await expect(yearButton(page, '2023')).toBeFocused()
-      await page.keyboard.press('Shift+Tab')
+      for (let n = 0; n < 5; n += 1) await page.keyboard.press('Shift+Tab')
       await expect(track(page)).toBeFocused()
 
       await page.keyboard.press('ArrowLeft')
@@ -178,8 +183,10 @@ for (const [where, open] of [
       await page.keyboard.press('Shift+ArrowLeft')
       await expect(stageDate(page)).toHaveText(NEWEST)
 
+      // A year that holds the memory on show: it stays, and the strip looks closer at the year.
       await yearButton(page, '2023').click()
-      await expect(stageDate(page)).toHaveText(FIRST)
+      await expect(stageDate(page)).toHaveText(NEWEST)
+      await expect(crumbs(page)).toBeVisible()
     })
   })
 }

@@ -3,7 +3,6 @@ import { lazy, Suspense, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { GlobeView } from './globeCamera.ts'
 import { GlobeBoundary } from './GlobeUnavailable.tsx'
 import { getLanguage, subscribeLanguage, t } from './i18n.ts'
-import { Memories } from './Memories.tsx'
 import { Notice } from './Notice.tsx'
 import { Stage } from './Stage.tsx'
 import { PhotoImport } from './PhotoImport.tsx'
@@ -47,16 +46,15 @@ function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOu
   useEffect(() => {
     if (unknown) navigate('/', { replace: true })
   }, [unknown])
-  const stage = route.name === 'home' || route.name === 'memory'
+  const stage = route.name === 'home' || route.name === 'memory' || route.name === 'timeline'
   const place = route.name === 'person' ? 'people' : route.name === 'people' || route.name === 'search' || route.name === 'photo-import' || route.name === 'globe' ? route.name : undefined
-  const screen = route.name === 'person' ? `p/${route.id}` : route.name === 'timeline' ? route.month : stage ? 'stage' : route.name
+  const screen = route.name === 'person' ? `p/${route.id}` : stage ? 'stage' : route.name
   return (
     <Shell
       person={person} onSignOut={onSignOut} place={place} screen={screen} stage={stage}
       photoImport={<PhotoImport person={person} onSessionLost={onSessionLost} />}
     >
-      {route.name === 'timeline' && <Memories month={route.month} onSessionLost={onSessionLost} />}
-      {stage && <Stage memoryKey={route.name === 'memory' ? route.key : undefined} person={person} onSessionLost={onSessionLost} />}
+      {stage && <Stage memoryKey={route.name === 'memory' ? route.key : undefined} month={route.name === 'timeline' ? route.month : undefined} person={person} onSessionLost={onSessionLost} />}
       {route.name === 'quote-game' && <QuoteGame playthrough={playthrough} onSessionLost={onSessionLost} />}
       {route.name === 'search' && <Search onSessionLost={onSessionLost} />}
       {route.name === 'people' && <PeoplePage onSessionLost={onSessionLost} />}
