@@ -52,6 +52,10 @@ export default defineConfig({
     { name: 'related-memories', testMatch: 'related-memories.spec.ts', dependencies: ['month-timeline'], fullyParallel: false },
     { name: 'memory-years', testMatch: 'memory-years.spec.ts', dependencies: ['related-memories'] },
     { name: 'archive-ai', testMatch: 'archive-ai.spec.ts', dependencies: ['memory-years'] },
+    // Last: it empties the database and imports a made-up archive of its own for looking closer, so
+    // nothing may run after it. One worker, as its tests hide and count memories.
+    { name: 'closer-import', testMatch: 'closer.setup.ts', dependencies: ['archive-ai'] },
+    { name: 'closer', testMatch: 'closer.spec.ts', dependencies: ['closer-import'], fullyParallel: false },
   ],
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',

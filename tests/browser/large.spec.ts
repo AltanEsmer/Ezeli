@@ -5,7 +5,7 @@
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
 import { large } from './large.ts'
-import { addPerson, bars, fruit, newer, openWide, ownerCommand, position, stageDate, track, yearButton } from './support.ts'
+import { addPerson, bars, crumbs, dots, fruit, newer, openWide, ownerCommand, position, stageDate, track, yearButton } from './support.ts'
 
 test.setTimeout(300_000)
 
@@ -246,7 +246,7 @@ test('the strip draws the whole archive: the total, a bar for each slice, a butt
   const expectedAt = all[Number(reached) - 1]!.local_at
   expect(expectedAt.slice(0, 4)).toBe('2019')
 
-  // The year button opens the first memory of the year: the one before it is of the year before.
+  // A year button looks closer: from a memory of another year it opens the first memory of the year, and the one before it is of the year before.
   await yearButton(page, '2020').click()
   await expect(stageDate(page)).toContainText('2020')
   const first = all.findIndex((row) => row.local_at.startsWith('2020'))
@@ -254,7 +254,9 @@ test('the strip draws the whole archive: the total, a bar for each slice, a butt
   await page.getByRole('button', { name: 'Older memory' }).click()
   await expect(stageDate(page)).toContainText('2019')
 
-  // The ends of the track are the ends of the archive.
+  // The strip followed the memory to 2019 when it stepped out of 2020. Back to all years first: then the
+  // ends of the track are the ends of the archive.
+  await crumbs(page).getByRole('button', { name: 'All years' }).click()
   await track(page).focus()
   await page.keyboard.press('Home')
   await expect(position(page, `1 of ${spaced(all.length)}`)).toBeVisible()
@@ -337,4 +339,42 @@ test('memories at one and the same moment are stepped through, counted and place
   await expect(stageDate(page)).toContainText('June')
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /June (14|15|16), 2020/)
   await context.close()
+})
+
+test('every year and month of eleven years is reached on a phone, and a month shows its memories as dots in order', async ({ page }) => {
+  const all = await archive()
+  await page.goto(addPerson(fruit('Karpuz')))
+  await expect(track(page)).toBeVisible()
+  const years = [...new Set(all.map((row) => row.local_at.slice(0, 4)))]
+  expect(years.length).toBeGreaterThanOrEqual(large.years)
+  for (const year of years) {
+    if (await crumbs(page).count()) await crumbs(page).getByRole('button', { name: 'All years' }).click()
+    const inYear = all.filter((row) => row.local_at.startsWith(year))
+    await page.getByRole('button', { name: new RegExp(`^${year}, `) }).click()
+    await expect(page).toHaveURL(new RegExp(`in=${year}$`))
+    // A year of this archive holds far more than 80 memories: bars only, a button for each month.
+    expect(inYear.length).toBeGreaterThan(80)
+    await expect(dots(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^\w+ \d{4}, \d+ memories$/ })).toHaveCount(12)
+  }
+
+  // A month: a dot for each of its memories, in the order of their dates, and the first dot is the first memory.
+  const month = '2019-07'
+  const inMonth = all.filter((row) => row.local_at.startsWith(month))
+  expect(inMonth.length).toBeGreaterThan(5)
+  expect(inMonth.length).toBeLessThanOrEqual(80)
+  await crumbs(page).getByRole('button', { name: 'All years' }).click()
+  await page.getByRole('button', { name: /^2019, / }).click()
+  await page.getByRole('button', { name: new RegExp(`^July 2019, ${inMonth.length} memories$`) }).click()
+  await expect(page).toHaveURL(new RegExp(`in=${month}$`))
+  await expect(dots(page)).toHaveCount(inMonth.length)
+  await expect(bars(page)).toHaveCount(31)
+  const dates = await dots(page).evaluateAll((each) => each.map((dot) => dot.getAttribute('aria-label')!.split(', ').slice(1, 3).join(', ')))
+  const expected = inMonth.map((row) => new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${row.local_at}Z`)))
+  expect(dates).toEqual(expected)
+  // The last dot of the month opens the last memory of it, and Newer leaves for August: the strip follows.
+  await dots(page).last().click({ force: true })
+  await expect(page).toHaveURL(new RegExp(`/m/${inMonth.at(-1)!.key}\\?in=${month}$`))
+  await newer(page).click()
+  await expect(page).toHaveURL(/in=2019-08$/)
 })
