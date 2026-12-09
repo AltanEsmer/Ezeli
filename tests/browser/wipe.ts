@@ -17,6 +17,10 @@ export default async function wipe() {
   const comments = await db.from('comments').delete().not('id', 'is', null)
   if (comments.error) throw comments.error
 
+  // Keeps are kept apart from their memory in the same way.
+  const keeps = await db.from('keeps').delete().not('id', 'is', null)
+  if (keeps.error) throw keeps.error
+
   // Memories, messages and photos go with their chat.
   const chats = await db.from('chats').delete().not('id', 'is', null)
   if (chats.error) throw chats.error

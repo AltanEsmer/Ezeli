@@ -6,6 +6,9 @@ import { type MouseEvent, useSyncExternalStore } from 'react'
 export type Route = { name: 'home' } | { name: 'timeline'; month: string } | { name: 'memory'; key: string } | { name: 'people' } | { name: 'person'; id: string } | { name: 'search' } | { name: 'photo-import' } | { name: 'globe' } | { name: 'quote-game' }
 
 export const quotePath = '/who-said-it'
+// The scope of the friend's own kept memories. A person's lasting id is lowercase letters, digits and
+// hyphens and starts with a letter or digit (cli/import/people.ts), so a value with a leading underscore never is one.
+export const KEPT = '_kept'
 export const globePath = '/globe'
 export const monthPath = (month: string) => `/timeline/${month}`
 // The level of the strip is part of the address: `?in=2024` is a year, `?in=2024-08` a month, and

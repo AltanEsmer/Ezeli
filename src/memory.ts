@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { language } from './i18n.ts'
-import { memoryPath, monthPath, navigate, readLevel, readScope, rootPath } from './route.ts'
+import { KEPT, memoryPath, monthPath, navigate, readLevel, readScope, rootPath } from './route.ts'
 import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
 
@@ -10,6 +10,7 @@ export type MemoryDetail = {
   place?: string | null
   related?: { key: string; at: string; chat_name: string; place: string | null; timezone: string; reason: 'same_chat' | 'same_place' | 'nearby_photos' }[]
   timezone: string
+  kept: boolean
   photos: { message: string; by_id: string | null; view: string; thumb: string; width: number; height: number; by: string }[]
   messages: { id: string; by: string; by_id: string | null; at: string; text: string; clip?: string | null; kind: 'photo' | 'video' | 'gif' | 'voice' | 'document' | 'media' | null }[]
   before: string | null
@@ -159,16 +160,16 @@ export function useMemory(key: string | null, scope: string): { state: MemorySta
 // strip ask only here for counts and places.
 export type Place = { key: string; at: string; position: number }
 // One memory of a stretch that holds few enough for a dot each. `photo` is a path in the private bucket.
-export type Dot = { key: string; at: string; photo: string | null; line: string | null; place: string | null }
+export type Dot = { key: string; at: string; photo: string | null; line: string | null; place: string | null; kept: boolean }
 // What a stretch holds, in a scope. `total` is all the memories of the scope; `first` and `last` are the
 // ends of the stretch; `memories` is there only when the stretch holds 80 or fewer, and `links` signs
-// their photos.
+// their photos. A longer stretch has `marks` instead: when the friend's kept memories in it are.
 export type Strip = {
   total: number; first: Place; last: Place; from: string; to: string; counts: number[]
-  years: Record<string, number>; months: Record<string, number>; memories?: Dot[]; links?: Map<string, string>
+  years: Record<string, number>; months: Record<string, number>; memories?: Dot[]; marks?: string[]; links?: Map<string, string>
 }
 
-// The scope is everyone ('') or one person (their lasting id). What the strip shows is a level: '' for
+// The scope is everyone (''), one person (their lasting id) or the friend's own kept memories (KEPT). What the strip shows is a level: '' for
 // all years, '2024' for a year, '2024-08' for a month. Each scope and level keeps its own counts for
 // five minutes and shares them with everyone who shows them, so a count made for one scope is never
 // shown for another. The places learned go with the counts of all years of their scope (a place does
@@ -209,7 +210,7 @@ function loadStrip(level: string, scope: string): Promise<Strip | null> {
     if (paths.length) {
       void supabase.storage.from('photos').createSignedUrls(paths, LINK_SECONDS).then(({ data: signed }) => {
         if (counted.get(id)?.found !== found || !signed) return
-        shown.set(id, { ...strip!, links: new Map(signed.flatMap((item) => item.path && item.signedUrl ? [[item.path, item.signedUrl] as const] : [])) })
+        shown.set(id, { ...(shown.get(id) ?? strip!), links: new Map(signed.flatMap((item) => item.path && item.signedUrl ? [[item.path, item.signedUrl] as const] : [])) })
         tell()
       })
     }
@@ -295,16 +296,98 @@ function whoIs(scope: string): Promise<Who> {
   return found
 }
 
-// The person of a scope, or null for everyone. The stage and the header share one request.
+// The person of a scope, or null for everyone and for the kept memories. The stage and the header share one request.
 export function usePerson(scope: string): Who | null {
   const [who, setWho] = useState<{ scope: string; who: Who } | null>(null)
+  const person = !!scope && scope !== KEPT
   useEffect(() => {
-    if (!scope) return
+    if (!person) return
     let stale = false
     void whoIs(scope).then((found) => { if (!stale) setWho({ scope, who: found }) })
     return () => { stale = true }
-  }, [scope])
-  return !scope ? null : who?.scope === scope ? who.who : { status: 'loading' }
+  }, [scope, person])
+  return !person ? null : who?.scope === scope ? who.who : { status: 'loading' }
+}
+
+// Keep. What the friend chose for a memory shows at once (`wished`) and stays until the page is left;
+// the saves go one after another for each memory (`writing`), so the last press is what ends up stored.
+// A save that fails puts the choice back, and `keepFailed` names the memory so the stage can say so.
+const wished = new Map<string, boolean>()
+const writing = new Map<string, Promise<void>>()
+const memoryIds = new Map<string, string>()
+let keepFailed: string | null = null
+
+export const useKept = (key: string, stored?: boolean) => useSyncExternalStore(watch, () => wished.get(key) ?? stored)
+export const useKeepFailed = (key: string) => useSyncExternalStore(watch, () => keepFailed === key)
+
+// Adds or removes the keep. A keep that is already there counts as saved.
+async function writeKeep(key: string, on: boolean): Promise<boolean> {
+  const id = memoryIds.get(key) ?? (await supabase.from('memories').select('id').eq('key', key).maybeSingle()).data?.id
+  if (!id) return false
+  memoryIds.set(key, id)
+  const { error } = on ? await supabase.from('keeps').insert({ memory_id: id }) : await supabase.from('keeps').delete().eq('memory_id', id)
+  return !error || error.code === '23505'
+}
+
+// Shows a keep on the strips of the scope on show: the dot of the memory is filled, or a mark is added
+// or taken away at its date (`at`, the clock time the strip uses).
+function markKept(key: string, at: string, on: boolean) {
+  const scope = readScope()
+  for (const [id, strip] of shown) {
+    if (!strip || !id.startsWith(`${scope}|`)) continue
+    const inside = time(at) >= time(strip.from) && time(at) < time(strip.to)
+    const others = strip.marks?.filter((mark) => Math.abs(time(mark) - time(at)) >= 1000)
+    shown.set(id, { ...strip, memories: strip.memories?.map((dot) => (dot.key === key ? { ...dot, kept: on } : dot)), marks: others && (on && inside ? [...others, at].sort() : others) })
+  }
+  tell()
+}
+const time = (at: string) => Date.parse(`${at}Z`)
+
+// After a keep is saved, every count is asked for again, as its dots and marks may be out of date (a
+// scope chosen while the save was on its way, or an answer that was read before it): the ones on show
+// now, the others the next time they are shown. So is everything about the Kept scope.
+function recount() {
+  counted.clear()
+  for (const cache of [kept, places]) for (const id of [...cache.keys()]) if (id.startsWith(`${KEPT}|`)) cache.delete(id)
+  for (const level of new Set(['', readLevel()])) void loadStrip(level, readScope())
+}
+
+// A press on Keep: the new state shows at once, then it is saved. `from` is what was stored before the
+// press. When the last kept memory is let go inside the Kept scope, the stage leaves to Everyone with
+// the same memory on show.
+export async function setKept(key: string, at: string, on: boolean, from: boolean, onLost: () => void) {
+  keepFailed = null
+  wished.set(key, on)
+  markKept(key, at, on)
+  if (writing.has(key)) return
+  let stored = from
+  const save = (async () => {
+    for (let want = wished.get(key); want !== undefined && want !== stored; want = wished.get(key)) {
+      if (!(await writeKeep(key, want).catch(() => false))) {
+        keepFailed = key
+        if (wished.has(key)) wished.set(key, stored)
+        markKept(key, at, stored)
+        if (await sessionGone()) onLost()
+        break
+      }
+      stored = want
+    }
+  })().finally(() => {
+    writing.delete(key)
+    recount()
+  })
+  writing.set(key, save)
+  await save
+  if (readScope() === KEPT && !stored && !(await loadStrip('', KEPT))) await chooseScope('', key)
+}
+
+// Nothing learned for one person is shown to the next: when another person is signed in, all of it goes.
+let current = ''
+export function forPerson(id: string) {
+  if (id === current) return
+  current = id
+  for (const each of [counted, shown, places, kept, wished, memoryIds]) each.clear()
+  keepFailed = null
 }
 
 // A move to another memory: which way it went (the stage slides in from there), or `quick` (a drag:
@@ -325,6 +408,7 @@ let steps = 0
 export function open(key: string, how: Move = {}, level?: string, scope?: string) {
   steps += 1
   wanted = null
+  keepFailed = null
   go(key, how, level, scope)
 }
 
@@ -341,13 +425,17 @@ export async function openOldest(shown?: string): Promise<boolean> {
 // show stays when the scope holds it; when not, the nearest older memory of the scope opens, or the
 // oldest of it. With no memory on show (`key` missing), or a person who is in none, it is the root
 // address of the scope. The last press wins (`choices`), a step made after it wins over it, and a
-// request that failed changes nothing.
+// request that failed changes nothing. The Kept scope with nothing kept changes nothing too, and says
+// so: 'none'.
 let choices = 0
-export async function chooseScope(scope: string, key?: string) {
+export async function chooseScope(scope: string, key?: string): Promise<'none' | undefined> {
   const turn = (choices += 1)
   const step = steps
+  // A keep that is still being saved is in the Kept scope once it is.
+  if (scope === KEPT) await Promise.all(writing.values())
   const found = scope && key ? await whereIs({ p_key: key }, scope) : { key }
   if (turn !== choices || step !== steps || found === undefined) return
+  if (scope === KEPT && found === null) return 'none'
   if (found?.key) open(found.key, {}, undefined, scope)
   else navigate(rootPath(scope, readLevel()), { replace: true })
 }

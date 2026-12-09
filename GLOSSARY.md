@@ -4,7 +4,8 @@
 - **Version 2**: the restart, built in this repo. Its first release, not a later one.
 - **Memory**: a moment from the group's chats: the photos sent close together, plus the messages around them. Not a single photo (that was version 1's meaning).
 - **Person**: a member of the friend group, known by the name they send under in the chats.
-- **Scope**: whose memories the timeline shows: everyone, or one person (the memories they sent a photo or a message in). Chosen with the scope buttons; kept in the address as `?of=<person id>`.
+- **Scope**: whose memories the timeline shows: everyone, one person (the memories they sent a photo or a message in), or the friend's own kept memories (Kept). Chosen with the scope buttons; kept in the address as `?of=<person id>`, or `?of=_kept` for Kept.
+- **Keep**: a friend's private mark on a memory, made with the Keep button on the stage. Not a like: nobody else sees it and nothing counts it for anyone else. The memories a friend has kept are the Kept scope.
 - **Chat**: one WhatsApp group or Discord channel whose history is loaded into the app.
 - **Export**: the files an owner gets out of a chat app for one chat: the messages and the media sent in it.
 - **Import**: loading a WhatsApp or Discord export into the app. Done only by the owners, never by friends.

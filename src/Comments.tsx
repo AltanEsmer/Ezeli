@@ -102,8 +102,8 @@ function Note({ comment, person, onSessionLost, onGone, query }: { query?: strin
   )
 }
 
-// The row at the bottom of the column: one field and a send button.
-export function CommentField({ comments: { memory, setList }, onSessionLost }: { comments: Comments; onSessionLost: () => void }) {
+// The row at the bottom of the column: one field, a send button and what is passed in (Keep).
+export function CommentField({ comments: { memory, setList }, onSessionLost, children }: { comments: Comments; onSessionLost: () => void; children?: React.ReactNode }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -129,6 +129,7 @@ export function CommentField({ comments: { memory, setList }, onSessionLost }: {
       <button className="send" aria-label={t.addComment} disabled={!body || busy || !memory}>
         <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 13V3M3.500 7.500 8 3l4.500 4.500" /></svg>
       </button>
+      {children}
       {failed && <p role="alert">{t.saveFailed}</p>}
     </form>
   )

@@ -52,10 +52,16 @@ export default defineConfig({
     { name: 'related-memories', testMatch: 'related-memories.spec.ts', dependencies: ['month-timeline'], fullyParallel: false },
     { name: 'memory-years', testMatch: 'memory-years.spec.ts', dependencies: ['related-memories'] },
     { name: 'archive-ai', testMatch: 'archive-ai.spec.ts', dependencies: ['memory-years'] },
-    // Last: it empties the database and imports a made-up archive of its own for looking closer, so
-    // nothing may run after it. One worker, as its tests hide and count memories.
+    // It empties the database and imports a made-up archive of its own for looking closer, so only
+    // the project that does the same may run after it. One worker, as its tests hide and count memories.
     { name: 'closer-import', testMatch: 'closer.setup.ts', dependencies: ['archive-ai'] },
     { name: 'closer', testMatch: 'closer.spec.ts', dependencies: ['closer-import'], fullyParallel: false },
+    // Last: Keep needs a stretch of more than 80 memories to see its marks, and the memories it keeps
+    // must not change the counts of any test before it, so it empties the database again and imports
+    // an archive of its own. Nothing may run after it. One worker: its tests share the kept memories
+    // of a few people.
+    { name: 'keep-import', testMatch: 'keep.setup.ts', dependencies: ['closer'] },
+    { name: 'keep', testMatch: 'keep.spec.ts', dependencies: ['keep-import'], fullyParallel: false },
   ],
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',

@@ -4,6 +4,7 @@ import type { GlobeView } from './globeCamera.ts'
 import { GlobeBoundary } from './GlobeUnavailable.tsx'
 import { getLanguage, subscribeLanguage, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
+import { forPerson } from './memory.ts'
 import { Stage } from './Stage.tsx'
 import { PhotoImport } from './PhotoImport.tsx'
 import { QuoteGame, type Playthrough } from './QuoteGame.tsx'
@@ -37,6 +38,7 @@ export function App() {
 
 function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOut: () => void; onSessionLost: () => void }) {
   const route = useRoute()
+  forPerson(person.id)
   const entry = useGlobeEntry()
   const playthrough = useMemo<Playthrough>(() => ({ guesses: new Map(), reveal: null }), [])
   const globeViews = useMemo(() => new Map<string, GlobeView>(), [])
