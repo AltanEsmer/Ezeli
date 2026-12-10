@@ -121,6 +121,28 @@ test.describe('a friend on a memory', () => {
     }
   })
 
+  test('the full-screen photo stays open when it is opened right after two popups were closed', async ({ page }) => {
+    await openNewest(page)
+    const closes = async (name: string) => {
+      await page.getByRole('button', { name }).click()
+      await expect(page.getByRole('dialog', { name })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name })).toHaveCount(0)
+    }
+
+    // Each closing layer starts the fade of the full-screen photo; the first one's timer must not outlive the second.
+    await closes('Ask Ezeli')
+    await closes('Add memory')
+    await stagePhoto(page).click()
+
+    const viewer = page.getByRole('dialog', { name: 'Photo' })
+    await expect(viewer).toBeVisible()
+    await page.waitForTimeout(500) // longer than the fade of a closing layer, which used to take the photo with it
+    await expect(viewer).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(viewer).toHaveCount(0)
+  })
+
   test('opens a photo full screen, moves between photos with buttons, keys and a swipe, and closes it', async ({ page }) => {
     await openNewest(page)
 

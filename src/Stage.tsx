@@ -247,6 +247,8 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   useEffect(() => {
     const closed = () => {
       if ((history.state as { layer?: boolean } | null)?.layer === true) return
+      // Any layer that closes comes through here (a popup too): one timer at a time, or an older one outlives `show`.
+      clearTimeout(timer.current)
       setLeaving(true)
       timer.current = window.setTimeout(() => setOpen(null), fadeMs())
     }
