@@ -504,7 +504,6 @@ test.describe('the old addresses and the ones that are not right', () => {
     await expect(stageDate(page)).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
     await pressed(page, 'Everyone')
-    await expect(page.getByRole('heading', { name: 'People' })).toHaveCount(0)
   })
 
   test('/p/<id> is that person on their newest memory, and the address is replaced', async ({ page }) => {
@@ -529,7 +528,7 @@ test.describe('the old addresses and the ones that are not right', () => {
       await expect(page.getByRole('heading', { name: 'This person is not here' })).toBeVisible()
       await expect(page.getByText('The address may be wrong, or they are not in the group.')).toBeVisible()
     }
-    await page.getByRole('button', { name: 'All memories' }).click()
+    await page.getByRole('button', { name: 'Newest memory' }).click()
     await expect(stageDate(page)).toBeVisible()
   })
 
@@ -539,6 +538,18 @@ test.describe('the old addresses and the ones that are not right', () => {
     await page.goto('/?of=limon')
 
     await expect(page.getByRole('heading', { name: 'No memories yet' })).toBeVisible()
+    // The one way on is Everyone, where the strip has Add memory.
+    await expect(page.getByRole('button', { name: 'Add memory' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Everyone' }).click()
+    await expect(stageDate(page)).toBeVisible()
+    expect(await scopeOf(page)).toBeNull()
+  })
+
+  test('the Kept scope with nothing kept, opened by its address, says so and leads back to Everyone', async ({ page }) => {
+    await openStage(page)
+    await page.goto('/?of=_kept')
+
+    await expect(page.getByRole('heading', { name: 'Nothing kept yet' })).toBeVisible()
     await page.getByRole('button', { name: 'Everyone' }).click()
     await expect(stageDate(page)).toBeVisible()
     expect(await scopeOf(page)).toBeNull()

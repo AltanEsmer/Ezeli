@@ -64,6 +64,30 @@ test('opens a nearby Memory from the same chat with no GPS and returns with Back
   await expect(turkish.getByRole('link')).toContainText('9 May 2002')
 })
 
+test('the back button of a followed related memory reads in the language chosen after following it', async ({ page }) => {
+  await importChat('Lantern walk', [
+    { when: '03.06.2005, 20:00:00', text: 'Lighting the lanterns' },
+    { when: '04.06.2005, 08:00:00', text: 'Lanterns at dawn' },
+  ])
+  await page.goto(addPerson(fruit('Peach')))
+  await search(page, 'Lighting the lanterns')
+  await cardLink(page, 'Lighting the lanterns').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Friday, June 3, 2005')
+  await relatedMemories(page).getByRole('link').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, June 4, 2005')
+  // The words come from the label of the language, not from the history entry.
+  await expect(page.getByRole('button', { name: /Related memories/ })).toBeVisible()
+
+  await page.getByRole('button', { name: /^Menu/ }).click()
+  const saved = page.waitForResponse((response) => response.url().includes('/rpc/set_my_language'))
+  await page.getByRole('button', { name: 'Türkçe' }).click()
+  expect((await saved).ok()).toBe(true)
+  await page.keyboard.press('Escape')
+
+  await expect(page.getByRole('button', { name: /Bağlantılı anılar/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Related memories/ })).toHaveCount(0)
+})
+
 test('distinguishes related Memories recorded in the same minute', async ({ page }) => {
   await importChat('Model railway outing', [
     { when: '22.08.2004, 10:00:00', text: 'Railway outing starts' },

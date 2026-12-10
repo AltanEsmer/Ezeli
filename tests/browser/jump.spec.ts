@@ -554,22 +554,24 @@ test.describe('the matching rules, on a phone', () => {
     await context.close()
   })
 
-  test('an older search that answers late never replaces a newer one', async ({ browser }) => {
+  // The box cancels the search on its way when the friend searches again, so a cancelled request never
+  // answers: this is what a friend sees, and all a browser test can say. (The answer of an old search could only
+  // be told apart from a new one's by reaching into the box.)
+  test('searching again while a search is on its way cancels the old one and shows only the new one', async ({ browser }) => {
     const { context, page } = await windowAt(browser, 390, 844)
     let calls = 0
     await page.route(/\/rpc\/search_memories/, async (route) => {
       if (++calls === 1) await new Promise((done) => setTimeout(done, 1500))
       await route.continue().catch(() => {})
     })
+    const cancelled = page.waitForEvent('requestfailed', (request) => /search_memories/.test(request.url()))
     await openJump(page)
 
     await jumpField(page).fill('tekneye')
     await jumpField(page).press('Enter')
     await jumpField(page).fill('zzzyyy')
     await jumpField(page).press('Enter')
-    await expect(nothing(page)).toBeVisible()
-    await page.waitForTimeout(2000)
-
+    await cancelled
     await expect(nothing(page)).toBeVisible()
     await expect(jumpLines(page)).toHaveCount(0)
     await expect(jumpField(page)).toHaveValue('zzzyyy')

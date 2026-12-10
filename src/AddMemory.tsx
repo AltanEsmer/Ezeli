@@ -35,7 +35,7 @@ export function AddMemory({ person, stage, onSessionLost }: { person: Person; st
 
   return (
     <div ref={dialog} className="add" role={shown ? 'dialog' : undefined} aria-modal={shown || undefined} aria-label={t.addMemory} hidden={!shown}>
-      <div className="ask-head">
+      <div className="pop-head">
         <h2>{t.addMemory}</h2>
         <button ref={close} aria-label={t.close} onClick={back}>×</button>
       </div>

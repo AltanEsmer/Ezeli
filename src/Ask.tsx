@@ -47,7 +47,7 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
   if (waiting && said.current.at !== retryAt) said.current = { at: retryAt, text: t.aiWait(String(remaining)) }
   return (
     <div ref={dialog} className="ask" role={shown ? 'dialog' : undefined} aria-modal={shown || undefined} aria-label={t.askEzeli} hidden={!shown}>
-      <div className="ask-head">
+      <div className="pop-head">
         <h2>{t.askEzeli}</h2>
         <button ref={close} aria-label={t.close} onClick={onClose}>×</button>
       </div>

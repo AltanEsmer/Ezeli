@@ -128,6 +128,60 @@ for (const language of ['en', 'tr'] as const) {
     })
   })
 
+  test.describe(`the popups, the viewer, the game and the notes, with the person's language ${language}`, () => {
+    test.use({ locale: language === 'tr' ? 'en-US' : 'tr-TR' })
+
+    test('show no label of the other language', async ({ browser: browserType }) => {
+      const { context, page } = await device(browserType, language === 'tr' ? 'en-US' : 'tr-TR')
+      const l = labels[language]
+      const popup = (name: string) => page.getByRole('dialog', { name, exact: true })
+      await page.goto(addPerson(fruit('Karpuz')))
+      await expect(stageDate(page)).toBeVisible()
+      await choose(page, language === 'tr' ? 'en' : 'tr', language)
+      await page.keyboard.press('Escape')
+      await expect(stageDate(page)).toBeVisible()
+      // Ask Ezeli, on both of its tabs.
+      await page.getByRole('button', { name: l.askEzeli }).click()
+      await expect(popup(l.askEzeli)).toBeVisible()
+      await expectOnly(page, language)
+      await popup(l.askEzeli).getByRole('tab', { name: l.whatIf }).click()
+      await expect(popup(l.askEzeli).getByRole('button', { name: l.aiGenerate })).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.askEzeli)).toHaveCount(0)
+      // Places, Add memory (with its empty form) and the full-screen photo.
+      await page.getByRole('button', { name: new RegExp(`^${l.placesOpen}`) }).click()
+      await expect(popup(l.placesTitle)).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.placesTitle)).toHaveCount(0)
+      await page.getByRole('button', { name: l.addMemory }).click()
+      await expect(popup(l.addMemory)).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.addMemory)).toHaveCount(0)
+      await page.getByRole('figure').getByRole('button', { name: language === 'tr' ? /^\d+\. fotoğrafı aç$/ : /^Open photo \d+$/ }).first().click()
+      await expect(popup(l.photo)).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.photo)).toHaveCount(0)
+      // The game, with a made-up round, and the page of a memory that is not there.
+      await page.route('**/rpc/quote_questions', (route) => route.fulfill({ json: { questions: [{ play: 'p1', id: 'm1', quote: 'Mango lantern', memory: 'nowhere', author: 'a', choices: [{ id: 'a', name: 'Limon' }, { id: 'b', name: 'Karpuz' }] }] } }))
+      await page.goto('/who-said-it')
+      await expect(page.getByRole('blockquote')).toHaveText('Mango lantern')
+      await expectOnly(page, language)
+      await page.goto(`/m/${'0'.repeat(32)}`)
+      await expect(page.getByRole('heading', { name: l.memoryMissingTitle })).toBeVisible()
+      await expectOnly(page, language)
+      // The note of a Kept scope with nothing kept, with the way back to Everyone in it.
+      await page.goto('/?of=_kept')
+      await expect(page.getByRole('heading', { name: l.nothingKeptTitle })).toBeVisible()
+      await expect(page.getByRole('button', { name: l.everyone })).toBeVisible()
+      await expectOnly(page, language)
+      await context.close()
+    })
+  })
+
   test.describe(`the pages before sign-in, with the browser set to ${language}`, () => {
     test.use({ locale: language === 'tr' ? 'tr-TR' : 'en-US' })
 

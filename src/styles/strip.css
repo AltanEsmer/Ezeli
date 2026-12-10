@@ -11,13 +11,12 @@
 .ts-play:hover, .ts-play[aria-pressed='true'] { background: var(--s3); color: var(--text); }
 .ts-play[aria-pressed='true'] { color: var(--accent); }
 .ts-count { flex: none; margin-inline-start: 12px; white-space: nowrap; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-/* Ask Ezeli: a button at the left of the top row (of the scope row on a narrow screen). */
-.ts-ask { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-inline-end: 8px; padding: 0 14px 0 12px; border-radius: 18px; background: var(--s2); color: var(--text); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; transition: background 0.15s; }
-.ts-ask svg { color: var(--accent); }
-.ts-ask:hover, .ts-ask[aria-expanded='true'] { background: var(--s4); }
-.ts-add { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-inline-start: 12px; padding: 0 14px 0 12px; border-radius: 18px; background: var(--s2); color: var(--text); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; transition: background 0.15s; }
-.ts-add svg { color: var(--accent); }
-.ts-add:hover, .ts-add[aria-expanded='true'] { background: var(--s4); }
+/* Ask Ezeli at the left of the top row (of the scope row on a narrow screen), Add memory at the right. */
+.ts-ask, .ts-add { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 12px; border-radius: 18px; background: var(--s2); color: var(--text); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; transition: background 0.15s; }
+.ts-ask { margin-inline-end: 8px; }
+.ts-add { margin-inline-start: 12px; }
+.ts-ask svg, .ts-add svg { color: var(--accent); }
+.ts-ask:hover, .ts-add:hover, .ts-ask[aria-expanded='true'], .ts-add[aria-expanded='true'] { background: var(--s4); }
 .ts-lead { flex: none; display: flex; align-items: center; height: 52px; }
 .ts-lead .ts-scope { flex: 1 1 0; height: 100%; }
 /* Whose memories: Everyone and a button for each person, the chosen one pressed and outlined in the

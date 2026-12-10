@@ -153,8 +153,43 @@ test.describe('on a phone', () => {
     const notice = page.getByRole('heading', { name: 'This memory is not here' })
     await expect(notice).toBeVisible()
     await expect(page.getByText('The address may be wrong, or the memory is not there any more.')).toBeVisible()
-    await expect(page.getByRole('main').getByRole('button')).toHaveText('All memories')
+    await expect(page.getByRole('main').getByRole('button')).toHaveText('Newest memory')
     await expectNoSidewaysScroll(page)
+  })
+
+  test('from a missing memory, Newest memory takes its place in the history, so one Back leaves for where the friend was', async ({ page }) => {
+    await openAlbum(page)
+    const before = await page.evaluate(() => location.pathname + location.search)
+    await page.goto(`/m/${'0'.repeat(32)}`)
+    await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Newest memory' }).click()
+
+    await expect(stageDate(page)).toBeVisible()
+    await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/')
+    await page.goBack()
+    await expect.poll(() => page.evaluate(() => location.pathname + location.search)).toBe(before)
+    await expect(page.getByRole('heading', { name: 'This memory is not here' })).toHaveCount(0)
+  })
+
+  test('the failed page of the newest memory itself has Try again and no Newest memory button', async ({ page }) => {
+    await page.goto(addPerson(fruit('Karpuz')))
+    await expect(stageDate(page)).toBeVisible()
+    await page.route(/\/rpc\/timeline_page/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
+    await page.goto('/')
+
+    await expect(page.getByRole('heading', { name: 'Could not load' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Newest memory' })).toHaveCount(0)
+    // The failed page of a memory at another address does lead to the newest one.
+    await page.unroute(/\/rpc\/timeline_page/)
+    await page.route(/\/rpc\/memory_detail/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
+    await page.goto(`/m/${'1'.repeat(32)}`)
+    await expect(page.getByRole('heading', { name: 'Could not load' })).toBeVisible()
+    await page.unroute(/\/rpc\/memory_detail/)
+    await page.getByRole('button', { name: 'Newest memory' }).click()
+    await expect(stageDate(page)).toBeVisible()
+    await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/')
   })
 })
 

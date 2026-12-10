@@ -113,13 +113,7 @@
 }
 
 @media (min-width: 900px) {
-  .shell.on-stage { --ts-h: 212px; }
-}
-@media (min-width: 900px) and (max-height: 779px) {
-  .shell.on-stage { --ts-h: 196px; }
-}
-@media (min-width: 900px) {
-  .shell.on-stage { height: 100vh; height: 100dvh; display: grid; grid-template-rows: var(--bar-h) minmax(0, 1fr); overflow: hidden; }
+  .shell.on-stage { --ts-h: 212px; height: 100vh; height: 100dvh; display: grid; grid-template-rows: var(--bar-h) minmax(0, 1fr); overflow: hidden; }
   .on-stage .content { min-height: 0; }
   .stage { height: 100%; padding: 0; display: grid; grid-template-rows: minmax(0, 1fr) var(--ts-h); }
   .scene, .steps { padding: var(--st) var(--pad) var(--sb); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(340px, 0.8fr); gap: var(--gap); }
@@ -136,6 +130,10 @@
   .steps button:active:not(:disabled) { transform: scale(0.92); }
   .steps button:disabled { pointer-events: none; }
   .steps span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@media (min-width: 900px) and (max-height: 779px) {
+  .shell.on-stage { --ts-h: 196px; }
 }
 
 /* A step slides the memory in from the side it travels towards. With the device set to less motion
