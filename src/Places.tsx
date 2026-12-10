@@ -1,7 +1,7 @@
 import { Component, type ReactNode, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { LocatedPhoto } from './Atlas.tsx'
 import { t } from './i18n.ts'
-import { open } from './memory.ts'
+import { open, taken } from './memory.ts'
 import { usePopup } from './popup.ts'
 import { Retry } from './Retry.tsx'
 import { showLayer, useLayer } from './route.ts'
@@ -26,29 +26,27 @@ export function Unavailable({ onClose, retry }: { onClose: () => void; retry?: (
   </div>
 }
 
-// Where the photos of a memory were taken, by the memory's key, asked once.
-type Where = Pick<LocatedPhoto, 'message_id' | 'latitude' | 'longitude'>
-const taken = new Map<string, Where[]>()
-
 // The small globe beside the date. It turns to where the photo on show was taken (else the first located photo of its
 // memory) and lights its marker; a memory without a location lights none. Pressing it opens Places (one Back step).
 export function SmallGlobe({ memoryKey, photo }: { memoryKey: string; photo: string }) {
   const [rows, setRows] = useState(() => taken.get(memoryKey))
+  // Asked once per memory, and only for one that stays on show: a drag along the strip passes many.
   useEffect(() => {
     if (rows) return
-    let stale = false
-    void (async () => {
-      const { data } = await supabase.from('located_photos').select('message_id, latitude, longitude').eq('memory_key', memoryKey)
-      if (data) taken.set(memoryKey, data)
-      if (!stale) setRows(data ?? [])
-    })()
-    return () => { stale = true }
+    const abort = new AbortController()
+    const wait = setTimeout(async () => {
+      const { data } = await supabase.from('located_photos').select('message_id, latitude, longitude').eq('memory_key', memoryKey).abortSignal(abort.signal)
+      if (!data || abort.signal.aborted) return
+      taken.set(memoryKey, data)
+      setRows(data)
+    }, 200)
+    return () => { clearTimeout(wait); abort.abort() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const here = rows?.find((row) => row.message_id === photo) ?? rows?.[0]
   const blank = <i className="globe-blank" />
   return <button className="globe-mini" aria-label={here ? t.placesHere : t.placesOpen} aria-haspopup="dialog" aria-expanded={useLayer() === 'places'} onClick={() => showLayer('places')}>
     <Boundary fallback={blank}>
-      <Suspense fallback={blank}><Mini at={here && [here.longitude, here.latitude]} /></Suspense>
+      <Suspense fallback={blank}><Mini at={here ? [here.longitude, here.latitude] : rows && null} /></Suspense>
     </Boundary>
   </button>
 }

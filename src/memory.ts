@@ -400,12 +400,15 @@ let sources: string[] = []
 export const showSources = (list: Source[]) => { sources = list.map(clock); tell() }
 export const useSources = () => useSyncExternalStore(watch, () => sources)
 
+// Where the photos of a memory were taken, by the memory's key (the small globe of the stage asks once).
+export const taken = new Map<string, { message_id: string; latitude: number; longitude: number }[]>()
+
 // Nothing learned for one person is shown to the next: when another person is signed in, all of it goes.
 let current = ''
 export function forPerson(id: string) {
   if (id === current) return
   current = id
-  for (const each of [counted, shown, places, kept, wished, memoryIds]) each.clear()
+  for (const each of [counted, shown, places, kept, wished, memoryIds, taken]) each.clear()
   keepFailed = null
   sources = []
 }

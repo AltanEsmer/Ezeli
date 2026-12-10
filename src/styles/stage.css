@@ -34,7 +34,10 @@
 
 /* The date, the place and who sent what. */
 .side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(16px, 2.6vh, 28px); }
-.when { position: relative; z-index: 3; display: grid; gap: 2px; min-height: 72px; padding-inline-end: 88px; }
+/* The date and the place share their lines with the small globe; the facts run under it at full width. */
+.when { flex: none; position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: dense; gap: 2px 16px; }
+.when > * { grid-column: 1 / -1; }
+.when h1, .when .place { grid-column: 1; }
 .when h1 { font-size: clamp(26px, 2.4vw, 34px); font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
 .back { justify-self: start; min-height: 44px; margin-left: -8px; padding: 0 var(--space-2); border-radius: var(--radius); color: var(--mut); }
 .back:hover { color: var(--text); }
@@ -111,7 +114,6 @@
 }
 
 @media (min-width: 900px) {
-  .when { min-height: 96px; padding-inline-end: 112px; }
   .shell.on-stage { --ts-h: 212px; }
 }
 @media (min-width: 900px) and (max-height: 779px) {

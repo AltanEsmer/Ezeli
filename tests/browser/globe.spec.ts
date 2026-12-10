@@ -7,13 +7,13 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { addPerson, allLocated, apiUrl, appUrl, expectNoSidewaysScroll, fruit, older, openPlaces, ownerCommand, placesBox, placesButton, publishableKey, stageDate, stagePhoto } from './support.ts'
+import { addPerson, allLocated, apiUrl, appUrl, expectNoSidewaysScroll, fruit, older, openPlaces, ownerCommand, placesBox, placesButton, publishableKey, stageDate, stagePhoto, strip } from './support.ts'
 
 test.use({ locale: 'en-US' })
 test.describe.configure({ mode: 'serial' })
 
 const sizes = [['on a phone', 390, 844], ['on a PC', 1440, 900]] as const
-const lit = 'Open Places: the globe shows where this photo was taken'
+const lit = "Open Places: the globe shows this memory's place"
 const map = (page: Page) => placesBox(page).getByRole('img', { name: 'World map' })
 const mini = (page: Page) => page.locator('.globe-mini')
 const pins = (page: Page) => placesBox(page).locator('.globe-pin')
@@ -312,6 +312,11 @@ test('the map drags, zooms with the wheel, a pinch and the buttons, and answers 
   await expect(box.getByRole('link', { name: /Open photo sent by/ })).toHaveCount(2)
   await expect(box.getByRole('link', { name: 'Open photo sent by Limon' })).toBeVisible()
   await expect(box.getByRole('link', { name: 'Open photo sent by Fıstık' })).toHaveCount(0)
+  // The photos of the marker are tiles side by side under a line that counts them, each with its sender under it.
+  await expect(box.getByRole('region', { name: '2 photos in this area' }).getByRole('heading')).toBeVisible()
+  const tiles = await box.getByRole('link', { name: /Open photo sent by/ }).evaluateAll((links) => links.map((link) => link.getBoundingClientRect().y))
+  expect(tiles[0]).toBe(tiles[1])
+  await expect(box.getByRole('link', { name: 'Open photo sent by Limon' }).getByText('Limon', { exact: true })).toBeVisible()
 
   // Next location goes to the other place; Reset goes back to the whole globe and clears the choice.
   await box.getByRole('button', { name: 'Next location' }).click()
@@ -342,6 +347,14 @@ for (const [where, width, height] of sizes) {
     await expect(placesBox(page).getByRole('button', { name: '3 photos in this area' })).toBeVisible()
     await page.keyboard.press('Escape')
     expect(await page.evaluate(() => location.pathname)).toBe(harboursPath)
+    // A photo of the memory already on show: that photo comes on show and nothing else changes.
+    await page.getByRole('group', { name: 'Photos' }).getByRole('button', { name: 'Open photo 1' }).click()
+    await expect.poll(() => turnedTo(page)).toBe('33.0,35.0')
+    const here = harboursPath
+    await chooseFistik(page)
+    expect(harboursPath).toBe(here)
+    await expect.poll(() => turnedTo(page)).toBe('26.0,39.0')
+    expect(await page.evaluate(() => [history.state?.depth ?? 0, history.state?.layer])).toEqual([depth, undefined])
     await context.close()
   })
 }
@@ -373,7 +386,8 @@ test('the small globe turns to the photo on show, lights its marker, and lands a
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await photos.getByRole('button', { name: 'Open photo 3' }).click()
   await expect.poll(() => turnedTo(page)).toBe('26.0,39.0')
-  expect((await turns()).length).toBeGreaterThan(4)
+  // At least one place on the way, between the two it knew and the one it lands on.
+  expect((await turns()).length).toBeGreaterThan(3)
   await expect(mini(page).locator('.globe-dot')).toHaveCount(1)
 
   // A memory with no location: no marker lit, and the name says so.
@@ -382,6 +396,29 @@ test('the small globe turns to the photo on show, lights its marker, and lands a
   await asked
   await expect(placesButton(page)).toHaveAccessibleName('Open Places')
   await expect(mini(page).locator('.globe-dot')).toHaveCount(0)
+  // It turns back to the whole world, and a step back to the located memory turns straight to its place.
+  await expect.poll(() => turnedTo(page)).toBe('20.0,25.0')
+  await context.close()
+})
+
+test('Places opened over the Ask popup, after the stage moved on under it, takes its place, and closing it stays on the memory now on show', async ({ browser }) => {
+  const { context, page } = await windowAt(browser, 1440, 900)
+  const ask = page.getByRole('dialog', { name: 'Ask Ezeli' })
+  const first = await addressOf(page)
+  await strip(page).getByRole('button', { name: 'Ask Ezeli' }).click()
+  await expect(ask).toBeVisible()
+  await older(page).click()
+  await expect.poll(() => addressOf(page)).not.toBe(first)
+  const at = await addressOf(page)
+  await openPlaces(page)
+  await expect(ask).toHaveCount(0)
+  expect(await page.evaluate(() => history.state?.layer)).toBe('places')
+  expect(await addressOf(page)).toBe(at)
+  await page.keyboard.press('Escape')
+  await expect(placesBox(page)).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.layer)).toBeUndefined()
+  expect(await addressOf(page)).toBe(at)
+  await expect(page.getByRole('region', { name: 'Conversation' })).toBeVisible()
   await context.close()
 })
 
@@ -462,7 +499,8 @@ test('a friend finds a photo at its marker, sees it cut to four by three, opens 
   try {
     await tab.goto(new URL(address!, page.url()).href)
     await expect(stagePhoto(tab)).toHaveAccessibleName('Open photo 2')
-    expect(new URL(tab.url()).hash).toBe('')
+    // The anchor has done its work and goes (the address the test reads follows the page a moment later).
+    await expect.poll(() => new URL(tab.url()).hash).toBe('')
     await expect(tab.getByRole('dialog')).toHaveCount(0)
   } finally {
     await tab.close()

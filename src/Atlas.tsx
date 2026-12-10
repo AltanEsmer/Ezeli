@@ -40,13 +40,18 @@ const outline = (camera: Camera) => {
   </> }
 }
 
-// The small globe: it turns to `at` (where the photo on show was taken) and lights its marker; with less motion set it lands at once.
-export function Mini({ at }: { at?: Point }) {
-  const { camera, change } = useGlobeCamera(world)
+// The small globe: it turns to `at` (where the photo on show was taken) and lights its marker; with less motion set it
+// lands at once. It starts where the last one rested, so a step between two memories turns from one place to the
+// other. `null` is a memory without a location (back to the whole world); undefined is not known yet (it stays).
+let rested: Camera = world
+export function Mini({ at }: { at?: Point | null }) {
+  const { camera, change } = useGlobeCamera(rested)
   const [lon, lat] = at ?? []
   useEffect(() => {
-    if (lon !== undefined && lat !== undefined) change({ center: [lon, lat], zoom: 2 }, true)
-  }, [lon, lat]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (at === undefined) return
+    const next = lon === undefined || lat === undefined ? world : { center: [lon, lat] as Point, zoom: 2 }
+    if (next.zoom !== rested.zoom || distance(next.center, rested.center)) change(rested = next, true)
+  }, [at === null, lon, lat]) // eslint-disable-line react-hooks/exhaustive-deps
   const { projection, paths } = useMemo(() => outline(camera), [camera])
   const dot = at && geoDistance(camera.center, at) < Math.PI / 2 ? projection(at) : null
   return <svg viewBox={`0 0 ${side} ${side}`} aria-hidden="true" data-at={camera.center.map((degrees) => degrees.toFixed(1)).join()}>
@@ -189,7 +194,8 @@ function Atlas({ photos, onChoose }: { photos: LocatedPhoto[]; onChoose: (photo:
       <button onClick={() => { change(overview, true); choose([]) }}>{t.globeReset}</button>
       {places.length > 1 && <button onClick={nextPlace}>{t.globeNext}</button>}
     </div>
-    {chosen.length > 0 && <section ref={choices} className="places-choices" aria-label={t.globeArea(String(chosen.length))}>
+    {chosen.length > 0 && <section ref={choices} className="places-choices" aria-labelledby="places-here">
+      <h3 id="places-here">{t.globeArea(String(chosen.length))}</h3>
       {chosen.map((photo, index) => <Preview photo={photo} onChoose={onChoose} key={photo.message_id}
         number={senderCounts.get(photo.display_name)! > 1 ? index + 1 : undefined} />)}
     </section>}
@@ -203,6 +209,6 @@ function Preview({ photo, number, onChoose }: { photo: LocatedPhoto; number?: nu
   const [before, after] = t.openLocatedPhoto('\0').split('\0')
   return <a ref={ref} className="places-preview" href={`${memoryPath(photo.memory_key)}#photo=${photo.message_id}`} onClick={(event) => { if (plain(event)) { event.preventDefault(); onChoose(photo) } }}>
     <Shot url={thumb} ratio={4 / 3} alt={t.photoBy(photo.display_name)} />
-    <span>{before}<span lang="tr">{photo.display_name}</span>{after}{number && ` · ${number}`}</span>
+    <span><i className="ts-live">{before}</i><span lang="tr">{photo.display_name}</span><i className="ts-live">{after}</i>{number && <i className="ts-live"> {number}</i>}</span>
   </a>
 }
