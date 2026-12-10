@@ -14,7 +14,7 @@ function refused(reason: string) {
 export async function generateJson(
   key: string,
   messages: Message[],
-  options: { temperature?: number; maxCompletionTokens?: number; signal?: AbortSignal } = {},
+  options: { temperature?: number; signal?: AbortSignal } = {},
 ): Promise<Record<string, unknown> | Response> {
   const timeout = AbortSignal.timeout(25_000)
   const result = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -26,7 +26,7 @@ export async function generateJson(
       model: 'qwen/qwen3.8-27b',
       reasoning_effort: 'none',
       temperature: options.temperature,
-      max_completion_tokens: options.maxCompletionTokens ?? 512,
+      max_completion_tokens: 512,
       response_format: { type: 'json_object' },
       messages,
     }),
@@ -40,9 +40,8 @@ export async function generateJson(
 
   const completion = await result.json() as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] }
   const choice = completion.choices?.[0]
-  if (choice?.finish_reason !== 'stop' || typeof choice.message?.content !== 'string') {
-    return refused(`finish_reason ${choice?.finish_reason}`)
-  }
+  if (choice?.finish_reason !== 'stop') return refused(`finish_reason ${choice?.finish_reason}`)
+  if (typeof choice.message?.content !== 'string') return refused('no content')
   const value = JSON.parse(choice.message.content)
   if (!value || typeof value !== 'object' || Array.isArray(value)) return refused('not a JSON object')
   return value

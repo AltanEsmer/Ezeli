@@ -21,7 +21,7 @@ Groq, çıkarım girdilerini ve çıktılarını varsayılan olarak saklamadığ
 
 ## What if görsel doğrulaması
 
-What if artık hikâyenin kullandığı ayrıntıyı aynı fotoğrafla ikinci bir Groq çağrısında kontrol ediyor. Bu çağrı Türkçenin anlaşılır olmasına ve varsa kullanıcının varsayımına uyuma da bakıyor. Canlı testte varsayımlı piknik hikâyesi 2.144, varsayımsız kutlama hikâyesi 2.151 token kullandı. 20 hikâye ve 50 tek anılı asistan sorusu için güncel tahmin **90 istek ve yaklaşık 58.600 token/gün**. Yukarıdaki ilk ölçüm tek çağrılı deneme düzenine ait.
+What if, 7 Aralık 2026’dan 11 Aralık 2026’ya kadar hikâyenin kullandığı ayrıntıyı aynı fotoğrafla ikinci bir Groq çağrısında kontrol etti. Bu çağrı Türkçenin anlaşılır olmasına ve varsa kullanıcının varsayımına uyuma da bakıyordu. Canlı testte varsayımlı piknik hikâyesi 2.144, varsayımsız kutlama hikâyesi 2.151 token kullandı. 20 hikâye ve 50 tek anılı asistan sorusu için güncel tahmin **90 istek ve yaklaşık 58.600 token/gün**. Yukarıdaki ilk ölçüm tek çağrılı deneme düzenine ait.
 
 Bu ikinci çağrı 11 Aralık 2026’da kaldırıldı. Nedeni aşağıdaki ölçüm.
 
