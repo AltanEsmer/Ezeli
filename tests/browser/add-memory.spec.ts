@@ -5,7 +5,7 @@
 import { type Browser, type Page, expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { addPerson, allLocated, appUrl, expectNoSidewaysScroll, fruit, openPlaces, openWide, ownerCommand, placesBox, stageDate, stagePhoto, strip } from './support.ts'
+import { addPerson, allLocated, appUrl, expectNoSidewaysScroll, fruit, older, openPlaces, openWide, ownerCommand, placesBox, stageDate, stagePhoto, strip } from './support.ts'
 
 test.use({ locale: 'en-US', timezoneId: 'Europe/Amsterdam' })
 test.describe.configure({ mode: 'serial' })
@@ -77,12 +77,21 @@ test('a friend adds two photos, a failed save says so, each saved photo opens it
   await expect(popup(page)).toBeVisible()
   await save(first).click()
 
-  // The popup leaves through its Back step, and the stage goes to the new memory, with everything counted again.
-  await expect(popup(page)).toHaveCount(0)
+  // Another photo waits, so the popup stays; the stage goes to the new memory under it, with everything counted again.
   await expect(stageDate(page)).toHaveText(/Jun(e)? 12, 2099.*6:30 PM/)
   await expect(page.getByText('Pine Grove')).toBeVisible()
   await expect(page.getByText(caption)).toBeVisible()
-  expect(await layer(page)).toBeUndefined()
+  await expect(popup(page)).toBeVisible()
+  await expect(draftOf(page, photo)).toHaveCount(0)
+  expect(await layer(page)).toBe('add')
+  const saved = await addressOf(page)
+  expect(saved).toMatch(/^\/m\/manual%3A/)
+  // Closing it stays on the new memory.
+  await page.keyboard.press('Escape')
+  await expect(popup(page)).toHaveCount(0)
+  await expect.poll(() => layer(page)).toBeUndefined()
+  expect(await addressOf(page)).toBe(saved)
+  await expect(stageDate(page)).toHaveText(/Jun(e)? 12, 2099.*6:30 PM/)
   await expect(counted).toHaveText(new RegExp(`^${(before + 1).toLocaleString('en-US')} of ${(before + 1).toLocaleString('en-US')}$`))
   await expect(line).toContainText(`${(before + 1).toLocaleString('en-US')} memories since`)
 
@@ -101,8 +110,10 @@ test('a friend adds two photos, a failed save says so, each saved photo opens it
   await expect(remaining.getByLabel('Date and time taken')).toHaveValue('2099-06-12T18:35')
   await expect(remaining.getByLabel('Place', { exact: true })).toHaveValue('Pine Trail')
   await expect(remaining.getByLabel('Comment', { exact: true })).toHaveValue('Five minutes later')
+  // The last photo saved: the popup leaves through its Back step, and the stage goes to that memory.
   await save(remaining).click()
   await expect(popup(page)).toHaveCount(0)
+  await expect.poll(() => layer(page)).toBeUndefined()
   await expect(page.getByText('Five minutes later')).toBeVisible()
   await expect(page.getByText('Pine Trail')).toBeVisible()
   await expect(line).toContainText(`${(before + 2).toLocaleString('en-US')} memories since`)
@@ -143,8 +154,12 @@ test('two standalone photos in the same minute are unrelated and the owner can h
     await draft.getByLabel('Date and time taken').fill('2098-06-12T18:30')
     await draft.getByLabel('Comment', { exact: true }).fill(name)
     await save(draft).click()
-    await expect(popup(page)).toHaveCount(0)
+    // The popup stays while the other photo waits, and leaves once the last one is saved.
+    await expect(draft).toHaveCount(0)
+    await expect(popup(page)).toHaveCount(name === photo ? 1 : 0)
     await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await expect.poll(() => addressOf(page)).toMatch(/^\/m\/manual%3A/)
+    expect([...addresses.values()]).not.toContain(await addressOf(page))
     addresses.set(name, await addressOf(page))
   }
   const target = addresses.get(photo)!
@@ -289,7 +304,9 @@ for (const [where, width, height] of sizes) {
     expect(await layer(page)).toBe('add')
     expect(await page.evaluate(() => history.length)).toBe(entries + 1)
     const box = (await popup(page).boundingBox())!
-    expect(box.y + box.height).toBeLessThanOrEqual(stripBox.y)
+    // Wide: above the strip. Narrow: a sheet at the foot of the window, over the strip.
+    if (wide) expect(box.y + box.height).toBeLessThanOrEqual(stripBox.y)
+    else expect(box.y + box.height).toBe(height - 8)
     expect(box.y).toBeGreaterThanOrEqual(wide ? 72 : 64)
     if (wide) {
       // Above the strip at the bottom right, 400 px wide, as far from the side as the strip's content.
@@ -335,7 +352,8 @@ for (const [where, width, height] of sizes) {
     await page.goForward()
     await expect(popup(page)).toBeVisible()
     await expect(draftOf(page, 'one.jpg').getByLabel('Comment', { exact: true })).toHaveValue('Kept words')
-    await addButton(page).click()
+    // The button closes it too where the popup leaves it in reach.
+    await (wide ? addButton(page) : popup(page).getByRole('button', { name: 'Close' })).click()
     await expect(popup(page)).toHaveCount(0)
     expect(await layer(page)).toBeUndefined()
 
@@ -383,6 +401,27 @@ test('on a PC Escape leaves the popup alone while the full-screen photo is over 
   await context.close()
 })
 
+test('on a PC the stage moves on under the popup, and closing it stays on the memory now on show', async ({ browser }) => {
+  const { context, page } = await windowAt(browser, 1440, 900)
+  for (const how of ['its button', 'Escape', 'Back']) {
+    await page.goto('/')
+    await expect(stageDate(page)).toBeVisible()
+    const first = await addressOf(page)
+    await openAdd(page)
+    await older(page).click()
+    await expect.poll(() => addressOf(page), how).not.toBe(first)
+    const at = await addressOf(page)
+    if (how === 'its button') await popup(page).getByRole('button', { name: 'Close' }).click()
+    else if (how === 'Escape') await page.keyboard.press('Escape')
+    else await page.goBack()
+    await expect(popup(page), how).toHaveCount(0)
+    await expect.poll(() => layer(page), how).toBeUndefined()
+    expect(await addressOf(page), how).toBe(at)
+    await expect(page.getByRole('region', { name: 'Conversation' })).toBeVisible()
+  }
+  await context.close()
+})
+
 test('the old import address opens the stage with the popup open, and Back closes it', async ({ page }) => {
   await page.goto(addPerson(fruit('Limon')))
   await expect(stageDate(page)).toBeVisible()
@@ -419,7 +458,7 @@ test('with many people, a Turkish window and a form full of photos, nothing over
   for (const width of [320, 390, 900, 1440]) {
     const { context, page } = await windowAt(browser, width, width < 900 ? 700 : 900, { locale: 'tr-TR', link: addPerson(fruit('Karpuz')) })
     const row = page.getByRole('group', { name: 'Kimin anıları' })
-    await expect(row.getByRole('button')).not.toHaveCount(2)
+    await expect.poll(() => row.getByRole('button').count()).toBeGreaterThan(8)
     await expect(addButton(page)).toBeInViewport({ ratio: 1 })
     const boxes = await Promise.all([addButton(page), page.getByRole('button', { name: 'Oynat' }), page.locator('.ts-count'), row].map(async (each) => (await each.boundingBox())!))
     // No two of the add button, play, the count and the scope row overlap.
@@ -439,7 +478,7 @@ test('with many people, a Turkish window and a form full of photos, nothing over
     expect(dialog.x + dialog.width).toBeLessThanOrEqual(width)
     expect(await popup(page).locator('.add-body').evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true)
     // Every control is inside the sheet's width and at least 44 px high.
-    for (const control of await popup(page).locator('input, textarea, button').all()) {
+    for (const control of await popup(page).locator('input:not([type=file]), textarea, button, .add-pick').all()) {
       if (!(await control.isVisible())) continue
       const at = (await control.boundingBox())!
       expect(at.x + at.width).toBeLessThanOrEqual(dialog.x + dialog.width)

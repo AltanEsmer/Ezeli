@@ -67,7 +67,7 @@ export function Shell(props: {
         {props.children}
       </main>
       {/* Add memory is always here, so the files chosen and the text typed stay while it is closed. */}
-      <AddMemory person={person} onSessionLost={props.onSessionLost} />
+      <AddMemory person={person} stage={stage} onSessionLost={props.onSessionLost} />
       {jump && <Jump stage={stage} onSessionLost={props.onSessionLost} />}
       {layer === 'places' && <Places onSessionLost={props.onSessionLost} />}
       {menuOpen && <Menu person={person} onClose={closeMenu} onSignOut={props.onSignOut} />}

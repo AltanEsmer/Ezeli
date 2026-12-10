@@ -354,10 +354,10 @@ function recount() {
 }
 
 // A memory the friend added: what was counted or loaded before may not hold it, so all of it is asked for again,
-// and the stage goes to it in Everyone, with all years on show.
-export function added(key: string) {
+// and the stage goes to it in Everyone, with all years on show (`show`: not when the friend is somewhere else by now).
+export function added(key: string, show: boolean) {
   kept.clear()
-  open(key, {}, '', '')
+  if (show) open(key, {}, '', '')
   recount()
 }
 

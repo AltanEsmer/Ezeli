@@ -11,10 +11,12 @@ type Draft = { id: string; file: File }
 const bucket = supabase.storage.from('photos')
 
 // Add memory: the photo form as a popup over the stage (a sheet on a narrow window), one history entry. It stays mounted
-// while closed, so the photos chosen and the text typed are still there when it opens again. A saved photo leaves
-// through the Back step and then the stage goes to its memory.
-export function AddMemory({ person, onSessionLost }: { person: Person; onSessionLost: () => void }) {
+// while closed, so the photos chosen and the text typed are still there when it opens again. After a save the stage
+// goes to the new memory: under the popup while more photos wait, and through the Back step once the last is saved.
+export function AddMemory({ person, stage, onSessionLost }: { person: Person; stage: boolean; onSessionLost: () => void }) {
   const [drafts, setDrafts] = useState<Draft[]>([])
+  const left = useRef(drafts)
+  left.current = drafts
   const shown = useLayer() === 'add'
   const dialog = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLButtonElement>(null)
@@ -22,9 +24,12 @@ export function AddMemory({ person, onSessionLost }: { person: Person; onSession
   const back = () => history.back()
   usePopup(shown, dialog, close, back, '.ts-add')
   const saved = (id: string) => {
-    setDrafts((current) => current.filter((draft) => draft.id !== id))
-    if (history.state?.layer !== 'add') return added(`manual:${id}`)
-    addEventListener('popstate', () => added(`manual:${id}`), { once: true })
+    setDrafts(left.current = left.current.filter((draft) => draft.id !== id))
+    const over = history.state?.layer
+    // A save can end after the friend closed the popup, or opened something over it or went to another page: the
+    // stage moves only when it is what they are looking at.
+    if (over !== 'add' || left.current.length) return added(`manual:${id}`, stage && (!over || over === 'add'))
+    addEventListener('popstate', () => added(`manual:${id}`, true), { once: true })
     history.back()
   }
 
@@ -35,14 +40,15 @@ export function AddMemory({ person, onSessionLost }: { person: Person; onSession
         <button ref={close} aria-label={t.close} onClick={back}>×</button>
       </div>
       <div className="add-body">
-        <label className="add-field">
-          {t.choosePhotos}
-          <input type="file" accept="image/*" multiple onChange={(event) => {
+        <label className="add-pick">
+          <input className="ts-live" type="file" accept="image/*" multiple onChange={(event) => {
             const selected = Array.from(event.currentTarget.files ?? [], (file) => ({ id: crypto.randomUUID(), file }))
             setDrafts((current) => [...current, ...selected])
             event.currentTarget.value = ''
           }} />
+          {t.choosePhotos}
         </label>
+        {!drafts.length && <p className="add-hint">{t.addHint}</p>}
         {drafts.map((draft) => (
           <PhotoDraft key={draft.id} draft={draft} personId={person.id} onFailed={() => void checkSession()}
             onRemove={() => setDrafts((current) => current.filter(({ id }) => id !== draft.id))} onSaved={() => saved(draft.id)} />
