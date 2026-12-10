@@ -266,6 +266,12 @@ test.describe('on a PC', () => {
       await expect(stageDate(page)).toHaveText(NEWEST)
     })
     expect(heard).toEqual([`Now showing ${NEWEST}, 4 of 4`])
+
+    // Two keys with nothing between them: the last one wins, also when it leads back to where the first began
+    // (the stage is there already, so the check waits for both keys to have had their effect).
+    await track(page).evaluate((element) => { for (const key of ['Home', 'End']) element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })) })
+    await page.waitForTimeout(600)
+    await expect(stageDate(page)).toHaveText(NEWEST)
     await context.close()
   })
 })

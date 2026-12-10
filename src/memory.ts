@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { language } from './i18n.ts'
-import { KEPT, memoryPath, monthPath, navigate, readLevel, readScope, rootPath } from './route.ts'
+import { KEPT, memoryPath, monthPath, navigate, parse, readLevel, readScope, rootPath } from './route.ts'
 import type { SearchJump } from './searchMatch.tsx'
 import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
@@ -516,7 +516,9 @@ export async function seek(at: string, quick: boolean, from: Place | null, level
       if (!strip) continue
       const found = now.at <= strip.first.at ? strip.first : now.at >= strip.last.at ? strip.last : await whereIs({ p_at: now.at, ...bounds(now.level) }, now.scope)
       if (!found || step !== steps) continue
-      if (found.key === now.from?.key) now.stay?.()
+      // The memory on show is the address's: `from` is the caller's, and can be one step behind a fast second key.
+      const shown = parse(location.pathname)
+      if (found.key === (shown.name === 'memory' ? shown.key : now.from?.key)) now.stay?.()
       else {
         places.set(`${now.scope}|${found.key}`, found)
         go(found.key, now.quick ? { quick: true } : { direction: now.from && found.at < now.from.at ? 'older' : 'newer' }, undefined, now.scope)
