@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide, ownerCommand, stageDate, stagePhoto } from './support.ts'
+import { addPerson, allLocated, expectNoSidewaysScroll, fruit, openPlaces, openWide, ownerCommand, placesBox, stageDate, stagePhoto } from './support.ts'
 
 test.use({ locale: 'en-US', timezoneId: 'Europe/Amsterdam' })
 
@@ -60,7 +60,8 @@ test('a friend can retry a photo import and open the resulting memory', async ({
   await expect(page.getByText('Five minutes later')).toBeVisible()
   await expect(page.getByText('Pine Trail')).toBeVisible()
   await page.goto('/globe')
-  await expect(page.getByRole('heading', { name: 'Globe' })).toBeVisible()
+  await expect(placesBox(page)).toBeVisible()
+  await expect(placesBox(page).getByRole('img', { name: 'World map' })).toBeVisible()
   await expect(page.getByRole('button', { name: `Photo sent by ${uploader}`, exact: true })).toHaveCount(0)
 })
 
@@ -132,8 +133,7 @@ test('a standalone photo appears on the globe only after publication and disappe
     await page.route(publish, (route) => route.fulfill({ status: 503, json: { message: 'Unavailable' } }), { times: 1 })
     await save.click()
     await expect(page.getByRole('alert')).toHaveText('Could not save. Try again.')
-    await friend.page.getByRole('link', { name: 'Globe', exact: true }).click()
-    await expect(friend.page.getByRole('heading', { name: 'Globe' })).toBeVisible()
+    await openPlaces(friend.page)
     await expect(friend.page.getByText('No located photos yet')).toBeVisible()
     await expect(pin).toHaveCount(0)
 
@@ -151,8 +151,8 @@ test('a standalone photo appears on the globe only after publication and disappe
 
     await friend.page.goto(address!)
     await expect(stageDate(friend.page)).toContainText(/Jun 12, 2097/)
-    const located = friend.page.waitForResponse((response) => response.url().includes('/rest/v1/located_photos?'))
-    await friend.page.getByRole('link', { name: 'Globe', exact: true }).click()
+    const located = allLocated(friend.page)
+    await openPlaces(friend.page)
     const photos = await (await located).json()
     expect(photos).toHaveLength(1)
     expect(photos[0]).toMatchObject({ display_name: uploader, longitude: 33.35 })
@@ -165,9 +165,8 @@ test('a standalone photo appears on the globe only after publication and disappe
     const thumbnailUrl = (await thumbnail.getAttribute('src'))!
     await preview.click()
     await expect(friend.page).toHaveURL(new URL(address!, friend.page.url()).href)
-    const viewer = friend.page.getByRole('dialog', { name: 'Photo' })
-    await expect(viewer.getByText('1 / 1')).toBeVisible()
-    const viewingImage = viewer.getByRole('img', { name: `Photo sent by ${uploader}`, exact: true })
+    await expect(placesBox(friend.page)).toHaveCount(0)
+    const viewingImage = stagePhoto(friend.page).getByRole('img', { name: `Photo sent by ${uploader}`, exact: true })
     await expect(viewingImage).toHaveAttribute('src', /-view[.]webp/)
     const variantUrls = [(await viewingImage.getAttribute('src'))!, thumbnailUrl]
     for (const url of variantUrls) {
@@ -178,14 +177,12 @@ test('a standalone photo appears on the globe only after publication and disappe
       expect(metadata.exif).toBeUndefined()
       expect(metadata.xmp).toBeUndefined()
     }
-    await viewer.getByRole('button', { name: 'Close' }).click()
     await expect(friend.page.getByRole('heading', { level: 1 })).toHaveText(/Jun 12, 2097.*7:45 PM/)
     await expect(friend.page.getByText('Harbor walk')).toBeVisible()
     await expect(friend.page.getByText(highlight, { exact: true })).toHaveCount(1)
 
     hidePublished()
-    await friend.page.getByRole('button', { name: 'Globe', exact: true }).click()
-    await expect(friend.page.getByRole('heading', { name: 'Globe' })).toBeVisible()
+    await openPlaces(friend.page)
     await expect(friend.page.getByText('No located photos yet')).toBeVisible()
     await expect(pin).toHaveCount(0)
   } finally {

@@ -134,6 +134,17 @@ export async function lineAddress(page: Page, words: string, text?: string | Reg
   return (await jumpLines(page).filter(text ? { hasText: text } : {}).first().getAttribute('href'))!
 }
 
+// Places: the small globe beside the date (a button), the full globe it opens (a dialog), and the photos at a marker.
+// The small globe's name says whether it shows where the photo on show was taken.
+export const placesButton = (page: Page) => page.getByRole('button', { name: /^(Open Places|Yerleri aç)/ })
+export const placesBox = (page: Page) => page.getByRole('dialog', { name: /^(Places|Yerler)$/ })
+export async function openPlaces(page: Page) {
+  await placesButton(page).click()
+  await expect(placesBox(page)).toBeVisible()
+}
+// The answer that holds every located photo (what Places loads; the small globe asks for one memory's).
+export const allLocated = (page: Page) => page.waitForResponse((response) => response.url().includes('/rest/v1/located_photos?select=*'))
+
 // Opens the stage on the newest memory with a fresh friend and waits until it shows.
 export async function openStage(page: Page, link = addPerson(fruit('Karpuz'))) {
   await page.goto(link)
