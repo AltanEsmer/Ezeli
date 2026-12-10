@@ -32,13 +32,17 @@ export function Shell(props: {
     const onKey = (event: KeyboardEvent) => {
       const typing = (event.target as Element).closest('input, textarea, select, [contenteditable]')
       const asked = event.key === '/' ? !typing && !event.ctrlKey && !event.metaKey && !event.altKey : (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'
-      if (!asked || event.defaultPrevented || document.querySelector('[role="dialog"]:not(.ask)')) return
+      if (!asked || event.defaultPrevented) return
+      // The browser's own Ctrl+K never runs; over another dialog the key does nothing, and on the open box it closes it.
+      if (event.key !== '/') event.preventDefault()
+      if (jump) return event.key === '/' ? undefined : history.back()
+      if (document.querySelector('[role="dialog"]:not(.ask)')) return
       event.preventDefault()
-      showJump(stage)
+      showJump()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [stage])
+  }, [jump])
   const link = (place: Place, path: string, label: string) => (
     <a href={path} aria-current={props.place === place ? 'page' : undefined} onClick={follow(path)}>
       {label}
@@ -52,7 +56,7 @@ export function Shell(props: {
             Ezeli
           </a>
           {stage && <ArchiveLine />}
-          <button className="jump-open" aria-label={t.jump} aria-haspopup="dialog" aria-expanded={jump} onClick={() => showJump(stage)}>
+          <button className="jump-open" aria-label={t.jump} aria-haspopup="dialog" aria-expanded={jump} onClick={() => showJump()}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.500 10.500 3 3" /></svg>
             <span>{t.jump}</span>
             <kbd aria-hidden="true">/</kbd>
@@ -78,7 +82,7 @@ export function Shell(props: {
           {props.children}
         </main>
       )}
-      {jump && <Jump onSessionLost={props.onSessionLost} />}
+      {jump && <Jump stage={stage} onSessionLost={props.onSessionLost} />}
       {menuOpen && <Menu person={person} onClose={closeMenu} onSignOut={props.onSignOut} />}
     </div>
   )

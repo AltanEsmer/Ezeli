@@ -6,7 +6,16 @@ import { type Browser, type Page, expect, test } from '@playwright/test'
 import { addPerson, apiUrl, appUrl, expectNoSidewaysScroll, findLines, fruit, jumpBox, jumpButton, jumpField, jumpGroup, jumpLines, openJump, ownerCommand, publishableKey, scopeButton, scopeOf, stageDate, stepTo } from './support.ts'
 
 const JULY14 = 'Jul 14, 2023'
-const nothing = (page: Page) => jumpBox(page).getByText('Nothing found')
+const nothing = (page: Page) => jumpBox(page).locator('strong', { hasText: 'Nothing found' })
+const heard = (page: Page) => jumpBox(page).getByRole('status')
+// Types words, presses Enter and waits for the answer to be on show, so a check of what is not there is of the answer.
+async function searchFor(page: Page, words: string) {
+  const answered = page.waitForResponse(/\/rpc\/search_memories/)
+  await jumpField(page).fill(words)
+  await jumpField(page).press('Enter')
+  await answered
+  await expect(jumpBox(page).getByText('Searching')).toHaveCount(0)
+}
 const hint = (page: Page) => jumpBox(page).getByText(/Type a word from the messages or comments/)
 const lineDates = (page: Page) => jumpLines(page).locator('small').allTextContents()
 const levelOf = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('in'))
@@ -29,12 +38,15 @@ for (const [where, width, height] of sizes) {
       const { context, page } = await windowAt(browser, width, height)
       await expect(jumpBox(page)).toHaveCount(0)
       if (width >= 900) await expect(jumpButton(page)).toContainText('/')
+      else expect((await jumpButton(page).boundingBox())!.width).toBeGreaterThanOrEqual(44)
 
       await openJump(page)
 
       await expect(jumpBox(page)).toBeVisible()
       await expect(hint(page)).toBeVisible()
       await expect(jumpGroup(page, 'Years').getByRole('option', { name: /^2022/ })).toBeVisible()
+      // A year and its count are on one line.
+      expect(await jumpGroup(page, 'Years').getByRole('option').first().evaluate((option) => option.getBoundingClientRect().height)).toBeLessThan(60)
       await expect(jumpGroup(page, 'People').getByRole('option', { name: 'Limon', exact: true })).toBeVisible()
       await expect(jumpGroup(page, 'Lines and comments')).toHaveCount(0)
       await expectNoSidewaysScroll(page)
@@ -54,6 +66,7 @@ for (const [where, width, height] of sizes) {
       await expect(jumpLines(page)).toContainText('Limon')
       await expect(jumpLines(page)).toContainText(JULY14)
       await expect(jumpLines(page).locator('mark')).toHaveText(/tekneye/i)
+      await expect(heard(page)).toHaveText('1 line found')
       await jumpLines(page).click()
 
       await expect(jumpBox(page)).toHaveCount(0)
@@ -63,6 +76,11 @@ for (const [where, width, height] of sizes) {
       await expect(page).toHaveURL(/\/m\/[^/?#]+$/)
       await expect(scopeButton(page, 'Everyone')).toHaveAttribute('aria-pressed', 'true')
       expect(await scopeOf(page)).toBeNull()
+      // Another scope that holds the memory leaves it as it is: the words stay marked.
+      await scopeButton(page, 'Limon').click()
+      await expect.poll(() => scopeOf(page)).toBe('limon')
+      await expect(stageDate(page)).toHaveText('Friday, July 14, 2023')
+      await expect(memoryMarks(page)).toHaveText(/tekneye/i)
       await context.close()
     })
 
@@ -176,7 +194,7 @@ for (const [where, width, height] of sizes) {
       await context.close()
     })
 
-    test('the up and down keys move through the results, Enter chooses, and Enter on no result searches', async ({ browser }) => {
+    test('the up and down keys move through the results and Enter chooses', async ({ browser }) => {
       const { context, page } = await windowAt(browser, width, height)
       await openJump(page)
       const selected = jumpBox(page).locator('[role="option"][aria-selected="true"]')
@@ -224,10 +242,10 @@ for (const [where, width, height] of sizes) {
 
       await jumpField(page).fill('zzzyyy')
 
-      await expect(jumpBox(page).getByRole('status')).toHaveText('Searching')
+      await expect(heard(page)).toHaveText('Searching')
       await expect(nothing(page)).toBeVisible()
       await expect(jumpBox(page).getByText('Try another word, or fewer words.')).toBeVisible()
-      await expect(jumpBox(page).getByRole('status')).toHaveCount(0)
+      await expect(heard(page)).toHaveText('Nothing found')
       await expectNoSidewaysScroll(page)
       await context.close()
     })
@@ -249,6 +267,12 @@ for (const [where, width, height] of sizes) {
       expect(page.url()).toBe(stage)
       expect(await entries()).toBe(before + 1)
 
+      await page.keyboard.press('Control+k')
+      await expect(jumpBox(page)).toBeVisible()
+      // The same key on the open box closes it (the browser's own never runs), by the one Back step.
+      await page.keyboard.press('Control+k')
+      await expect(jumpBox(page)).toHaveCount(0)
+      expect(page.url()).toBe(stage)
       await page.keyboard.press('Control+k')
       await expect(jumpBox(page)).toBeVisible()
       await page.keyboard.press('Escape')
@@ -318,17 +342,31 @@ for (const [where, width, height] of sizes) {
       await context.close()
     })
 
-    test('opens from another page, over the stage', async ({ browser }) => {
+    test('opens over another page: Escape stays there, and a choice goes to the stage with Back leading back', async ({ browser }) => {
       const { context, page } = await windowAt(browser, width, height)
-      await page.goto('/import')
-      await expect(page).toHaveURL(/\/import$/)
+      await page.goto('/who-said-it')
+      await expect(page).toHaveURL(/\/who-said-it$/)
+
+      await openJump(page)
+      await page.keyboard.press('Escape')
+      await expect(jumpBox(page)).toHaveCount(0)
+      await expect(page).toHaveURL(/\/who-said-it$/)
 
       await openJump(page)
       await jumpField(page).fill('tekneye')
       await jumpLines(page).click()
-
       await expect(stageDate(page)).toHaveText('Friday, July 14, 2023')
       await expect(memoryMarks(page)).toHaveText(/tekneye/i)
+      await page.goBack()
+      await expect(page).toHaveURL(/\/who-said-it$/)
+
+      // A person chosen there opens the stage with that person on show.
+      await openJump(page)
+      await jumpGroup(page, 'People').getByRole('option', { name: 'Limon', exact: true }).click()
+      await expect(stageDate(page)).toBeVisible()
+      await expect.poll(() => scopeOf(page)).toBe('limon')
+      await page.goBack()
+      await expect(page).toHaveURL(/\/who-said-it$/)
       await context.close()
     })
   })
@@ -336,8 +374,7 @@ for (const [where, width, height] of sizes) {
 
 async function findNothing(page: Page, words: string) {
   await openJump(page)
-  await jumpField(page).fill(words)
-  await jumpField(page).press('Enter')
+  await searchFor(page, words)
   await expect(nothing(page)).toBeVisible()
 }
 
@@ -361,8 +398,7 @@ test.describe('the matching rules, on a phone', () => {
     await openJump(page)
 
     for (const typed of ['%%', '___', '.*', 'k%', 'k_k', '%\\', "'; drop table messages; --"]) {
-      await jumpField(page).fill(typed)
-      await jumpField(page).press('Enter')
+      await searchFor(page, typed)
       await expect(nothing(page), typed).toBeVisible()
     }
     for (const typed of ['100%', 'indirim_var', 'var \\ ve']) {
@@ -381,8 +417,7 @@ test.describe('the matching rules, on a phone', () => {
 
     // "ali" is inside "Şeftali", "ece" inside "gece", "imon" inside the name Limon.
     for (const typed of ['ali', 'ece', 'imon', 'ftali', 'ilek']) {
-      await jumpField(page).fill(typed)
-      await jumpField(page).press('Enter')
+      await searchFor(page, typed)
       await expect(jumpLines(page), typed).toHaveCount(0)
       await expect(jumpGroup(page, 'People').getByRole('option'), typed).toHaveCount(0)
     }
@@ -539,8 +574,7 @@ test.describe('the matching rules, on a phone', () => {
 
     // Çilek is left out of the made-up people file, so "Ben de çektim bir tane" was never saved.
     for (const typed of ['çektim', 'video', 'voice', 'document', 'not in the export']) {
-      await jumpField(page).fill(typed)
-      await jumpField(page).press('Enter')
+      await searchFor(page, typed)
       await expect(nothing(page), typed).toBeVisible()
     }
     await context.close()
@@ -568,14 +602,12 @@ test.describe('the matching rules, on a phone', () => {
     expect(code).toBeTruthy()
     expect(ownerCommand(['hide', address, code!, '--yes']).status).toBe(0)
     await openJump(page)
-    await jumpField(page).fill('zeytinlik')
-    await jumpField(page).press('Enter')
+    await searchFor(page, 'zeytinlik')
     await expect(nothing(page)).toBeVisible()
 
     // The whole memory: its comment goes with it.
     expect(ownerCommand(['hide', address, '--yes']).status).toBe(0)
-    await jumpField(page).fill('badem')
-    await jumpField(page).press('Enter')
+    await searchFor(page, 'badem')
     await expect(nothing(page)).toBeVisible()
     await context.close()
   })
@@ -607,6 +639,27 @@ test.describe('paging and failing, on a phone', () => {
 
     expect(new Set(keys).size).toBe(130)
     expect(ats).toEqual(ats.slice().sort().reverse())
+    await context.close()
+  })
+
+  test('a name that is in many memories does not load page after page: the box offers to look further', async ({ browser }) => {
+    const { context, page } = await windowAt(browser, 390, 844)
+    let asked = 0
+    page.on('request', (request) => { if (request.url().includes('/rpc/search_memories')) asked += 1 })
+    await openJump(page)
+
+    // Karpuz sent the photos of well over a hundred memories; no line has the name.
+    await searchFor(page, 'karpuz')
+
+    await expect(jumpGroup(page, 'People').getByRole('option', { name: 'Karpuz', exact: true })).toBeVisible()
+    const further = jumpBox(page).getByRole('button', { name: 'Look in older memories' })
+    await expect(further).toBeVisible()
+    await expect(nothing(page)).toHaveCount(0)
+    await page.waitForTimeout(1000)
+    expect(asked).toBe(1)
+    await further.click()
+    await expect.poll(() => asked).toBe(2)
+    await expect(further).toBeVisible()
     await context.close()
   })
 
@@ -730,7 +783,7 @@ test.describe('the box never scrolls the page sideways, and is Turkish when the 
     await jumpField(page).fill('temmuz 2023')
     await expect(jumpGroup(page, 'Aylar').getByRole('option', { name: /^Temmuz 2023/ })).toBeVisible()
     await jumpField(page).fill('zzzyyy')
-    await expect(jumpBox(page).getByText('Hiçbir şey bulunamadı')).toBeVisible()
+    await expect(jumpBox(page).locator('strong', { hasText: 'Hiçbir şey bulunamadı' })).toBeVisible()
     await page.route(/\/rpc\/search_memories/, (route) => route.fulfill({ status: 500, json: { message: 'no' } }))
     await jumpField(page).fill('tekneye')
     await jumpField(page).press('Enter')

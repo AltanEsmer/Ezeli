@@ -68,7 +68,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   const ready = state.status === 'ready' ? state : null
   // A line of the jump box in the memory on show is a new scene, as its words are marked there: the key follows once the memory is the one asked for.
   const scene = useRef('')
-  if (ready && ready.key === wanted) scene.current = jumped
+  if (ready && ready.key === wanted && jumped) scene.current = jumped
   // The neighbours of a memory that is still in another scope are not stepped to.
   const { before, after } = ready?.scope === scope ? ready.memory : { before: null, after: null }
 

@@ -2,7 +2,7 @@
 // import saved (import.setup.ts): 15 July 2023 (one photo), 14 July 2023 (two photos), 5 March 2023
 // (three) and 22 January 2023 (two, from the Discord chat). Things are found by role and name.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, settled, stageDate, stagePhoto, stepTo } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, keepButton, newer, older, openStage, openWide, settled, stageDate, stagePhoto, stepTo } from './support.ts'
 
 const NEWEST = 'Saturday, July 15, 2023'
 const SECOND = 'Friday, July 14, 2023'
@@ -196,9 +196,11 @@ test.describe('on a PC', () => {
     const row = (await field(page).boundingBox())!
     // At the bottom of the column, under the panels, level with the column's left edge.
     expect(row.y).toBeGreaterThan(panels[1]!.y + panels[1]!.height)
-    // Above the 212 px strip.
-    expect(row.y + row.height).toBeGreaterThan(900 - 212 - 40)
-    expect(row.y + row.height).toBeLessThanOrEqual(900 - 212)
+    // Above the 212 px strip: the field's line, then Keep and What if (the column is too narrow for one line).
+    const foot = (await keepButton(page).boundingBox())!
+    expect(foot.y).toBeGreaterThan(row.y + row.height)
+    expect(foot.y + foot.height).toBeGreaterThan(900 - 212 - 40)
+    expect(foot.y + foot.height).toBeLessThanOrEqual(900 - 212)
     expect(row.x).toBeCloseTo(panels[0]!.x, 0)
     await context.close()
   })

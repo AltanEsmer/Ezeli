@@ -543,6 +543,8 @@ test.describe('Keep in Turkish', () => {
     try {
       await openAt(page, year(2016), '', 'tr-TR')
       await expect(keepButton(page)).toHaveText('Sakla')
+      // The longer Turkish words do not part Keep from What if: the two are on one line.
+      expect((await keepButton(page).boundingBox())!.y).toBe((await page.getByRole('button', { name: 'Ya öyle olsaydı?' }).boundingBox())!.y)
       { const done = await press(page)
       await expect(keepButton(page)).toHaveText('Saklandı')
       await done }

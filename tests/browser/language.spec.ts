@@ -88,7 +88,7 @@ for (const language of ['en', 'tr'] as const) {
       await expectOnly(page, language)
       await box.fill('zzzyyy')
       await box.press('Enter')
-      await expect(page.getByText(labels[language].nothingFound)).toBeVisible()
+      await expect(page.locator('strong', { hasText: labels[language].nothingFound })).toBeVisible()
       await expectOnly(page, language)
       await page.route(/\/rest\/v1\/rpc\/search_memories/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
       await box.fill('güzel')

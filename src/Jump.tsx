@@ -3,7 +3,7 @@ import { formatCount, formatMonth, language, t } from './i18n.ts'
 import { chooseScope, open, showLevel, usePeople, useStrip } from './memory.ts'
 import { usePopup } from './popup.ts'
 import { PageStatus } from './Retry.tsx'
-import { memoryPath, plain, useScope, viewing } from './route.ts'
+import { memoryPath, navigate, plain, useScope, viewing } from './route.ts'
 import { marked, matchRanges, searchQuote } from './searchMatch.tsx'
 import { useSessionEnded } from './session.ts'
 import { supabase } from './supabase.ts'
@@ -17,7 +17,7 @@ const PAUSE_MS = 350
 
 // A memory the search found, with the line (or comment) that has the words: who wrote it and when.
 type Row = { key: string; local_at: string; timezone: string; match: { id: string; kind: 'message' | 'comment'; quote: string; at: string; by: string | null } | null }
-type Lines = { status: 'searching' | 'failed' } | { status: 'ready'; rows: Row[]; after?: Row; more: boolean; busy: boolean; pageFailed: boolean; cut: boolean }
+type Lines = { status: 'searching' | 'failed' } | { status: 'ready'; rows: Row[]; after?: Row; more: boolean; dry: boolean; busy: boolean; pageFailed: boolean; cut: boolean }
 // A line is also a link to its memory (a click with a key held is left to the browser).
 type Option = { group: 'years' | 'months' | 'people' | 'lines'; body: ReactNode; go: () => void; href?: string }
 
@@ -31,13 +31,15 @@ async function fetchPage(words: string, after: Row | undefined, signal: AbortSig
   const found = await supabase.rpc('search_memories_with_matches', { p_query: words, p_at: after?.local_at ?? null, p_key: after?.key ?? null, p_limit: PAGE }).abortSignal(signal)
   return found.error ? null : (found.data as Row[])
 }
-// A memory found only by a name has no line to show.
+// A memory found only by a name has no line to show. A page of such memories is `dry`: the box then stops
+// loading by itself (a name is in hundreds of memories) and offers to look further.
 const lined = (rows: Row[]) => rows.filter((row) => row.match)
+const dry = (page: Row[]) => lined(page).length === 0
 
 // The jump box: one field. Empty it lists the years and the people of the scope on show; typed, the lines and comments
 // that have the words (searched as the Search page was), the people by name, the years and the months. A choice leaves
 // the box (one Back step) and then opens the memory at the line, or sets the scope, or the level of the strip.
-export function Jump({ onSessionLost }: { onSessionLost: () => void }) {
+export function Jump({ stage, onSessionLost }: { stage: boolean; onSessionLost: () => void }) {
   const dialog = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -63,14 +65,14 @@ export function Jump({ onSessionLost }: { onSessionLost: () => void }) {
   const fits = (label: string) => words.every((word) => matchRanges(label, word).length > 0)
   const mark = (label: string) => marked(label, matchRanges(label, text))
   const count = (n: number) => <small>{t.memoryCount(formatCount(language, n))}</small>
-  // A choice leaves the box through its Back step, then acts.
+  // A choice leaves the box through its Back step, then acts: on the stage, which another page gives way to.
   const choose = (go: () => void) => () => {
-    addEventListener('popstate', go, { once: true })
+    addEventListener('popstate', () => { if (!stage) navigate('/'); go() }, { once: true })
     history.back()
   }
   const options: Option[] = [
-    ...Object.entries(strip?.years ?? {}).sort().reverse().filter(([year]) => !typed || fits(year)).map(([year, n]): Option => ({ group: 'years', body: <>{mark(year)}{count(n)}</>, go: choose(() => void showLevel(year, viewing())) })),
-    ...(typed ? Object.entries(strip?.months ?? {}).sort().reverse().filter(([month]) => fits(formatMonth(language, month))).slice(0, 24).map(([month, n]): Option => ({ group: 'months', body: <>{mark(formatMonth(language, month))}{count(n)}</>, go: choose(() => void showLevel(month, viewing())) })) : []),
+    ...Object.entries(strip?.years ?? {}).sort().reverse().filter(([year]) => !typed || fits(year)).map(([year, n]): Option => ({ group: 'years', body: <><span>{mark(year)}</span>{count(n)}</>, go: choose(() => void showLevel(year, viewing())) })),
+    ...(typed ? Object.entries(strip?.months ?? {}).sort().reverse().filter(([month]) => fits(formatMonth(language, month))).slice(0, 24).map(([month, n]): Option => ({ group: 'months', body: <><span>{mark(formatMonth(language, month))}</span>{count(n)}</>, go: choose(() => void showLevel(month, viewing())) })) : []),
     ...people.filter((person) => !typed || fits(person.name)).map((person): Option => ({ group: 'people', body: <span lang="tr">{mark(person.name)}</span>, go: choose(() => void chooseScope(person.id, viewing())) })),
     ...(lines?.status === 'ready' ? lined(lines.rows) : []).map((row): Option => {
       const { id, kind, quote, at, by } = row.match!
@@ -88,6 +90,7 @@ export function Jump({ onSessionLost }: { onSessionLost: () => void }) {
     }),
   ]
   const ready = lines?.status === 'ready' ? lines : null
+  const found = ready ? lined(ready.rows).length : 0
 
   const run = async (value: string, force = false) => {
     const all = wordsOf(value)
@@ -103,7 +106,7 @@ export function Jump({ onSessionLost }: { onSessionLost: () => void }) {
     if (mine !== generation.current || controller.signal.aborted) return
     if (!page) return setLines({ status: 'failed' })
     if (page.length === 0 && (await sessionEnded())) return
-    if (mine === generation.current) setLines({ status: 'ready', rows: page, after: page.at(-1), more: page.length === PAGE, busy: false, pageFailed: false, cut: all.length > MOST_WORDS })
+    if (mine === generation.current) setLines({ status: 'ready', rows: page, after: page.at(-1), more: page.length === PAGE, dry: dry(page), busy: false, pageFailed: false, cut: all.length > MOST_WORDS })
   }
   const more = async () => {
     if (!ready) return
@@ -114,12 +117,12 @@ export function Jump({ onSessionLost }: { onSessionLost: () => void }) {
     const page = await fetchPage(searched.current, ready.after, controller.signal)
     if (mine !== generation.current) return
     if (!page) return setLines({ ...ready, busy: false, pageFailed: true })
-    setLines({ ...ready, rows: [...ready.rows, ...page], after: page.at(-1) ?? ready.after, more: page.length === PAGE, busy: false, pageFailed: false })
+    setLines({ ...ready, rows: [...ready.rows, ...page], after: page.at(-1) ?? ready.after, more: page.length === PAGE, dry: dry(page), busy: false, pageFailed: false })
   }
   // More is fetched when the end of the list is near, also when the list is too short to scroll.
   const near = () => {
     const box = body.current!
-    if (ready?.more && !ready.busy && !ready.pageFailed && box.scrollHeight - box.scrollTop - box.clientHeight < 240) void more()
+    if (ready?.more && !ready.dry && !ready.busy && !ready.pageFailed && box.scrollHeight - box.scrollTop - box.clientHeight < 240) void more()
   }
   useEffect(() => near())
   useEffect(() => { document.getElementById(`jump-${active}`)?.scrollIntoView({ block: 'nearest' }) }, [active])
@@ -171,11 +174,13 @@ export function Jump({ onSessionLost }: { onSessionLost: () => void }) {
           <div id="jump-list" role="listbox" aria-label={t.jump} hidden={options.length === 0}>
             {group('years', t.years)}{group('months', t.months)}{group('people', t.people)}{group('lines', t.lines)}
           </div>
-          {lines?.status === 'searching' && <p className="jump-note" role="status">{t.searching}</p>}
+          <p className="ts-live" role="status">{lines?.status === 'searching' ? t.searching : ready && !ready.busy ? (found ? t.linesFound(formatCount(language, found)) : options.length || ready.more ? '' : t.nothingFound) : ''}</p>
+          {lines?.status === 'searching' && <p className="jump-note">{t.searching}</p>}
           {lines?.status === 'failed' && <PageStatus busy={false} failed retry={() => void run(text, true)} />}
           {ready && <PageStatus busy={ready.busy} failed={ready.pageFailed} retry={() => void more()} />}
           {ready?.cut && <p className="jump-note">{t.searchCut}</p>}
-          {ready && options.length === 0 && <p className="jump-note"><strong>{t.nothingFound}</strong> {t.nothingFoundBody}</p>}
+          {ready?.more && ready.dry && !ready.busy && !ready.pageFailed && <button className="jump-more" onClick={() => void more()}>{t.searchOlder}</button>}
+          {ready && !ready.more && options.length === 0 && <p className="jump-note"><strong>{t.nothingFound}</strong> {t.nothingFoundBody}</p>}
         </div>
       </div>
     </>

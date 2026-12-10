@@ -103,12 +103,9 @@ export function pushLayer(layer: Layer = true) {
   window.dispatchEvent(new Event(CHANGED))
 }
 
-// The jump box: from another page it first goes to the stage; over the popup of Ask Ezeli it leaves that one first.
-export function showJump(onStage: boolean) {
-  const push = () => {
-    if (!onStage) navigate(rootPath(readScope()))
-    pushLayer('jump')
-  }
+// The jump box opens over the page it is asked on; over the popup of Ask Ezeli it leaves that one first.
+export function showJump() {
+  const push = () => pushLayer('jump')
   if (history.state?.layer !== 'ask') return push()
   addEventListener('popstate', push, { once: true })
   history.back()
