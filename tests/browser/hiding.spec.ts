@@ -3,13 +3,13 @@
 // memory and the timeline must simply not show what is hidden, and a signed-in person's own token
 // must not be able to read it from the database or the bucket either.
 import { createClient } from '@supabase/supabase-js'
-import { cpSync, mkdtempSync, readdirSync } from 'node:fs'
+import { cpSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { type Page, expect, test } from '@playwright/test'
 import { localStack } from '../stack.ts'
-import { addPerson, apiUrl, findLines, fruit, jumpLines, newer, older, ownerCommand, publishableKey, stageDate, stagePhoto } from './support.ts'
+import { addPerson, apiUrl, findLines, fruit, jumpBox, jumpField, jumpLines, keepButton, newer, older, openJump, openPlaces, openWide, ownerCommand, placesBox, position, publishableKey, stageDate, stagePhoto } from './support.ts'
 
 const CHAT = 'Gizli Tatil'
 const stack = localStack()
@@ -199,4 +199,106 @@ test('a memory whose address moved still opens from the jump box, with its viewe
   await expect(later.or(earlier).first()).toBeEnabled()
   await ((await later.isEnabled()) ? later : earlier).click()
   await expect(page).not.toHaveURL(new RegExp(`/m/${key}$`))
+})
+
+// One test hides a message, a photo and a memory and looks for each where a friend could still meet it: the stage,
+// the strip's counts, the jump box's results, Places and a kept set. Earlier tests of this file cover the stage and
+// the strip's counts for a photo and a message of the weekend chat, and that the database and the bucket refuse
+// what is hidden; this one adds the jump box, Places and Kept, and has all three kinds together on a chat of
+// its own, whose photos carry a location (a made-up harbour) and whose texts are found nowhere else.
+test('a hidden message, photo and memory are absent from the stage, the strip, the jump box, Places and a kept set', async ({ browser }) => {
+  test.setTimeout(180_000)
+  const name = 'Gizli Üç'
+  const folder = mkdtempSync(join(tmpdir(), 'ezeli-gizli-uc-'))
+  const place = (index: number) => ({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: `${36 + index}/1 33/1 0/1`, GPSLongitudeRef: 'E', GPSLongitude: '29/1 7/1 0/1' } })
+  for (const [index, file] of ['00000001-PHOTO.jpg', '00000002-PHOTO.jpg', '00000003-PHOTO.jpg'].entries()) {
+    await sharp({ create: { width: 32, height: 24, channels: 3, background: { r: 210 - index * 60, g: 40 + index * 50, b: 90 } } }).withExif(place(index)).jpeg().toFile(join(folder, file))
+  }
+  const sent = (when: string, who: string, text: string) => `[${when}] ${who}: ${text}`
+  writeFileSync(join(folder, '_chat.txt'), [
+    sent('12.09.2022, 18:00:00', 'Limon L', '\u200e<attached: 00000001-PHOTO.jpg>'),
+    sent('12.09.2022, 18:01:00', 'Limon L', 'Zeytin tepsisi sıcak'),
+    sent('12.09.2022, 18:02:00', 'Karpuz K', '\u200e<attached: 00000002-PHOTO.jpg>'),
+    sent('12.09.2022, 18:03:00', 'Karpuz K', 'Kayısı kokusu geldi'),
+    sent('20.09.2022, 18:00:00', 'Fıstık F', '\u200e<attached: 00000003-PHOTO.jpg>'),
+    sent('20.09.2022, 18:01:00', 'Fıstık F', 'Dut ağacı gölgesi'),
+  ].join('\n') + '\n')
+  const imported = ownerCommand(['import', folder, '--people', 'tests/fixtures/whatsapp-iphone/people.json', '--timezone', 'Europe/Istanbul', '--chat', name, '--date-order', 'day-first'])
+  expect(imported.stderr).toBe('')
+  expect(imported.status).toBe(0)
+  const chat = await owner.from('chats').select('id').eq('name', name).single()
+  const [kept, doomed] = (await owner.from('memories').select('key').eq('chat_id', chat.data!.id).order('at')).data!.map((memory) => memory.key as string)
+
+  try {
+    // A friend keeps both memories, and reads the numbers that must go down: the strip's count, the kept set, the located photos.
+    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
+    await expect(stageDate(page)).toBeVisible()
+    for (const key of [kept!, doomed!]) {
+      await page.goto(`/m/${key}`)
+      // The button says "Kept" at once; the keep is saved after, so wait for that before leaving the memory.
+      const saved = page.waitForResponse((response) => response.url().includes('/rest/v1/keeps') && response.request().method() === 'POST')
+      await keepButton(page).click()
+      await expect(keepButton(page)).toHaveAccessibleName('Kept')
+      expect((await saved).ok()).toBe(true)
+    }
+    const numbers = async (text: RegExp) => ((await page.getByText(text).first().textContent()) ?? '').match(/[\d,]+/g)!.map((each) => Number(each.replace(/,/g, '')))
+    const total = (await numbers(/^[\d,]+ of [\d,]+$/))[1]!
+    await openPlaces(page)
+    const located = (await numbers(/^[\d,]+ located photos?$/))[0]!
+    await page.keyboard.press('Escape')
+    await page.goto('/?of=_kept')
+    await expect(page.locator('header .line')).toHaveText(new RegExp(`^2 kept of [\\d,]+ memories$`))
+
+    // The owner hides the message, the second photo of the first memory, and the whole second memory.
+    const listing = ownerCommand(['memory', `/m/${kept}`]).stdout.split('\n')
+    const codeOf = (matching: RegExp, nth = 0) => listing.filter((line) => matching.test(line))[nth]!.trim().split(/\s+/)[0]!
+    expect(ownerCommand(['hide', kept!, codeOf(/Zeytin tepsisi/)]).status).toBe(0)
+    expect(ownerCommand(['hide', kept!, codeOf(/\[Photo\]/, 1)]).status).toBe(0)
+    expect(ownerCommand(['hide', doomed!, '--yes']).status).toBe(0)
+
+    // The stage: the first memory has one photo and not the line; the second is a memory that is not there.
+    await page.goto(`/m/${kept}`)
+    const talk = page.getByRole('region', { name: 'Conversation' })
+    await expect(talk.getByText('Kayısı kokusu geldi')).toBeVisible()
+    await expect(talk.getByText('Zeytin tepsisi sıcak')).toHaveCount(0)
+    await expect(talk.getByRole('button', { name: /^Open photo/ })).toHaveCount(1)
+    await expect(page.getByRole('group', { name: 'Photos' })).toHaveCount(0)
+    // The strip's count: one memory less (the photo and the message are not memories).
+    // (Other tests of this file hide memories at the same time, so the number is compared, not named.)
+    await expect.poll(async () => (await numbers(/^[\d,]+ of [\d,]+$/))[1]!).toBeLessThanOrEqual(total - 1)
+    await page.goto(`/m/${doomed}`)
+    await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
+
+    // The jump box: a line that was found before (the control) is found, and neither hidden line is, once the box has answered.
+    await page.goto(`/m/${kept}`)
+    await expect(stageDate(page)).toBeVisible()
+    await openJump(page)
+    const searchFor = async (words: string) => {
+      await jumpField(page).fill(words)
+      await jumpField(page).press('Enter')
+    }
+    await searchFor('Kayısı kokusu')
+    await expect(jumpLines(page)).toHaveCount(1)
+    for (const words of ['Zeytin tepsisi', 'Dut ağacı']) {
+      await searchFor(words)
+      await expect(jumpBox(page).locator('strong', { hasText: 'Nothing found' })).toBeVisible()
+      await expect(jumpLines(page)).toHaveCount(0)
+    }
+    await page.keyboard.press('Escape')
+
+    // Places: the hidden photo and the photo of the hidden memory are gone from the count.
+    await openPlaces(page)
+    await expect(placesBox(page).getByText(new RegExp(`^${(located - 2).toLocaleString('en-US')} located photos?$`))).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // The kept set: only the first memory is left in it, in the header, in the count and as the only memory to step through.
+    await page.goto('/?of=_kept')
+    await expect(page.locator('header .line')).toHaveText(new RegExp(`^1 kept of [\\d,]+ memories$`))
+    await expect(position(page, '1 of 1')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Conversation' }).getByText('Kayısı kokusu geldi')).toBeVisible()
+    await context.close()
+  } finally {
+    // The photos of this chat carry a place, and later tests count the located photos: leave none of them behind.
+    ownerCommand(['hide', kept!, '--yes'])
+  }
 })

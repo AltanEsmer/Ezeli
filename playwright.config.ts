@@ -39,7 +39,10 @@ export default defineConfig({
     { name: 'memory-screen', testMatch: 'memory-screen.spec.ts', dependencies: ['memory-screen-import'] },
     // Last: every screen, the private page and the menu at four widths, and less motion.
     { name: 'whole-interface', testMatch: 'whole-interface.spec.ts', dependencies: ['memory-screen'] },
-    { name: 'add-memory', testMatch: 'add-memory.spec.ts', dependencies: ['whole-interface'] },
+    { name: 'old-addresses', testMatch: 'old-addresses.spec.ts', dependencies: ['whole-interface'] },
+    // Reads the tokens from the page and the contrast of every pair of text and surface; it needs no data.
+    { name: 'contrast', testMatch: 'contrast.spec.ts', dependencies: ['old-addresses'] },
+    { name: 'add-memory', testMatch: 'add-memory.spec.ts', dependencies: ['contrast'] },
     { name: 'globe', testMatch: 'globe.spec.ts', dependencies: ['add-memory'] },
     { name: 'globe-backfill', testMatch: 'globe-backfill.spec.ts', dependencies: ['globe'] },
     { name: 'clips', testMatch: 'clips.spec.ts', dependencies: ['globe-backfill'] },

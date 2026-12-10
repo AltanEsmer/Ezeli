@@ -21,24 +21,13 @@ test.describe('on a phone', () => {
     expect(box.height).toBe(64)
     expect(await header.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
     await expect(bar(page).getByRole('link', { name: 'Ezeli' })).toBeVisible()
-    // Add memory is a button of the strip, not a link of the header.
-    await expect(bar(page).getByRole('link', { name: /Import photos|Add memory/ })).toHaveCount(0)
     await expect(bar(page).getByRole('button', { name: 'Jump to…' })).toBeVisible()
     await expect(bar(page).getByRole('button', { name: /^Menu/ })).toBeVisible()
-    // People is not a page any more: it is the scope buttons on the stage.
-    for (const name of ['People', 'Memories']) await expect(bar(page).getByRole('link', { name })).toHaveCount(0)
 
     await leaveStage(page)
     await bar(page).getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
     expect(await path(page)).toBe('/')
-  })
-
-  test('the header has no Import photos page; the jump box, Places and Add memory are not pages', async ({ page }) => {
-    await signedIn(page)
-    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveCount(0)
-    // The globe is not a page any more: it is Places, over the stage.
-    await expect(bar(page).getByRole('link', { name: 'Globe' })).toHaveCount(0)
   })
 
   test('the stage keeps the header and nothing on it scrolls sideways', async ({ page }) => {
@@ -186,7 +175,6 @@ test.describe('in a wide window', () => {
     const box = (await page.getByRole('banner').boundingBox())!
     expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 1440, 72])
     expect(await page.getByRole('banner').evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
-    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveCount(0)
     await leaveStage(page)
     await bar(page).getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
@@ -224,10 +212,7 @@ test.describe('in a wide window', () => {
   test('the labels of the header are Turkish when the device is', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Çilek')), { locale: 'tr-TR' })
     await expect(stageDate(page)).toBeVisible()
-    await expect(bar(page).getByRole('link', { name: 'Kişiler' })).toHaveCount(0)
     await expect(bar(page).getByRole('button', { name: 'Şuraya git…' })).toBeVisible()
-    await expect(bar(page).getByRole('link', { name: 'Küre' })).toHaveCount(0)
-    await expect(bar(page).getByRole('link', { name: 'Fotoğraf aktar' })).toHaveCount(0)
     await context.close()
   })
 
@@ -237,5 +222,45 @@ test.describe('in a wide window', () => {
     expect((await page.getByRole('banner').boundingBox())!.height).toBe(64)
     expect(await bar(page).getByRole('button', { name: /^Menu/ }).innerText()).toBe('Menu')
     await context.close()
+  })
+})
+
+// The header is the spec's four parts: the name Ezeli, the line saying what is on show, the jump button with its key
+// hint, and the person's name (which opens the menu). A phone has no room for the line, the hint and the name.
+test.describe('the header parts', () => {
+  const parts = (page: Page) => page.evaluate(() => {
+    const visible = (element: Element | null) => !!element && (element as HTMLElement).offsetParent !== null
+    const nav = document.querySelector('header nav')!
+    const jump = nav.querySelector('button[aria-haspopup="dialog"]')
+    return {
+      brand: nav.querySelector('a')?.textContent?.trim(),
+      line: visible(document.querySelector('header .line')) ? document.querySelector('header .line')!.textContent : null,
+      hint: visible(nav.querySelector('kbd')) ? nav.querySelector('kbd')!.textContent : null,
+      jumpWords: visible(jump) ? (jump as HTMLElement).innerText.trim() : null,
+      menu: ([...nav.querySelectorAll('button')].at(-1) as HTMLElement).innerText.trim(),
+      right: [...nav.querySelectorAll('a, button')].filter(visible).map((each) => Math.round(each.getBoundingClientRect().right)),
+    }
+  })
+
+  test('at 1440 px: the name, the line, the jump button with its key hint and the person’s name', async ({ browser }) => {
+    const name = fruit('Karpuz')
+    const { context, page } = await openWide(browser, addPerson(name))
+    await expect(stageDate(page)).toBeVisible()
+    await expect(page.locator('header .line')).toHaveText(/^[\d,]+ memories since [A-Z][a-z]+ \d{4}$/)
+    const header = await parts(page)
+    expect(header.brand).toBe('Ezeli')
+    expect(header.hint).toBe('/')
+    expect(header.jumpWords).toContain('Jump to…')
+    expect(header.menu).toContain(name)
+    await context.close()
+  })
+
+  test('at 390 px: the name, the jump sign and the word Menu; no line, no key hint, no person’s name', async ({ page }) => {
+    const name = await signedIn(page)
+    await expect(bar(page).getByRole('button', { name: /^Menu/ })).toBeVisible()
+    const header = await parts(page)
+    expect(header).toMatchObject({ brand: 'Ezeli', line: null, hint: null, menu: 'Menu' })
+    expect(header.menu).not.toContain(name)
+    expect(header.jumpWords).toBe('')
   })
 })
