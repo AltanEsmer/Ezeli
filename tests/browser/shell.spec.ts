@@ -229,7 +229,7 @@ test.describe('in a wide window', () => {
     await expect(stageDate(page)).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Kişiler' })).toHaveCount(0)
     await expect(bar(page).getByRole('button', { name: 'Şuraya git…' })).toBeVisible()
-    await expect(bar(page).getByRole('link', { name: 'Küre' })).toBeVisible()
+    await expect(bar(page).getByRole('link', { name: 'Küre' })).toHaveCount(0)
     await expect(bar(page).getByRole('link', { name: 'Fotoğraf aktar' })).toBeVisible()
     await context.close()
   })
