@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { language } from './i18n.ts'
-import { KEPT, memoryPath, monthPath, navigate, readLevel, readScope, rootPath } from './route.ts'
+import { KEPT, memoryPath, monthPath, navigate, parse, readLevel, readScope, rootPath } from './route.ts'
 import { sessionGone } from './session.ts'
 import { supabase } from './supabase.ts'
 
@@ -381,6 +381,24 @@ export async function setKept(key: string, at: string, on: boolean, from: boolea
   if (readScope() === KEPT && !stored && !(await loadStrip('', KEPT))) await chooseScope('', key)
 }
 
+// The clock time of a memory as the strip writes it (the chat's own time, no zone).
+export const clock = ({ at, timezone }: { at: string; timezone: string }) => new Date(at).toLocaleString('sv-SE', { timeZone: timezone }).replace(' ', 'T')
+
+// Ask Ezeli. A memory an answer used, for its chip: the date, the zone it is shown in and a small photo.
+// It is the memory's own load, so pressing the chip opens it at once. Null when it cannot be loaded.
+export type Source = { key: string; at: string; timezone: string; photo?: string }
+export async function loadSource(key: string): Promise<Source | null> {
+  const found = await load(key, '')
+  if (found.status !== 'ready') return null
+  const { memory, links } = found
+  return { key, at: memory.at, timezone: memory.timezone, photo: links.get(memory.photos[0]!.thumb) }
+}
+
+// The sources of the answer on show are marked on the strip at their dates (clock times).
+let sources: string[] = []
+export const showSources = (list: Source[]) => { sources = list.map(clock); tell() }
+export const useSources = () => useSyncExternalStore(watch, () => sources)
+
 // Nothing learned for one person is shown to the next: when another person is signed in, all of it goes.
 let current = ''
 export function forPerson(id: string) {
@@ -388,6 +406,7 @@ export function forPerson(id: string) {
   current = id
   for (const each of [counted, shown, places, kept, wished, memoryIds]) each.clear()
   keepFailed = null
+  sources = []
 }
 
 // A move to another memory: which way it went (the stage slides in from there), or `quick` (a drag:
@@ -496,7 +515,9 @@ export async function seek(at: string, quick: boolean, from: Place | null, level
       if (!strip) continue
       const found = now.at <= strip.first.at ? strip.first : now.at >= strip.last.at ? strip.last : await whereIs({ p_at: now.at, ...bounds(now.level) }, now.scope)
       if (!found || step !== steps) continue
-      if (found.key === now.from?.key) now.stay?.()
+      // The memory on show is the address's: `from` is the caller's, and can be one step behind a fast second key.
+      const shown = parse(location.pathname)
+      if (found.key === (shown.name === 'memory' ? shown.key : now.from?.key)) now.stay?.()
       else {
         places.set(`${now.scope}|${found.key}`, found)
         go(found.key, now.quick ? { quick: true } : { direction: now.from && found.at < now.from.at ? 'older' : 'newer' }, undefined, now.scope)

@@ -1,7 +1,7 @@
 import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { formatCount, formatDate, formatMonth, language, monthName, t } from './i18n.ts'
 import { useWide, useWidth } from './MemoryItem.tsx'
-import { type Dot, type Place, type Strip as StripCounts, chooseScope, movedTo, open, seek, setLevel, showLevel, useKept, usePeople, usePlace, useStrip } from './memory.ts'
+import { type Dot, type Place, type Strip as StripCounts, chooseScope, movedTo, open, seek, setLevel, showLevel, useKept, usePeople, usePlace, useSources, useStrip } from './memory.ts'
 import { KEPT, badLevel, useLevel, useScope } from './route.ts'
 
 export type Direction = 'older' | 'newer'
@@ -50,7 +50,7 @@ type Peek = { dot: Dot; left: number; width: number }
 // and the stretch is all years, a year or a month (the level, in the address). A press or a drag on
 // the track opens the memory nearest that date; with 80 memories or fewer on show each also has a dot. Older, newer and the count are drawn whether or not the counts
 // have come: a phone has no other way to step.
-export function Strip({ shown, busy, before, after, onStep, track, playing, onPlay }: { shown: string; busy: boolean; before: string | null; after: string | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; playing: boolean; onPlay: () => void }) {
+export function Strip({ shown, busy, before, after, onStep, track, playing, onPlay, asking, onAsk }: { shown: string; busy: boolean; before: string | null; after: string | null; onStep: (direction: Direction) => void; track: RefObject<HTMLDivElement | null>; playing: boolean; onPlay: () => void; asking: boolean; onAsk: () => void }) {
   const wide = useWide()
   const level = useLevel()
   const scope = useScope()
@@ -130,10 +130,17 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
   )
   const crumbs = level && <Crumbs level={level} onPick={pick} />
   const whose = <Scope scope={scope} shown={shown} onNothing={() => { setNotice(`${t.nothingKeptTitle}. ${t.keepHow}`); setNothing(true) }} />
+  // Ask Ezeli: at the left of the top row, or of the scope row on a narrow screen.
+  const ask = (
+    <button className="ts-ask" aria-haspopup="dialog" aria-expanded={asking} onClick={onAsk}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c.5 4.200 3.800 7.500 8 8-4.200.500-7.500 3.800-8 8-.5-4.200-3.800-7.500-8-8 4.200-.500 7.500-3.800 8-8z" /></svg>
+      {t.askEzeli}
+    </button>
+  )
   return (
     <section className="ts" aria-label={t.timeline}>
-      {!wide && whose}
-      <div className="ts-top">{wide ? <>{whose}{crumbs}{play}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
+      {!wide && <div className="ts-lead">{ask}{whose}</div>}
+      <div className="ts-top">{wide ? <>{ask}{whose}{crumbs}{play}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
       {!wide && crumbs}
       {on && <Track strip={on.strip} level={on.level} stale={!fresh} onPick={pick} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
       {nothing && <p className="ts-nothing" aria-hidden="true">{t.nothingKeptTitle}. {t.keepHow}</p>}
@@ -224,6 +231,8 @@ function Track({ strip, level, stale, onPick, shown, place, onStep, track, dragg
     return () => removeEventListener('keydown', escape)
   }, [level])
   const link = peek?.dot.photo ? strip.links?.get(peek.dot.photo) : undefined
+  // The memories the answer on show used: a ring at each date, below the bars (kept marks are above them).
+  const sources = useSources().filter((at) => time(at) >= from && time(at) < time(strip.to))
 
   return (
     <>
@@ -233,6 +242,7 @@ function Track({ strip, level, stale, onPick, shown, place, onStep, track, dragg
         </div>
         {/* The friend's kept memories of a stretch with no dots: a small mark above the bars at each date. */}
         {!stale && strip.marks?.map((at, i) => <i key={i} className="ts-kept" data-mark style={{ left: `${along(at) * 100}%` }} />)}
+        {!stale && sources.map((at, i) => <i key={i} className="ts-src" data-source style={{ left: `${along(at) * 100}%` }} />)}
         <div
           ref={track} className="ts-track" role="slider" tabIndex={0} aria-label={t.timeline} aria-valuemin={1} aria-valuemax={strip.total}
           aria-valuenow={place?.position} aria-valuetext={place ? dateOf(place.at) : undefined} onKeyDown={keys}

@@ -6,6 +6,7 @@
 - **Person**: a member of the friend group, known by the name they send under in the chats.
 - **Scope**: whose memories the timeline shows: everyone, one person (the memories they sent a photo or a message in), or the friend's own kept memories (Kept). Chosen with the scope buttons; kept in the address as `?of=<person id>`, or `?of=_kept` for Kept.
 - **Keep**: a friend's private mark on a memory, made with the Keep button on the stage. Not a like: nobody else sees it and nothing counts it for anyone else. The memories a friend has kept are the Kept scope.
+- **Ask Ezeli**: the popup at the bottom left that holds the archive assistant ("Ask the archive", which answers a question and links to the memories it used) and What if (a made-up story about the photo on show). Nothing asked in it is stored.
 - **Chat**: one WhatsApp group or Discord channel whose history is loaded into the app.
 - **Export**: the files an owner gets out of a chat app for one chat: the messages and the media sent in it.
 - **Import**: loading a WhatsApp or Discord export into the app. Done only by the owners, never by friends.

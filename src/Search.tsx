@@ -1,6 +1,5 @@
 import { ListFailure, PageStatus } from './Retry.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import ArchiveAI from './ArchiveAI.tsx'
 import { language, t } from './i18n.ts'
 import { ChunkView, groupRows } from './Memories.tsx'
 import { ListName, SearchQuery, useNear } from './MemoryItem.tsx'
@@ -167,7 +166,6 @@ export function Search({ onSessionLost }: { onSessionLost: () => void }) {
         {state.status === 'idle' && <p>{t.searchHint}</p>}
         {state.status === 'searching' && <p role="status">{t.searching}</p>}
         {ready?.cut && <p>{t.searchCut}</p>}
-        <ArchiveAI onSessionLost={onSessionLost} />
       </div>
 
       {state.status === 'failed' && <ListFailure retry={() => void run(text, true)} />}

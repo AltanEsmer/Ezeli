@@ -205,8 +205,11 @@ test.describe('on a PC', () => {
     // Side by side: the photo ends where the column begins.
     expect(photo.x + photo.width).toBeLessThanOrEqual(column.x)
     const beforeScroll = (await squares(page).first().boundingBox())!
-    await page.getByText('What if?', { exact: true }).click()
-    await expect(page.getByLabel('What if? (optional)')).toBeVisible()
+    await page.getByRole('button', { name: 'What if?' }).click()
+    await expect(page.getByRole('dialog', { name: 'Ask Ezeli' }).getByLabel('What if? (optional)')).toBeVisible()
+    // The stage moves aside for the popup (ticket 124) and comes back when it closes, where it was.
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Ask Ezeli' })).toBeHidden()
     expect((await squares(page).first().boundingBox())!.y).toBe(beforeScroll.y)
 
     const scrolls = page.locator('.talk')
