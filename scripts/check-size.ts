@@ -3,9 +3,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-// 5,000 on the one-screen integration branch only, while old and new parts sit side by side
-// (owner decision on issue 116). Ticket 129 sets it back to 4,200 before the branch reaches main.
-const LIMIT = 5000
+// 4,600 since the one-screen interface (issue 116): it came to 4,574 lines with nothing unused left,
+// and the owner raised the cap from 4,200 rather than drop a feature (decision recorded on issue 129).
+const LIMIT = 4600
 
 function lines(dir: string): number {
   let total = 0
