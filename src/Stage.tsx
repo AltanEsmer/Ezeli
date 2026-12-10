@@ -36,23 +36,28 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   // It is open wherever its entry is: after Forward, and when the stage comes back to it from another page.
   const [ask, setAsk] = useState<Part | null>(() => (history.state?.layer === 'ask' ? 'archive' : null))
   const [photo, setPhoto] = useState<Shown | null>(null)
-  // The stage moves on under the popup: when its entry is left, the one before it takes the memory now on show.
+  // The stage moves on under a popup that leaves it in reach (Ask Ezeli, Add memory): when the popup's entry is left,
+  // the one before it takes the memory now on show.
   const asked = useRef<{ depth: number; at: string } | null>(null)
-  if (history.state?.layer === 'ask') asked.current = { depth: history.state.depth, at: location.pathname + location.search }
+  if (history.state?.layer === 'ask' || history.state?.layer === 'add') asked.current = { depth: history.state.depth, at: location.pathname + location.search }
   useEffect(() => {
     const moved = () => {
       if (history.state?.layer === 'ask') return setAsk((now) => now ?? 'archive')
+      setAsk(null)
+      if (history.state?.layer === 'add') return
       const was = asked.current
       asked.current = null
-      setAsk(null)
       if (was && (history.state?.depth ?? 0) === was.depth - 1 && location.pathname + location.search !== was.at) navigate(was.at, { replace: true, keep: true })
     }
     addEventListener('popstate', moved)
     return () => removeEventListener('popstate', moved)
   }, [])
+  // Over Add memory the popup leaves that one first.
   const showAsk = (part: Part) => {
-    if (history.state?.layer !== 'ask') pushLayer('ask')
-    setAsk(part)
+    const push = () => { if (history.state?.layer !== 'ask') pushLayer('ask'); setAsk(part) }
+    if (history.state?.layer !== 'add') return push()
+    addEventListener('popstate', push, { once: true })
+    history.back()
   }
   const hideAsk = () => (history.state?.layer === 'ask' ? history.back() : setAsk(null))
   // A source opens in the scope Everyone: the popup's entry is left, the memory opens in the one before it (so

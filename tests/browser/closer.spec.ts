@@ -5,7 +5,7 @@
 // the slider (see support.ts). Tests run one after another: one of them hides a memory.
 import { createClient } from '@supabase/supabase-js'
 import { type Browser, type BrowserContextOptions, type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, labelButton, older, newer, openWide, ownerCommand, preview, publishableKey, scopeBar, secretKey, stageDate, strip, track } from './support.ts'
+import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, labelButton, leaveStage, newer, older, openWide, ownerCommand, preview, publishableKey, scopeBar, secretKey, stageDate, strip, track } from './support.ts'
 
 const owner = createClient(apiUrl, secretKey, { auth: { persistSession: false } })
 // The place the setup wrote on the memory of 14 March 2043, 10:00.
@@ -243,8 +243,7 @@ for (const [where, open] of [
 test.describe('the address', () => {
   test('carries the level, keeps it on a reload and on coming back, drops what is not a level, and Back from the stage leaves it', async ({ page }) => {
     await page.goto(addPerson(fruit('Karpuz')))
-    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-    await expect(page).toHaveURL(/\/import$/)
+    await leaveStage(page)
     await page.getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
     const entries = await page.evaluate(() => history.length)
@@ -264,15 +263,14 @@ test.describe('the address', () => {
     await expect(bars(page)).toHaveCount(31)
 
     // Leaving the stage and coming Back keeps the level.
-    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-    await expect(page).toHaveURL(/\/import$/)
+    await leaveStage(page)
     await page.goBack()
     await expect(stageDate(page)).toHaveText(dateOf(MARCH_FIRST))
     await expect.poll(() => levelOf(page)).toBe('2043-03')
     await expect(bars(page)).toHaveCount(31)
     // The entry of the stage was replaced, so Back from it leaves for the page before.
     await page.goBack()
-    await expect(page).toHaveURL(/\/import$/)
+    await expect(page).toHaveURL(/\/who-said-it$/)
   })
 
   test('drops a value that is not a year or a month, or does not hold the memory, without an error', async ({ page }) => {
@@ -363,11 +361,10 @@ test.describe('presses that overlap', () => {
     await slow(page, /\/rpc\/timeline_page/, 500)
     await year.click()
     await expect.poll(() => url(page).pathname).toBe('/timeline/2001-07')
-    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-    await expect(page).toHaveURL(/\/import$/)
+    await leaveStage(page)
     await page.waitForTimeout(900)
-    expect(url(page).pathname).toBe('/import')
-    await expect(page).toHaveURL(/\/import$/)
+    expect(url(page).pathname).toBe('/who-said-it')
+    await expect(page).toHaveURL(/\/who-said-it$/)
   })
 })
 

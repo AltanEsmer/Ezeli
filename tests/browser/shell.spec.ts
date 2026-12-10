@@ -1,7 +1,7 @@
 // The look's ground: the header, the menu, the small pages, language marks, motion, and the two sizes.
 // Phone size is the default of the setup; a wide window comes from openWide (support.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, older, openWide, stageDate } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, leaveStage, older, openWide, stageDate } from './support.ts'
 
 const bar = (page: Page) => page.getByRole('navigation', { name: /^(Pages|Sayfalar)$/ })
 const path = (page: Page) => page.evaluate(() => location.pathname)
@@ -13,31 +13,30 @@ async function signedIn(page: Page, name = fruit('Karpuz'), options: { owner?: b
 }
 
 test.describe('on a phone', () => {
-  test('the header is 64 px high with a line under it, and holds Ezeli, the import link and the menu button', async ({ page }) => {
+  test('the header is 64 px high with a line under it, and holds Ezeli, the jump button and the menu button', async ({ page }) => {
     await signedIn(page)
 
     const header = page.getByRole('banner')
     const box = (await header.boundingBox())!
     expect(box.height).toBe(64)
     expect(await header.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
-    for (const name of ['Ezeli', 'Import photos']) await expect(bar(page).getByRole('link', { name })).toBeVisible()
+    await expect(bar(page).getByRole('link', { name: 'Ezeli' })).toBeVisible()
+    // Add memory is a button of the strip, not a link of the header.
+    await expect(bar(page).getByRole('link', { name: /Import photos|Add memory/ })).toHaveCount(0)
     await expect(bar(page).getByRole('button', { name: 'Jump to…' })).toBeVisible()
     await expect(bar(page).getByRole('button', { name: /^Menu/ })).toBeVisible()
     // People is not a page any more: it is the scope buttons on the stage.
     for (const name of ['People', 'Memories']) await expect(bar(page).getByRole('link', { name })).toHaveCount(0)
 
-    await bar(page).getByRole('link', { name: 'Import photos' }).click()
-    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveAttribute('aria-current', 'page')
+    await leaveStage(page)
     await bar(page).getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
     expect(await path(page)).toBe('/')
   })
 
-  test('the header leads to the import page and marks the place; the jump box and Places are not pages', async ({ page }) => {
+  test('the header has no Import photos page; the jump box, Places and Add memory are not pages', async ({ page }) => {
     await signedIn(page)
-    await bar(page).getByRole('link', { name: 'Import photos' }).click()
-    expect(await path(page)).toBe('/import')
-    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveAttribute('aria-current', 'page')
+    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveCount(0)
     // The globe is not a page any more: it is Places, over the stage.
     await expect(bar(page).getByRole('link', { name: 'Globe' })).toHaveCount(0)
   })
@@ -136,8 +135,7 @@ test.describe('on a phone', () => {
         ;(window as unknown as { seen: number[] }).seen = seen
         document.addEventListener('animationstart', (event) => seen.push(parseFloat(getComputedStyle(event.target as Element).animationDuration) * 1000), true)
       })
-      await bar(page).getByRole('link', { name: 'Import photos' }).click()
-      await expect(page).toHaveURL(/\/import$/)
+      await leaveStage(page)
       await page.waitForTimeout(400)
       const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen)
       await context.close()
@@ -171,7 +169,7 @@ test.describe('on a phone', () => {
       await page.goto(link)
       await expect(stageDate(page)).toBeVisible()
       // The page behind the stage, and a panel on it (the conversation).
-      backgrounds.push(await page.evaluate(() => getComputedStyle(document.querySelector('main:not([hidden])')!.parentElement!).backgroundColor))
+      backgrounds.push(await page.evaluate(() => getComputedStyle(document.querySelector('main')!.parentElement!).backgroundColor))
       backgrounds.push(await page.getByRole('region', { name: 'Conversation' }).evaluate((element) => getComputedStyle(element).backgroundColor))
       await context.close()
     }
@@ -181,16 +179,15 @@ test.describe('on a phone', () => {
 })
 
 test.describe('in a wide window', () => {
-  test('the header is 72 px high with a line under it, leads to the other pages, and marks the current place', async ({ browser }) => {
+  test('the header is 72 px high with a line under it, and Ezeli leads back to the stage', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toBeVisible()
 
     const box = (await page.getByRole('banner').boundingBox())!
     expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 1440, 72])
     expect(await page.getByRole('banner').evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
-    await bar(page).getByRole('link', { name: 'Import photos' }).click()
-    expect(await path(page)).toBe('/import')
-    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveAttribute('aria-current', 'page')
+    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveCount(0)
+    await leaveStage(page)
     await bar(page).getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
     expect(await path(page)).toBe('/')
@@ -230,7 +227,7 @@ test.describe('in a wide window', () => {
     await expect(bar(page).getByRole('link', { name: 'Kişiler' })).toHaveCount(0)
     await expect(bar(page).getByRole('button', { name: 'Şuraya git…' })).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Küre' })).toHaveCount(0)
-    await expect(bar(page).getByRole('link', { name: 'Fotoğraf aktar' })).toBeVisible()
+    await expect(bar(page).getByRole('link', { name: 'Fotoğraf aktar' })).toHaveCount(0)
     await context.close()
   })
 

@@ -3,6 +3,7 @@ import { fadeMs } from './fade.ts'
 import { type Language, formatCount, formatMonth, getLanguage, language, setLanguage, subscribeLanguage, t } from './i18n.ts'
 import { usePerson, useStrip } from './memory.ts'
 import { useWide } from './photos.tsx'
+import { AddMemory } from './AddMemory.tsx'
 import { Jump } from './Jump.tsx'
 import { Places } from './Places.tsx'
 import { KEPT, follow, rootPath, showLayer, useLayer, useScope } from './route.ts'
@@ -10,15 +11,13 @@ import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
 // The shell of a signed-in person: the header (the name Ezeli, which opens the newest memory of the
-// scope, the jump box button, links to the pages not yet moved onto the stage, and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
+// scope, the jump box button and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
 export function Shell(props: {
   person: Person
   onSignOut: () => void
   onSessionLost: () => void
-  place?: 'photo-import'
   screen: string
   stage: boolean
-  photoImport: React.ReactNode
   children: React.ReactNode
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -56,9 +55,6 @@ export function Shell(props: {
             <span>{t.jump}</span>
             <kbd aria-hidden="true">/</kbd>
           </button>
-          <a href="/import" aria-label={t.importPhotos} aria-current={props.place === 'photo-import' ? 'page' : undefined} onClick={follow('/import')}>
-            <span className="import-full">{t.importPhotos}</span><span className="import-short">{t.importShort}</span>
-          </a>
           <button className="menu" aria-label={`${t.menu}: ${person.display_name}`} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
             <span className="word">{t.menu}</span>
             <span className="name" lang="tr">
@@ -67,15 +63,11 @@ export function Shell(props: {
           </button>
         </nav>
       </header>
-      {/* Keep selected files and form values when a friend opens a saved memory. */}
-      <main hidden={props.place !== 'photo-import'} className="content fade-in">
-        {props.photoImport}
+      <main key={props.screen} className="content fade-in">
+        {props.children}
       </main>
-      {props.place !== 'photo-import' && (
-        <main key={props.screen} className="content fade-in">
-          {props.children}
-        </main>
-      )}
+      {/* Add memory is always here, so the files chosen and the text typed stay while it is closed. */}
+      <AddMemory person={person} stage={stage} onSessionLost={props.onSessionLost} />
       {jump && <Jump stage={stage} onSessionLost={props.onSessionLost} />}
       {layer === 'places' && <Places onSessionLost={props.onSessionLost} />}
       {menuOpen && <Menu person={person} onClose={closeMenu} onSignOut={props.onSignOut} />}

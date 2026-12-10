@@ -13,7 +13,6 @@ import './styles/timeline.css'
 import './styles/stage.css'
 import './styles/strip.css'
 import './styles/comments.css'
-import './styles/photo-import.css'
 import './styles/quote-game.css'
 
 createRoot(document.getElementById('root')!).render(<App />)

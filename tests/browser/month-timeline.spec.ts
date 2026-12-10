@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { makeSmallExport } from './large.ts'
-import { addPerson, crumbs, dots, fruit, older, ownerCommand, stageDate } from './support.ts'
+import { addPerson, crumbs, dots, fruit, leaveStage, older, ownerCommand, stageDate } from './support.ts'
 
 // The second test reads the archive the first one adds to, so they run in order.
 test.describe.configure({ mode: 'serial' })
@@ -48,8 +48,7 @@ test('the old address of a month opens the stage on that month, with its memorie
   // The last memory of the month, by its dot; leaving the stage and coming Back, and a reload, keep it.
   await dots(page).last().click()
   await expect(stageDate(page)).toHaveText('Thursday, December 31, 2020')
-  await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-  await expect(page).toHaveURL(/\/import$/)
+  await leaveStage(page)
   await page.goBack()
   await expect(stageDate(page)).toHaveText('Thursday, December 31, 2020')
   await expect(page).toHaveURL(/\?in=2020-12$/)

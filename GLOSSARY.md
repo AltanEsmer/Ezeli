@@ -11,6 +11,7 @@
 - **Places**: the full globe with every located photo, opened as an overlay over the stage (a sheet on a narrow window) by the **small globe** beside the date, which turns to where the photo on show was taken. It replaces the Globe page; choosing a photo opens its memory on the stage with that photo on show.
 - **Chat**: one WhatsApp group or Discord channel whose history is loaded into the app.
 - **Export**: the files an owner gets out of a chat app for one chat: the messages and the media sent in it.
+- **Add memory**: the popup at the bottom right of the strip where a friend adds photos of their own: each saved photo becomes one memory, and the stage goes to it. It is not an import in the sense below.
 - **Import**: loading a WhatsApp or Discord export into the app. Done only by the owners, never by friends.
 - **Comment**: a note a person adds to a memory inside the app.
 - **Stage**: the screen that shows one memory large: its photos, the conversation around them and its comments. The app opens on the stage, at the newest memory.

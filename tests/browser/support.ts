@@ -70,6 +70,16 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
+// A page that is not the stage (the Who said it? page, which has no link in the app): reached in the app as a link
+// would, one history entry on, so that Back from it returns to the stage and one Back from the stage leaves for it.
+export async function leaveStage(page: Page) {
+  await page.evaluate(() => {
+    history.pushState({ depth: (history.state?.depth ?? 0) + 1 }, '', '/who-said-it')
+    window.dispatchEvent(new Event('ezeli:route'))
+  })
+  await expect(page).toHaveURL(/\/who-said-it$/)
+}
+
 // The stage, found as a friend finds it: the date is its heading, and older and newer are buttons.
 export const stageDate = (page: Page) => page.getByRole('heading', { level: 1 })
 // The photo on show: the first button of the figure is the photo itself, the small ones follow it.

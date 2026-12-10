@@ -2,7 +2,7 @@ import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent, ty
 import { formatCount, formatDate, formatMonth, language, monthName, t } from './i18n.ts'
 import { useWide, useWidth } from './photos.tsx'
 import { type Dot, type Place, type Strip as StripCounts, chooseScope, movedTo, open, seek, setLevel, showLevel, useKept, usePeople, usePlace, useSources, useStrip } from './memory.ts'
-import { KEPT, badLevel, useLevel, useScope } from './route.ts'
+import { KEPT, badLevel, showLayer, useLayer, useLevel, useScope } from './route.ts'
 
 export type Direction = 'older' | 'newer'
 
@@ -137,10 +137,17 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
       {t.askEzeli}
     </button>
   )
+  // Add memory: at the right of the top row, or of the scope row on a narrow screen.
+  const add = (
+    <button className="ts-add" aria-haspopup="dialog" aria-expanded={useLayer() === 'add'} aria-label={t.addMemory} onClick={() => (history.state?.layer === 'add' ? history.back() : showLayer('add'))}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M8 2.500v11M2.500 8h11" /></svg>
+      <span>{t.addMemory}</span>
+    </button>
+  )
   return (
     <section className="ts" aria-label={t.timeline}>
-      {!wide && <div className="ts-lead">{ask}{whose}</div>}
-      <div className="ts-top">{wide ? <>{ask}{whose}{crumbs}{play}{counted}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
+      {!wide && <div className="ts-lead">{ask}{whose}{add}</div>}
+      <div className="ts-top">{wide ? <>{ask}{whose}{crumbs}{play}{counted}{add}</> : <Steps before={before} after={after} onStep={onStep}>{play}{counted}</Steps>}</div>
       {!wide && crumbs}
       {on && <Track strip={on.strip} level={on.level} stale={!fresh} onPick={pick} shown={shown} place={place} onStep={onStep} track={track} dragging={dragging} setDragging={setDragging} />}
       {nothing && <p className="ts-nothing" aria-hidden="true">{t.nothingKeptTitle}. {t.keepHow}</p>}

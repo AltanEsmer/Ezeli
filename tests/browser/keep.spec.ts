@@ -6,7 +6,7 @@
 // dots are decoration and are found by `data-mark` (see support.ts). The address is always polled.
 import { createClient } from '@supabase/supabase-js'
 import { type Browser, type BrowserContext, type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, appUrl, barTotal, dots, expectNoSidewaysScroll, fruit, keepButton, keepRow, keptDots, labelButton, marks, newer, older, position, scopeBar, scopeButton, scopeOf, secretKey, stageDate, strip, track } from './support.ts'
+import { addPerson, apiUrl, appUrl, barTotal, dots, expectNoSidewaysScroll, fruit, keepButton, keepRow, keptDots, labelButton, leaveStage, marks, newer, older, position, scopeBar, scopeButton, scopeOf, secretKey, stageDate, strip, track } from './support.ts'
 
 const owner = createClient(apiUrl, secretKey, { auth: { persistSession: false } })
 const dateOf = (local: string, lang = 'en-US') => new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${local}Z`))
@@ -224,8 +224,7 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
       await chosen(page, 'Kept')
       await expect(position(page, '2 of 4')).toBeVisible()
       // Another place, then Back: the scope is still there.
-      await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-      await expect(page).toHaveURL(/\/import$/)
+      await leaveStage(page)
       await page.goBack()
       await expect(stageDate(page)).toHaveText(dateOf(year(2014)))
       await chosen(page, 'Kept')
