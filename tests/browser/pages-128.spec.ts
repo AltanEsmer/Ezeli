@@ -1,6 +1,6 @@
 // Ticket 128: Who said it? and the small pages (private, bad link, failed, missing memory, loading) and the menu
 // in the Graphite look, both themes, phone and desktop; and the way from a result of the game to the stage and back.
-import { type Browser, type BrowserContext, type Page, expect, test } from '@playwright/test'
+import { type Browser, type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test'
 import { author, configureRound, options } from './quote-round.ts'
 import { addPerson, appUrl, expectNoSidewaysScroll, fruit, stageDate } from './support.ts'
 
@@ -40,7 +40,7 @@ async function graphite(page: Page) {
     }
     const colours = ['--bg', '--s1', '--s2', '--s3', '--s4', '--text', '--mut', '--soft', '--accent', '--mark'].map(read)
     const font = getComputedStyle(document.documentElement).getPropertyValue('--font').trim()
-    const old = ['--surface', '--ink', '--muted', '--line', '--tint', '--stage', '--ui', '--graphite-bg'].filter((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() !== '')
+    const old = ['--surface', '--ink', '--muted', '--line', '--tint', '--stage', '--ui', '--graphite-bg', '--serif'].filter((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() !== '')
     probe.remove()
     return { colours, font, old }
   })
@@ -66,6 +66,25 @@ async function expectGraphite(page: Page, what: string, inside = 'body') {
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), what).toBe(colours[0])
 }
 
+// One part's colour or background is exactly the named token, not just any Graphite colour.
+async function expectToken(target: Locator, property: 'color' | 'backgroundColor', token: string) {
+  const [seen, wanted] = await target.first().evaluate((element, [property, token]) => {
+    const probe = document.createElement('i')
+    document.body.append(probe)
+    probe.style.color = `var(${token})`
+    const wanted = getComputedStyle(probe).color
+    probe.remove()
+    return [getComputedStyle(element)[property as 'color'], wanted]
+  }, [property, token] as const)
+  expect(seen, `${property} is ${token}`).toBe(wanted)
+}
+// The card of a small page: a panel with the heading in the text colour and the sentence under it muted.
+async function expectCard(page: Page) {
+  await expectToken(page.locator('.notice > div'), 'backgroundColor', '--s2')
+  await expectToken(page.getByRole('heading', { level: 1 }), 'color', '--text')
+  await expectToken(page.locator('.notice h1 + p'), 'color', '--mut')
+}
+
 const phone = (width: number) => width < 900
 
 // A button or a link a finger presses is at least 44 px high on a phone.
@@ -89,9 +108,14 @@ for (const [where, width, height] of sizes) {
       await page.goto(round.link)
       await expect(page.getByRole('blockquote')).toHaveText(quotes[0]!)
       await sees('game question')
+      await expectToken(page.getByRole('blockquote'), 'backgroundColor', '--s2')
+      await expectToken(page.getByRole('button', { name: 'Karpuz', exact: true }), 'backgroundColor', '--s3')
+      await expectToken(page.getByRole('button', { name: 'Karpuz', exact: true }), 'color', '--text')
       await page.getByRole('button', { name: 'Karpuz', exact: true }).click()
       await expect(page.getByRole('status')).toHaveText('Limon wrote this. You guessed Karpuz.')
       await sees('game reveal')
+      await expectToken(page.getByRole('status'), 'color', '--text')
+      await expectToken(page.getByRole('link', { name: 'Open memory' }), 'backgroundColor', '--s3')
       for (const quote of quotes) {
         await expect(page.getByRole('blockquote')).toHaveText(quote)
         if (quote !== quotes[0]) await page.getByRole('button', { name: author, exact: true }).click()
@@ -109,11 +133,13 @@ for (const [where, width, height] of sizes) {
       await page.goto('/m/no-such-memory')
       await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
       await sees('missing memory')
+      await expectCard(page)
       await page.goto('/')
       await expect(stageDate(page)).toBeVisible()
       await page.getByRole('button', { name: /^Menu/ }).click()
       await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()
       await sees('menu')
+      await expectToken(page.getByRole('dialog', { name: 'Menu' }), 'backgroundColor', '--s1')
       await page.keyboard.press('Escape')
 
       // The loading state: the answer about the person is held back.
@@ -128,13 +154,16 @@ for (const [where, width, height] of sizes) {
       await visitor.page.goto('/')
       await expect(visitor.page.getByRole('heading', { name: 'Ezeli is private' })).toBeVisible()
       await expectGraphite(visitor.page, `${where} ${scheme} private`)
+      await expectCard(visitor.page)
       await visitor.page.goto(`/#k=${'0'.repeat(16)}.${'0'.repeat(64)}`)
       await expect(visitor.page.getByRole('heading', { name: 'This link does not work' })).toBeVisible()
       await expectGraphite(visitor.page, `${where} ${scheme} bad link`)
+      await expectCard(visitor.page)
       await visitor.page.route('**/auth/v1/token*', (route) => route.abort('connectionfailed'))
       await visitor.page.goto(`/#k=${'1'.repeat(16)}.${'1'.repeat(64)}`)
       await expect(visitor.page.getByRole('heading', { name: 'Could not load' })).toBeVisible()
       await expectGraphite(visitor.page, `${where} ${scheme} failed`)
+      await expectCard(visitor.page)
       if (phone(width)) await expectTargets(visitor.page, `${where} failed`)
       await visitor.context.close()
     })
