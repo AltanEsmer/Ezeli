@@ -1,6 +1,6 @@
 # Design
 
-The Quiet Gallery look: neutral surfaces, the photos as the only colour, one terracotta accent. Dark is the first theme and light gets equal care. The theme follows the device; there is no switch. Source: spec issue 50. Each screen ticket added its screen to this file; ticket 58 checked the whole.
+The Graphite look of the one-screen interface (spec 116): Graphite surfaces, Inter, one terracotta accent, the photos as the only strong colour. Dark is the first theme and light gets equal care. The theme follows the device; there is no switch. Each screen ticket added its screen to this file.
 
 ## Where the styles live
 
@@ -9,13 +9,13 @@ All in `src/styles/`. The shell and timeline styles load in order from `src/main
 | File | Holds | Who edits it |
 |---|---|---|
 | `tokens.css` | the tokens below, the base (reset, body, focus, `.btn`, the fade) | anyone adding a token |
-| `shell.css` | the header, the menu, the small pages | the shell only |
+| `shell.css` | the header, the menu, the small pages (`.notice`) | the shell only |
 | `timeline.css` | the note of an empty or failed stage | the stage |
 | `stage.css` | the stage, the steps and the full-screen photo (ticket 118) | the stage |
 | `comments.css` | the comments under a memory (ticket 55) | the comments |
 | `jump.css` | the jump box (ticket 125) | the jump box |
 | `places.css` | the small globe, Places, the map and the photo choices (tickets 73, 74 and 126) | Places |
-| `quote-game.css` | the quoted line and result links (tickets 88–90) | Who said it? |
+| `quote-game.css` | the game page (tickets 88–90 and 128) | Who said it? |
 
 A rebuilt screen gets its own file (for example `timeline.css`), imported in `main.tsx`, named for the screen and using only tokens. Class names of a screen are its own; shared names are only those in `tokens.css` and `shell.css` (`.btn`, `.top`, `.sheet`, `.notice`, `.fade-in`).
 
@@ -23,35 +23,34 @@ A rebuilt screen gets its own file (for example `timeline.css`), imported in `ma
 
 | Token | Dark | Light | Use |
 |---|---|---|---|
-| `--bg` | `#0E0F11` | `#FAFAF8` | page background |
-| `--surface` | `#17181B` | `#FFFFFF` | blocks, the menu |
-| `--ink` | `#ECECEA` | `#16181B` | text |
-| `--muted` | `#9A9EA6` | `#636870` | secondary text |
-| `--line` | `#26282C` | `#E6E6E1` | 1 px lines |
+| `--bg` | `#08090A` | `#F7F8F8` | the page, the header, the strip |
+| `--s1` | `#101113` | `#FFFFFF` | popups, the menu |
+| `--s2` | `#16171A` | `#EEEFF1` | panels, the small pages' card, arrows |
+| `--s3` | `#1C1D21` | `#E5E6E9` | fields, choices, hover |
+| `--s4` | `#24262B` | `#D5D7DC` | lines, bars, pressed (not for text) |
+| `--text` | `#F7F8F8` | `#0E0F11` | text |
+| `--soft` | `#D0D3D8` | `#3A3E45` | icons, quiet text |
+| `--mut` | `#8A8F98` | `#5F646C` | secondary text |
 | `--accent` | `#E0734F` | `#A83E1C` | accent for text |
 | `--mark` | `#E0734F` | `#C8502D` | accent for rules and marks |
-| `--tint` | `--mark` 12% into `--surface` | `--mark` 8% into `--bg` | the block behind a comment |
-| `--stage` | `#08090A` | `#F0F0EC` | the stage behind a large photo |
 
-Text keeps 4.5 to 1 or more against what it sits on, in both themes (the PR of ticket 58 holds the table of every pair; the lowest is muted on the tint in light at 4.84 and accent on the tint in dark at 4.87). Disabled controls are the one exception. No shadows, no tilt, no texture. Photos are the only strong colour.
+Text keeps 4.5 to 1 or more against what it sits on, in both themes. No tilt, no texture. Photos are the only strong colour. The old set (`--surface`, `--ink`, `--muted`, `--line`, `--tint`, `--stage`, `--graphite-bg`) is gone; a highlighted word (`mark`) is in the text colour on the mark colour at 24% over what is behind it, which is 10 to 1 or more on every surface, a hovered or chosen row included.
 
 ## Type
 
-Inter Tight (400, 600) for the interface, `--ui`. Newsreader (400, 400 italic) for the line of conversation on the timeline and for comments, `--serif`. Both are packaged by Fontsource (`@fontsource/inter-tight`, `@fontsource/newsreader`), the full files with their `unicode-range` so the Turkish letters come from the latin-ext part; nothing is fetched from another site. Names and chat text carry `lang="tr"`; the page carries `lang` of the labels.
+Inter (400, 500, 600), `--font`, packaged by Fontsource (`@fontsource/inter`) with its `unicode-range` so the Turkish letters come from the latin-ext part; nothing is fetched from another site. It is the only typeface: Inter Tight and Newsreader are gone, the last of them from the line of a result in the jump box. Names and chat text carry `lang="tr"`; the page carries `lang` of the labels.
 
 | Token | Size | Use |
 |---|---|---|
 | `--text-sm` | 13px | small print, hints, counts |
 | `--text-md` | 15px | body, bar |
-| `--text-lg` | 18px | the name Ezeli, lead lines |
-| `--text-xl` | 24px | names in the menu, section headings |
-| `--text-xxl` | 32px | the heading of a small page, screen titles |
-
-Weights are 400 and 600 only.
+| `--text-lg` | 18px | the name Ezeli, lead lines, the quoted line of the game |
+| `--text-xl` | 24px | names in the menu, section headings, the game's title |
+| `--text-xxl` | 32px | the heading of a small page |
 
 ## Spacing and shape
 
-Steps: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16 (the page gutter on a phone), `--space-5` 24, `--space-6` 40, `--space-7` 64. Photos sit in blocks with `--gap` 2px between them and `--radius` 6px corners. A target is at least 44 px high.
+Steps: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16 (the page gutter on a phone), `--space-5` 24, `--space-6` 40, `--space-7` 64. `--radius` 6px for small marks; buttons 12px, panels 16px, popups, the menu and the small pages' card 20px. A target is at least 44 px high.
 
 ## The 900 px rule
 
@@ -64,15 +63,17 @@ One `<header class="top">` with `<nav aria-label="Pages">` and one `<main class=
 - The current place has `aria-current="page"` (accent rule under the link). On the stage no link is current.
 - A screen change is a new `<main>` that fades in (`.fade-in`, 160 ms, `--fade`). Stepping between memories keeps the same `<main>`. With the device set to less motion nothing animates.
 - Every control shows the keyboard focus: a 2px accent outline, 2px offset.
-- The stage sets `--bg: var(--graphite-bg)` through `.shell.on-stage`. The old pages keep their old tokens; the Graphite tokens (`--s1` to `--s4`, `--mut`, `--soft`, `--text`, `--graphite-bg`, `--font`, `--ease`, `--spring`) sit beside them, dark and light, following the device. Inter 400, 500 and 600 come from `@fontsource/inter`, packaged with the app. Text pairs are 4.5 to 1 or more in both themes; `--s4` is for lines and bars only.
+- Every page reads the same Graphite tokens, dark and light, following the device. Inter 400, 500 and 600 come from `@fontsource/inter`, packaged with the app. Text pairs are 4.5 to 1 or more in both themes; `--s4` is for lines and bars only.
 
 ## The menu
 
-A dialog (`role="dialog"`, `aria-modal`) card of 360px at most, over a dimmed page: 8px under the header, centred on a phone and 64px from the right side on a PC, on the Graphite surfaces (`--s1` with a `--s4` line), opened by the header's person button (accessible name `Menu: <name>`). It holds, in order: "Signed in as", the name, the owner mark for an owner, the language switch (Türkçe and English, each in its own language, `aria-pressed`), and the sign-out button. The close button is first; Tab stays inside; Escape and the dimmed page close it and the focus goes back to the button. It fades in and out (`--fade`, 160 ms); with less motion it just appears and goes. Closing it twice is one close.
+A dialog (`role="dialog"`, `aria-modal`) card of 360px at most, over a dimmed page: 8px under the header, centred on a phone and 64px from the right side on a PC, on `--s1` with a `--s4` line and 20px corners; the language buttons are on `--s3`, the chosen one with a 2px `--mark` ring, opened by the header's person button (accessible name `Menu: <name>`). It holds, in order: "Signed in as", the name, the owner mark for an owner, the language switch (Türkçe and English, each in its own language, `aria-pressed`), and the sign-out button. The close button is first; Tab stays inside; Escape and the dimmed page close it and the focus goes back to the button. It fades in and out (`--fade`, 160 ms); with less motion it just appears and goes. Closing it twice is one close.
 
-## The small pages
+## The small pages and Who said it? (ticket 128)
 
-The private page, the bad-link page and the failed page (`.notice`, a `<main>` with no bar): the name Ezeli in muted 18px, a heading (`--text-xxl`), one short paragraph in muted text (36 characters wide at most), all centred in the window, both sizes the same. One `.btn` under it where there is something to do (the failed page: Try again). No card, no decoration. A loading screen is an empty `<main aria-busy>` on the page background.
+- **The small pages** (private, bad link, failed, missing memory; `Notice.tsx`, `.notice`): one card of 480px at most, centred in the window (under the header for a missing memory), on `--s2` with a 1px `--s4` line and 20px corners, 40px by 24px inside. In it, centred: the name Ezeli (18px, `--mut`; left out under the header, which already shows it), the heading (`--text-xxl`), one short paragraph (`--mut`, 36 characters wide at most) and, where there is something to do, `.btn` buttons (the failed page: Try again). `.btn` is the one plain button: a `--text` fill with its words in `--bg`, 44px high at least, 12px corners. A loading screen is an empty `<main aria-busy>` on `--bg`. The note of an empty stage (`.tl-note`) is not a card.
+- **Who said it?** (`QuoteGame.tsx`, `quote-game.css`, classes `qg`, `qg-go`): a quiet page under the header, in a column of 560px at most, centred. The title (24px). One question at a time: the line on a `--s2` panel with a 1px `--s4` line and 16px corners (18px text, 24px at weight 500 from 900 px; line breaks kept), then the choices as full-width buttons (`.qg-go`: 56px high, `--s3`, `--s4` on hover). The reveal is one plain line (18px, `--text`) with the link "Open memory" (a `.qg-go`) and a full-width Continue (`.btn`). The score is one plain line with each question's line as a `.qg-go` link to its memory. The unavailable state is one plain line. Nothing scrolls sideways from 320px up; names and lines wrap anywhere.
+- **From a result to the stage and back:** a result opens its memory on the stage at its line (the jump of ticket 125's kind), and the stage's head shows "← Who said it?"; going back (that button or the browser's Back) returns to the game at the same point: the reveal or the score is kept in memory for the visit, so no question is asked again. A reload of the page forgets it, and the game starts at its first question.
 
 ## The stage (ticket 118)
 
@@ -88,7 +89,7 @@ The private page, the bad-link page and the failed page (`.notice`, a `<main>` w
 - Comments (`Comments.tsx`, ticket 55) are a panel after the conversation; see "Comments" below.
 - A photo fades in when it has loaded (`Pic`); one that cannot load is a plain box in its shape.
 - The full-screen view: black, whatever the theme. A header with "n / N" and a Close button, arrows on both sides, the photos in a strip that snaps (swipe), Escape and the back button close it, Tab stays inside. With less motion it just appears and goes.
-- A memory that is not there, or failed to load: a small page in the `.notice` style.
+- A memory that is not there, or failed to load: a small page (see above).
 
 ## The timeline strip (tickets 119 and 120)
 
@@ -141,11 +142,11 @@ The popup of the archive assistant and What if (PR 115's two features, which no 
 `src/Comments.tsx` with `comments.css` (classes `cm cm-*`). A comment is something written in Ezeli later, so it is set apart from the old chat. Who may add, delete (the writer, or an owner, after one "Delete this comment?" question) and what happens on a failed save or delete is unchanged. Nobody edits.
 
 - A section (region "Comments") under a 1px line, 40px below the conversation: the heading `h2` "Comments" (13px, 600, accent), then one muted line, "Written here in Ezeli, later. Not part of the old chat."
-- Each comment is an `article`: a block on `--tint` with a 2px `--mark` line on the left, 12px by 16px padding, 8px apart, square on the line side. The head is the writer's name (13px, 600, Inter Tight) and the date beside it (13px, muted); the text is Newsreader 18px, line breaks kept. The name and the text carry `lang="tr"`.
+- Each comment is an `article`: a block on `--s2` with a 2px `--mark` line on the left, 12px by 16px padding, 8px apart, square on the line side. The head is the writer's name (13px, 600) and the date beside it (13px, muted); the text is Inter 18px, line breaks kept. The name and the text carry `lang="tr"`.
 - Delete is a text button (13px, 600, accent, 44px high) under the text, for the writer and for an owner. Asking: the question, a plain `.btn` "Yes, delete" and a text button "Keep it". A failed delete shows its line in accent text.
-- Writing: a label "Add your note", one plain field (Newsreader 18px, `--surface`, 1px `--line`, 6px corners, 3 rows) and one `.btn` "Add comment" on the right, off until there is text. A new comment appears at once below the others and the field empties. A failed save shows a line in accent text under the button.
+- Writing: a label "Add your note", one plain field (the stage's field) and one `.btn` "Add comment" on the right, off until there is text. A new comment appears at once below the others and the field empties. A failed save shows a line in accent text under the button.
 - Same at both sizes: the section fills the column (the page column narrow, the 420px column wide). No tilt, no shadow, no tape.
-- Contrast: accent text on the tint is 4.87 to 1 in dark and 5.38 in light; the muted date 5.65 and 4.84.
+- Contrast: a marked word is in the text colour (see Colour); the muted date 5.65 and 4.84.
 
 ## People (ticket 56, moved onto the strip by ticket 122)
 
@@ -156,7 +157,7 @@ There is no People page and no person's page. A person is a scope button in the 
 `src/Jump.tsx` with `jump.css`; the popup code it shares with Ask Ezeli is `src/popup.ts` (`usePopup`: the focus, Tab, Escape, the focus back), and its Back step is `pushLayer('jump')` / `showLayer('jump')` in `src/route.ts`. It replaces the Search page, which is gone with `MemoryItem`, `Memories` and their styles.
 
 - **Opening.** The header button "Jump to…" ("Şuraya git…", `aria-haspopup="dialog"`, `aria-expanded`), a search sign, with the name and the key hint `/` (a `kbd`, `--s3`) from 900 px; narrow it is the sign alone (44px wide and high). Also Ctrl or Cmd with K (the same key on the open box closes it, and the browser's own never runs), and the slash when no field has the focus; never over another dialog (the menu, the full-screen photo). Over the popup of Ask Ezeli it first leaves that one. It opens over the page it is asked on (the game page too): closing it stays there, and a choice goes to the stage as a new history entry, so Back leads back to that page. The old address `/search` replaces itself with `/` and opens the box.
-- **Look.** A `dialog` named "Jump to…" on `--s1` with 20px corners, over the dimmed page (`.scrim`). Wide: 640px, centred, 24px under the header, 560px high at most. Narrow: a sheet at the top, 8px from the sides and as high as the window allows. One field (56px, 18px text, `--s3`, accent focus ring) and a close button (44px). Under it a scrolling body: the hint (muted, while the typed words wait for Enter), then groups with small capital titles (muted, 12px): Years, Months, People, Lines and comments. An option is 48px high at least, `--s3` on hover and when chosen with a 3px accent bar at its left. A line shows the writer and the date (muted, 13px) over the words (Newsreader 18px, three lines at most) with the matched words marked as everywhere (`mark`). Years and months carry their count of memories; the names carry `lang="tr"`.
+- **Look.** A `dialog` named "Jump to…" on `--s1` with 20px corners, over the dimmed page (`.scrim`). Wide: 640px, centred, 24px under the header, 560px high at most. Narrow: a sheet at the top, 8px from the sides and as high as the window allows. One field (56px, 18px text, `--s3`, accent focus ring) and a close button (44px). Under it a scrolling body: the hint (muted, while the typed words wait for Enter), then groups with small capital titles (muted, 12px): Years, Months, People, Lines and comments. An option is 48px high at least, `--s3` on hover and when chosen with a 3px accent bar at its left. A line shows the writer and the date (muted, 13px) over the words (15px, three lines at most) with the matched words marked as everywhere (`mark`). Years and months carry their count of memories; the names carry `lang="tr"`.
 - **Roles.** The field is a `combobox` (`aria-controls`, `aria-activedescendant`, `aria-autocomplete="list"`); the results are a `listbox` of `option`s in named groups. A line is a link to its memory (an `a` with `role="option"`, out of the Tab order), so a modified click is left to the browser. Up and down move through the options, Enter chooses; Enter with none chosen searches (for words of one or two letters). Escape and the close button close it.
 - **Empty:** the years and the people of the scope on show. **Typed:** the years and months whose label has each word at the start of a word (so "2022" is the year and its months, "march" the Marches), the people by name (same folding as the lines), and the lines and comments the Search page found: word starts, capital letters ignored, Turkish letters folded, searched 350 ms after the last key (Enter for words of one or two letters, signs and emoji), at most the first 8 words with a note when more were typed, 20 at a time with more as the list is scrolled to its end, "Searching", "Nothing found" with a line of advice, and "Could not load" with "Try again" (also for a next page, which keeps the results). A memory found only by a name, or by words in different lines, has no line to show; a page that adds no line stops the loading by itself (a name is in hundreds of memories) and a quiet button "Look in older memories" goes on. One live region, always there, says "Searching", then "N lines found" or "Nothing found".
 - **Choosing.** The box leaves through its Back step, then: a line opens its memory at that line in the scope Everyone, the words marked (`open` with a `jump`; a second line of the same memory is a new scene, and a change of scope that keeps the memory keeps the marks); a person sets the scope (`chooseScope`); a year or month opens the strip at that level (`showLevel`). The history entry of the stage is replaced, as by any step, so Back leaves the stage.
@@ -164,8 +165,7 @@ There is no People page and no person's page. A person is a scope button in the 
 
 ## The whole interface (ticket 58)
 
-Nothing of the first look is left: `old.css`, the two old fonts, paper, tape, tilt and handwriting are gone from the styles, the code and the dependencies; no test finds anything by class name. One browser test (`whole-interface.spec.ts`) visits the screens (the stage, a person's scope, the old search address with the jump box open), the private page and the menu at 390, 900, 1440 and 1920 px and checks none scrolls sideways; a second visits them all with the device set to less motion and checks that nothing animates. The pairs of text and surface in both themes were computed from the tokens (not a browser test) and every one is 4.5 to 1 or more.
-
+One browser test (`whole-interface.spec.ts`) visits the screens, the private page and the menu at 390, 900, 1440 and 1920 px and checks none scrolls sideways; a second visits them with the device set to less motion and checks nothing animates. `pages-128.spec.ts` reads the computed font, text colour and background of every element of the game, the small pages, the loading state and the menu in both themes and compares them with the tokens read from the page.
 
 ## Places: the small globe and the full globe (tickets 73, 74 and 126)
 

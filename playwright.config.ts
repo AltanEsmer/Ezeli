@@ -47,7 +47,9 @@ export default defineConfig({
     { name: 'quote-game', testMatch: 'quote-game.spec.ts', dependencies: ['clip-hiding'] },
     { name: 'three-quotes', testMatch: 'three-quotes.spec.ts', dependencies: ['quote-game'] },
     { name: 'quote-visibility', testMatch: 'quote-visibility.spec.ts', dependencies: ['three-quotes'] },
-    { name: 'month-timeline', testMatch: 'month-timeline.spec.ts', dependencies: ['quote-visibility'] },
+    // The game and the small pages in the Graphite look: a round of its own (a chat of January 2000), like the two above.
+    { name: 'pages-128', testMatch: 'pages-128.spec.ts', dependencies: ['quote-visibility'] },
+    { name: 'month-timeline', testMatch: 'month-timeline.spec.ts', dependencies: ['pages-128'] },
     { name: 'related-memories', testMatch: 'related-memories.spec.ts', dependencies: ['month-timeline'], fullyParallel: false },
     { name: 'memory-years', testMatch: 'memory-years.spec.ts', dependencies: ['related-memories'] },
     // Ask Ezeli: its two chats are imported once, then the spec reads them.

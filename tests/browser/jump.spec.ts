@@ -66,6 +66,14 @@ for (const [where, width, height] of sizes) {
       await expect(jumpLines(page)).toContainText('Limon')
       await expect(jumpLines(page)).toContainText(JULY14)
       await expect(jumpLines(page).locator('mark')).toHaveText(/tekneye/i)
+      // The marked word is in the text colour, which holds on a selected row too, and the line is in Inter.
+      expect(await jumpLines(page).locator('mark').evaluate((mark) => {
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = 'var(--text)'
+        const text = getComputedStyle(probe).color
+        probe.remove()
+        return [getComputedStyle(mark).color === text, getComputedStyle(mark).fontFamily.startsWith('Inter')]
+      })).toEqual([true, true])
       await expect(heard(page)).toHaveText('1 line found')
       await jumpLines(page).click()
 
