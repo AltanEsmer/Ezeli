@@ -2,7 +2,7 @@
 // Kaş Tatili and Mart Gezisi chats) plus one more chat imported here, whose memory is the newest:
 // 2 September 2023, two photos, links, a video, a voice message and a document (memory.setup.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, crumbs, dots, fruit, newer, older, openStage, ownerCommand, publishableKey, stageDate, stagePhoto, stepTo } from './support.ts'
+import { addPerson, apiUrl, crumbs, dots, fruit, leaveStage, newer, older, openStage, ownerCommand, publishableKey, stageDate, stagePhoto, stepTo } from './support.ts'
 
 const address = /\/m\/[0-9a-f]{32}$/
 const CHAT = 'Gezi Notları'
@@ -38,8 +38,7 @@ async function newestAddress(page: Page) {
 // Enters the stage from another page, so that one Back leaves it.
 async function openStageFromSearch(page: Page) {
   await openStage(page)
-  await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-  await expect(page).toHaveURL(/\/import$/)
+  await leaveStage(page)
   await page.getByRole('link', { name: 'Ezeli' }).click()
   await expect(heading(page)).toHaveText('Saturday, September 2, 2023')
 }
@@ -184,7 +183,7 @@ test.describe('a friend on a memory', () => {
 
     // Stepping replaced the entry of the stage, so Back goes to the search it was entered from.
     await page.goBack()
-    await expect(page).toHaveURL(/\/import$/)
+    await expect(page).toHaveURL(/\/who-said-it$/)
     await page.goForward()
     await expect(heading(page)).toHaveText('Saturday, July 15, 2023')
     await expect(page).toHaveURL(second)
@@ -276,7 +275,7 @@ test.describe('a friend on a memory', () => {
     await viewer.getByRole('button', { name: 'Close' }).click()
     await expect(viewer).toHaveCount(0)
     await page.goBack()
-    await expect(page).toHaveURL(/\/import$/)
+    await expect(page).toHaveURL(/\/who-said-it$/)
   })
 
   test('asks for fresh links once when a photo\'s link has run out, then shows the photo', async ({ page }) => {
@@ -402,9 +401,8 @@ test.describe('a friend on a memory', () => {
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
     await expect(heading(page)).toBeVisible()
-    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-    await expect(page).toHaveURL(/\/import$/)
-    await expect(page).toHaveURL(/\/import$/)
+    await leaveStage(page)
+    await expect(page).toHaveURL(/\/who-said-it$/)
 
     expect(ownerCommand(['person', 'relink', '--name', name]).status).toBe(0)
 

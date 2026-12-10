@@ -2,7 +2,7 @@
 // import saved (import.setup.ts): 15 July 2023 (one photo), 14 July 2023 (two photos), 5 March 2023
 // (three) and 22 January 2023 (two, from the Discord chat). Things are found by role and name.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, keepButton, newer, older, openStage, openWide, settled, stageDate, stagePhoto, stepTo } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, keepButton, leaveStage, newer, older, openStage, openWide, settled, stageDate, stagePhoto, stepTo } from './support.ts'
 
 const NEWEST = 'Saturday, July 15, 2023'
 const SECOND = 'Friday, July 14, 2023'
@@ -63,8 +63,7 @@ test.describe('on a phone', () => {
   test('older and newer step through the memories, are disabled at the ends, and Back leaves the stage', async ({ page }) => {
     await page.goto(addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toBeVisible()
-    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-    await expect(page).toHaveURL(/\/import$/)
+    await leaveStage(page)
     await page.getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toHaveText(NEWEST)
 
@@ -80,8 +79,8 @@ test.describe('on a phone', () => {
 
     // Stepping replaced the history entry, so one Back goes to where the stage was entered from.
     await page.goBack()
-    await expect(page).toHaveURL(/\/import$/)
-    expect(await path(page)).toBe('/import')
+    await expect(page).toHaveURL(/\/who-said-it$/)
+    expect(await path(page)).toBe('/who-said-it')
   })
 
   test('a press of Older while the next memory is still on its way is not lost', async ({ page }) => {
@@ -318,8 +317,8 @@ test.describe('on a PC', () => {
   test('Back leaves the stage after any number of steps, the full-screen photo is one Back step, and Ezeli goes to the newest', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toBeVisible()
-    await page.goto('/import')
-    await expect(page).toHaveURL(/\/import$/)
+    await page.goto('/who-said-it')
+    await expect(page).toHaveURL(/\/who-said-it$/)
     await page.getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toHaveText(NEWEST)
     await older(page).click()
@@ -338,7 +337,7 @@ test.describe('on a PC', () => {
     await page.goBack()
     await expect(stageDate(page)).toHaveText('Sunday, March 5, 2023')
     await page.goBack()
-    await expect(page).toHaveURL(/\/import$/)
+    await expect(page).toHaveURL(/\/who-said-it$/)
     await context.close()
   })
 

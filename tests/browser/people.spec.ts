@@ -6,7 +6,7 @@
 // these people and do not count everyone, so a later fixture with another person changes nothing; the
 // size of the archive is read from the stage itself.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, newer, older, openStage, openWide, ownerCommand, position, publishableKey, scopeBar, scopeButton, scopeOf, settled, stageDate, stepTo, strip, track, yearButton } from './support.ts'
+import { addPerson, apiUrl, bars, crumbs, dots, expectNoSidewaysScroll, fruit, leaveStage, newer, older, openStage, openWide, ownerCommand, position, publishableKey, scopeBar, scopeButton, scopeOf, settled, stageDate, stepTo, strip, track, yearButton } from './support.ts'
 
 const LIMON = [
   'Saturday, January 20, 2024', 'Thursday, January 18, 2024', 'Sunday, January 14, 2024', 'Saturday, September 2, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023',
@@ -330,8 +330,7 @@ test.describe('a person is chosen', () => {
     await expect(position(page, '9 of 11')).toBeVisible()
 
     // Another screen and Back: the same memory, the same scope.
-    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
-    await expect(page).toHaveURL(/\/import$/)
+    await leaveStage(page)
     await page.goBack()
     await expect(stageDate(page)).toHaveText(LIMON[2]!)
     await pressed(page, 'Limon')
@@ -339,9 +338,9 @@ test.describe('a person is chosen', () => {
   })
 
   test('and choosing, leaving and stepping replace the history entry, so Back leaves the stage', async ({ page }) => {
-    await page.goto('/import')
+    await page.goto('/who-said-it')
     await openStage(page)
-    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+    await leaveStage(page)
     await page.getByRole('link', { name: 'Ezeli', exact: true }).click()
     await expect(stageDate(page)).toBeVisible()
 
@@ -352,8 +351,8 @@ test.describe('a person is chosen', () => {
     await pressed(page, 'Everyone')
     await page.goBack()
 
-    await expect(page).toHaveURL(/\/import$/)
-    expect(await path(page)).toBe('/import')
+    await expect(page).toHaveURL(/\/who-said-it$/)
+    expect(await path(page)).toBe('/who-said-it')
   })
 
   test('and Ezeli opens the newest memory of the scope', async ({ page }) => {
