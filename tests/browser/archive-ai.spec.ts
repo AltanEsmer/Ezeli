@@ -221,7 +221,8 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
         const premise = 'Ya termos bir harita saklasaydı?'
         await dialog(page).getByLabel('What if? (optional)').fill(premise)
         await dialog(page).getByRole('button', { name: 'Generate story' }).click()
-        await expect(dialog(page).getByRole('alert')).toHaveText(/Could not load/)
+        await expect(dialog(page).getByRole('alert')).toHaveText(/No story this time\. Try again, or change the premise\./)
+        await expect(dialog(page).getByRole('alert')).not.toHaveText(/Could not load/)
         await dialog(page).getByRole('button', { name: 'Try again' }).click()
         await expect(dialog(page).getByText(`Kurmaca hikâye: ${premise}`)).toBeVisible()
         expect(bodies.slice(1)).toEqual(Array(2).fill({ photoId: photos[1]!.message_id, question: premise }))
@@ -510,8 +511,10 @@ test.describe('Ask Ezeli in Turkish', () => {
       await tab(page, 'Ya öyle olsaydı?').click()
       await expect(dialog(page).getByText('Hikâye üretirken varsayımın ve seçili fotoğrafın küçük resmi Groq’a gönderilir.')).toBeVisible()
       await expect(dialog(page).getByLabel('Ya … olsaydı? (isteğe bağlı)')).toBeVisible()
-      await expect(dialog(page).getByRole('button', { name: 'Hikâye üret' })).toBeVisible()
       await expect(dialog(page).getByRole('button', { name: 'Kapat' })).toBeVisible()
+      await page.route('**/functions/v1/what-if**', (route) => route.fulfill({ status: 502, json: { error: 'generation_failed' } }))
+      await dialog(page).getByRole('button', { name: 'Hikâye üret' }).click()
+      await expect(dialog(page).getByRole('alert')).toHaveText(/Bu sefer hikâye çıkmadı\. Tekrar dene ya da varsayımı değiştir\./)
     } finally {
       await context.close()
     }
