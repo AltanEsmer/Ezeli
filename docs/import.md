@@ -187,13 +187,13 @@ No phone number is stored or printed, with one exception: the list of senders wh
 
 - Discord: a symbolic link inside the export folder is followed (the exporter never writes one), and forwarded messages and exported threads are not read.
 
-## Importing standalone photos in the app
+## Importing standalone photos in the app (Add memory)
 
-Signed-in friends can open **Import photos** to select files and enter each photo's
+Signed-in friends can press **Add memory** in the timeline strip to select files and enter each photo's
 capture date, time, optional place, and optional comment. Each saved photo becomes a
 memory on the timeline. The capture time uses the device's time zone when entered.
-The upload form links to the saved memory. Comments appear with the memory's other
-comments. Returning from a saved memory keeps the remaining drafts for the current
+After a save the stage goes to the saved memory. Comments appear with the memory's other
+comments. The remaining drafts stay in the popup, also while it is closed, for the current
 session. The browser prepares viewing and thumbnail WebP files for the private photos
 bucket and strips original metadata.
 
