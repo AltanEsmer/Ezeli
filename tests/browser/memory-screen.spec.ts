@@ -153,7 +153,7 @@ test.describe('on a phone', () => {
     const notice = page.getByRole('heading', { name: 'This memory is not here' })
     await expect(notice).toBeVisible()
     await expect(page.getByText('The address may be wrong, or the memory is not there any more.')).toBeVisible()
-    await expect(page.getByRole('main').getByRole('button')).toHaveText('All memories')
+    await expect(page.getByRole('main').getByRole('button')).toHaveText('Newest memory')
     await expectNoSidewaysScroll(page)
   })
 })

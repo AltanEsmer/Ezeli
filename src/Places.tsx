@@ -65,7 +65,7 @@ export function Places({ onSessionLost }: { onSessionLost: () => void }) {
   return <>
     <div className="scrim" onClick={back} />
     <div ref={dialog} className="places" role="dialog" aria-modal="true" aria-label={t.placesTitle}>
-      <div className="places-head">
+      <div className="pop-head">
         <h2>{t.placesTitle}</h2>
         <button ref={close} aria-label={t.close} onClick={back}>×</button>
       </div>

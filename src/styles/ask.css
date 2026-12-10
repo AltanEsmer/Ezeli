@@ -2,10 +2,6 @@
    the bottom left, 380px wide; from 1180px the stage moves aside so nothing is covered. Narrow: a sheet over
    the page, above the strip so the marks of an answer's sources stay in view. Docs: docs/design.md. */
 .ask { position: absolute; z-index: 6; inset-inline-start: var(--pad); bottom: calc(var(--ts-h) + 8px); width: 380px; max-height: min(600px, calc(100% - var(--ts-h) - 24px)); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; background: var(--s1); color: var(--text); box-shadow: inset 0 0 0 1px var(--s4), 0 30px 90px rgb(0 0 0 / 0.45); }
-.ask-head { flex: none; display: flex; align-items: center; justify-content: space-between; }
-.ask-head h2 { font-size: var(--text-lg); font-weight: 600; }
-.ask-head button { width: 44px; height: 44px; margin: -8px -10px -8px 0; border-radius: 50%; color: var(--soft); font-size: 26px; line-height: 1; text-align: center; }
-.ask-head button:hover { background: var(--s3); color: var(--text); }
 .ask [role='tablist'] { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--s2); }
 .ask [role='tab'] { flex: 1; min-height: 44px; padding: 0 8px; border-radius: 10px; color: var(--soft); font-weight: 500; text-align: center; }
 .ask [role='tab'][aria-selected='true'] { background: var(--s4); color: var(--text); font-weight: 600; }

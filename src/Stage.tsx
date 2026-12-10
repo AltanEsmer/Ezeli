@@ -10,7 +10,7 @@ import { Keep } from './Keep.tsx'
 import { useWide } from './photos.tsx'
 import { type MemoryDetail, chooseScope, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest, usePerson } from './memory.ts'
 import type { Person } from './session.ts'
-import { KEPT, cameFrom, clearOpeningPhoto, follow, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, conversationJump, readLevel, useJumpId, useLevel, useOpening, useScope, viewed } from './route.ts'
+import { KEPT, cameFrom, clearOpeningPhoto, follow, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, showLayer, conversationJump, readLevel, useJumpId, useLevel, useOpening, useScope, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
@@ -150,7 +150,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   if (newest.failed || monthFailed) return <Failed onRetry={newest.failed ? newest.retry : () => { setMonthFailed(false); void openMonth(month!).then((ok) => setMonthFailed(!ok)) }} />
   if (who?.status === 'missing') {
     return <Notice title={t.personMissingTitle} body={t.personMissingBody}>
-      <button className="btn" onClick={() => goBack('/')}>{t.allMemories}</button>
+      <button className="btn" onClick={() => navigate('/')}>{t.newestMemory}</button>
     </Notice>
   }
   // A person with no memory: the way out is Everyone. (Not until the person is known: a missing one says so.)
@@ -159,12 +159,14 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
       <h1>{scope === KEPT ? t.nothingKeptTitle : t.emptyTitle}</h1>
       <p>{scope === KEPT ? t.keepHow : t.emptyBody}</p>
       {scope && <button className="btn" onClick={() => void chooseScope('')}>{t.everyone}</button>}
+      {/* There is no strip here, and Add memory lives in it. */}
+      <button className="btn" aria-haspopup="dialog" onClick={() => showLayer('add')}>{t.addMemory}</button>
     </section>
   }
   if (state.status === 'failed') return <Failed onRetry={reload} />
   if (state.status === 'missing') {
     return <Notice title={t.memoryMissingTitle} body={t.memoryMissingBody}>
-      <button className="btn" onClick={() => goBack('/')}>{t.allMemories}</button>
+      <button className="btn" onClick={() => navigate('/')}>{t.newestMemory}</button>
     </Notice>
   }
   if (!ready) return <div aria-busy="true" aria-label={t.loading} />
@@ -182,7 +184,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
 function Failed({ onRetry }: { onRetry: () => void }) {
   return <Notice title={t.failedTitle} body={t.failedBody}>
     <Retry onClick={onRetry} />
-    <button className="btn" onClick={() => goBack('/')}>{t.allMemories}</button>
+    <button className="btn" onClick={() => navigate('/')}>{t.newestMemory}</button>
   </Notice>
 }
 
@@ -283,7 +285,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
         <header className="when">
           {from && <button className="back" onClick={() => goBack(from.path)}>
             <span aria-hidden="true">← </span>
-            {from.path === quotePath ? t.quoteGame : from.name ?? t.allMemories}
+            {from.path === quotePath ? t.quoteGame : from.name}
           </button>}
           <h1>{(memory.place != null ? formatDateTime : formatDate)(language, memory.at, memory.timezone)}</h1>
           <p className="place" lang="tr">{memory.place || memory.chat_name}</p>

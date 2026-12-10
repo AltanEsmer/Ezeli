@@ -45,7 +45,7 @@ export function Shell(props: {
   return (
     <div className={stage ? 'shell on-stage' : 'shell'}>
       <header className="top">
-        <nav aria-label={t.places}>
+        <nav aria-label={t.pages}>
           <a className="brand" href={home} onClick={follow(home)}>
             Ezeli
           </a>

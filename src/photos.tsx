@@ -1,10 +1,9 @@
 import { type RefObject, useEffect, useState, useSyncExternalStore } from 'react'
 import { t } from './i18n.ts'
+import { LINK_SECONDS } from './memory.ts'
 import { supabase } from './supabase.ts'
 
-// Photos reach the app through links that stop working after this many seconds. A link is signed
-// again when a photo comes back into view after most of that time has passed.
-const LINK_SECONDS = 3600
+// A link is signed again when a photo comes back into view after most of its lifetime has passed.
 const LINK_REUSE_MS = (LINK_SECONDS - 600) * 1000
 
 const links = new Map<string, { url: string; signedAt: number }>()
@@ -33,7 +32,7 @@ function signedLink(path: string): Promise<string | null> {
   })
 }
 
-export function Shot({ url, alt = '', ratio }: { url: string | null | undefined; alt?: string; ratio: number }) {
+export function Shot({ url, alt, ratio }: { url: string | null | undefined; alt: string; ratio: number }) {
   const [failed, setFailed] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<string | null>(null)
   const broken = url != null && failed === url
@@ -52,7 +51,7 @@ export function Shot({ url, alt = '', ratio }: { url: string | null | undefined;
           onError={() => setFailed(url)}
         />
       )}
-      {broken && alt && <span className="miss">{t.photoGone}</span>}
+      {broken && <span className="miss">{t.photoGone}</span>}
     </div>
   )
 }
@@ -99,8 +98,8 @@ export function useWidth(element: HTMLElement | null): number {
 
 let observer: IntersectionObserver | undefined
 const listeners = new WeakMap<Element, (near: boolean) => void>()
-export function useNear(ref: RefObject<Element | null>, initial = false): boolean {
-  const [near, setNear] = useState(initial)
+export function useNear(ref: RefObject<Element | null>): boolean {
+  const [near, setNear] = useState(false)
   useEffect(() => {
     const element = ref.current
     if (!element) return

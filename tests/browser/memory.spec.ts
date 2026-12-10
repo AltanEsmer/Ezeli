@@ -224,7 +224,7 @@ test.describe('a friend on a memory', () => {
     await openNewest(page)
     await page.goto(`/m/${'0'.repeat(32)}`)
     await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'All memories' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Newest memory' })).toBeVisible()
     await expect(page.getByText(CHAT)).toHaveCount(0)
   })
 

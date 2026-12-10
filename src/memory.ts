@@ -32,7 +32,8 @@ type MemoryState =
   | { status: 'gone' }
   | { status: 'ready'; key: string; scope: string; memory: MemoryDetail; links: Map<string, string>; otherMonths: string[] }
 
-const LINK_SECONDS = 3600
+// Photos and clips reach the app through links that stop working after this many seconds.
+export const LINK_SECONDS = 3600
 
 async function sign(memory: MemoryDetail): Promise<Map<string, string> | null> {
   const photos = [...new Set(memory.photos.flatMap((photo) => [photo.view, photo.thumb]))]
