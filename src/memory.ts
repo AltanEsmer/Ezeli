@@ -353,6 +353,14 @@ function recount() {
   for (const level of new Set(['', readLevel()])) void loadStrip(level, readScope())
 }
 
+// A memory the friend added: what was counted or loaded before may not hold it, so all of it is asked for again,
+// and the stage goes to it in Everyone, with all years on show.
+export function added(key: string) {
+  kept.clear()
+  open(key, {}, '', '')
+  recount()
+}
+
 // A press on Keep: the new state shows at once, then it is saved. `from` is what was stored before the
 // press. When the last kept memory is let go inside the Kept scope, the stage leaves to Everyone with
 // the same memory on show.

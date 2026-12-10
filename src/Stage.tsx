@@ -50,9 +50,12 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     addEventListener('popstate', moved)
     return () => removeEventListener('popstate', moved)
   }, [])
+  // Over Add memory the popup leaves that one first.
   const showAsk = (part: Part) => {
-    if (history.state?.layer !== 'ask') pushLayer('ask')
-    setAsk(part)
+    const push = () => { if (history.state?.layer !== 'ask') pushLayer('ask'); setAsk(part) }
+    if (history.state?.layer !== 'add') return push()
+    addEventListener('popstate', push, { once: true })
+    history.back()
   }
   const hideAsk = () => (history.state?.layer === 'ask' ? history.back() : setAsk(null))
   // A source opens in the scope Everyone: the popup's entry is left, the memory opens in the one before it (so

@@ -51,9 +51,6 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-.top .import-full {
-  display: none;
-}
 @media (max-width: 419px) {
   .top nav { gap: 0; }
 }
@@ -76,10 +73,6 @@
     gap: var(--space-2);
     padding: 0 64px;
   }
-  .top .import-full {
-    display: inline;
-  }
-  .top .import-short,
   .top .menu .word {
     display: none;
   }

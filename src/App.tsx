@@ -4,7 +4,6 @@ import { getLanguage, subscribeLanguage, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
 import { forPerson } from './memory.ts'
 import { Stage } from './Stage.tsx'
-import { PhotoImport } from './PhotoImport.tsx'
 import { QuoteGame, type Playthrough } from './QuoteGame.tsx'
 import { navigate, pushLayer, rootPath, useRoute } from './route.ts'
 import { type Person, useSession } from './session.ts'
@@ -37,21 +36,18 @@ function Signed({ person, onSignOut, onSessionLost }: { person: Person; onSignOu
   const playthrough = useMemo<Playthrough>(() => ({ guesses: new Map(), reveal: null }), [])
   // A path the app does not know is the newest memory, and says so in the address bar. The old
   // addresses of people and of a person are the stage with everyone, or with that person, on show, and
-  // the old addresses of the search and of the globe are the stage with the jump box, or Places, open.
-  const old = route.name === 'people' || route.name === 'person' || route.name === 'search' || route.name === 'globe'
+  // the old addresses of the search, the globe and the photo form are the stage with the jump box, Places or Add memory open.
+  const old = route.name === 'people' || route.name === 'person' || route.name === 'search' || route.name === 'globe' || route.name === 'import'
   const unknown = (route.name === 'home' && location.pathname !== '/') || old
   useEffect(() => {
     if (!unknown) return
     navigate(route.name === 'person' ? rootPath(route.id) : '/', { replace: true })
-    if (route.name === 'search' || route.name === 'globe') pushLayer(route.name === 'search' ? 'jump' : 'places')
+    if (route.name === 'search' || route.name === 'globe' || route.name === 'import') pushLayer({ search: 'jump', globe: 'places', import: 'add' }[route.name] as 'jump')
   }, [unknown])
   const stage = route.name === 'home' || route.name === 'memory' || route.name === 'timeline' || old
   const screen = stage ? 'stage' : route.name
   return (
-    <Shell
-      person={person} onSignOut={onSignOut} onSessionLost={onSessionLost} place={route.name === 'photo-import' ? route.name : undefined} screen={screen} stage={stage}
-      photoImport={<PhotoImport person={person} onSessionLost={onSessionLost} />}
-    >
+    <Shell person={person} onSignOut={onSignOut} onSessionLost={onSessionLost} screen={screen} stage={stage}>
       {stage && <Stage memoryKey={route.name === 'memory' ? route.key : undefined} month={route.name === 'timeline' ? route.month : undefined} person={person} onSessionLost={onSessionLost} />}
       {route.name === 'quote-game' && <QuoteGame playthrough={playthrough} onSessionLost={onSessionLost} />}
     </Shell>
