@@ -3,7 +3,6 @@
    words on the right with their own scroll, and the timeline strip under both (strip.css). Narrow: one
    page that scrolls, with the strip fixed at the bottom. Docs: docs/design.md. */
 .shell.on-stage {
-  --bg: var(--graphite-bg);
   --pad: 64px;
   --gap: 88px;
   --st: clamp(16px, 3.4vh, 40px);
