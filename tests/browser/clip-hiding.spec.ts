@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { clipPeople, makeClipExport } from '../clip-export.ts'
-import { addPerson, fruit, ownerCommand } from './support.ts'
+import { addPerson, fruit, ownerCommand, searchHere } from './support.ts'
 
 test('hidden finishes removing clip files when the last photo was hidden', async ({ page, request }) => {
   const { dir } = await makeClipExport()
@@ -14,9 +14,7 @@ test('hidden finishes removing clip files when the last photo was hidden', async
     expect(imported.status, imported.stderr).toBe(0)
 
     await page.goto(addPerson(fruit('Karpuz')))
-    await page.getByRole('link', { name: 'Search', exact: true }).click()
-    await page.getByRole('searchbox').fill(caption)
-    await page.getByRole('article').getByRole('link').click()
+    await searchHere(page, caption)
     await expect(page.getByRole('region', { name: 'Conversation' }).getByText(caption)).toBeVisible()
     const memory = page.url()
     const video = page.locator('video').first()

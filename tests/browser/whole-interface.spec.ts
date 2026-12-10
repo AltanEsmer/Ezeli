@@ -1,7 +1,7 @@
 // The whole interface as one thing: every screen, the private page and the menu, at the four widths
 // a friend's window can have, and with the device set to less motion.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide, stageDate } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, jumpBox, openWide, stageDate } from './support.ts'
 
 
 // Visits the screens (the stage, a person's scope, search), then the menu. Each screen
@@ -17,9 +17,12 @@ async function visitAll(page: Page, check: () => Promise<void>) {
   await expect(stageDate(page)).toBeVisible()
   await check()
 
+  // The old address of the search: the stage with the jump box open.
   await page.goto('/search')
-  await expect(page.getByRole('search')).toBeVisible()
+  await expect(jumpBox(page)).toBeVisible()
   await check()
+  await page.keyboard.press('Escape')
+  await expect(jumpBox(page)).toHaveCount(0)
 
   await page.getByRole('button', { name: /^Menu/ }).click()
   await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()

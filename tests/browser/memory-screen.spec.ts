@@ -3,29 +3,24 @@
 // is the album of memory-list.setup.ts (12 June 2016: eight photos), the evening by the sea of
 // memory-screen.setup.ts (four photos, 19 messages, past midnight) and the chats of memory.setup.ts.
 import { type Page, expect, test } from '@playwright/test'
-import { addPerson, expectNoSidewaysScroll, fruit, openWide, stageDate, stagePhoto } from './support.ts'
+import { addPerson, expectNoSidewaysScroll, fruit, lineAddress, openWide, stageDate, stagePhoto } from './support.ts'
 
 const talk = (page: Page) => page.getByRole('region', { name: 'Conversation' })
 const squares = (page: Page) => page.getByRole('group', { name: 'Photos' }).getByRole('button')
 const stage = (page: Page) => page.getByRole('figure')
 
-// Use Search to locate the fixture, then open its address to exercise the default memory screen.
-async function openFoundHere(page: Page, word: string, date: RegExp, searchLink = 'Search') {
+// Use the jump box to locate the fixture, then open its address to exercise the default memory screen.
+async function openFoundHere(page: Page, word: string, date: RegExp) {
   await expect(stageDate(page)).toBeVisible()
-  await page.getByRole('link', { name: searchLink, exact: true }).click()
-  await page.getByRole('searchbox').fill(word)
-  await page.getByRole('searchbox').press('Enter')
-  const card = page.getByRole('article').filter({ hasText: date })
-  await expect(card).toHaveCount(1)
-  const address = await card.getByRole('link').getAttribute('href')
+  const address = await lineAddress(page, word, date)
   expect(address).toMatch(/^\/m\//)
-  await page.goto(address!)
+  await page.goto(address)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
-const openAlbum = (page: Page, link = addPerson(fruit('Karpuz'))) => page.goto(link).then(() => openFoundHere(page, 'hepsi', /June 12, 2016/))
-const openEvening = (page: Page, link = addPerson(fruit('Karpuz'))) => page.goto(link).then(() => openFoundHere(page, 'batımı', /July 21, 2018/))
+const openAlbum = (page: Page, link = addPerson(fruit('Karpuz'))) => page.goto(link).then(() => openFoundHere(page, 'hepsi', /Jun 12, 2016/))
+const openEvening = (page: Page, link = addPerson(fruit('Karpuz'))) => page.goto(link).then(() => openFoundHere(page, 'batımı', /Jul 21, 2018/))
 // A memory of one photo (10 January 2023).
-const openOne = (page: Page) => page.goto(addPerson(fruit('Karpuz'))).then(() => openFoundHere(page, 'yılbaşından', /January 10, 2023/))
+const openOne = (page: Page) => page.goto(addPerson(fruit('Karpuz'))).then(() => openFoundHere(page, 'yılbaşından', /Jan 10, 2023/))
 
 test.describe('on a phone', () => {
   test('shows the first photo on the stage and every photo as a square; a square puts its photo on the stage', async ({ page }) => {
@@ -75,8 +70,8 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.goBack()
 
-    // One Back leaves the memory, for the search it was opened from.
-    await expect(page).toHaveURL(/\/search$/)
+    // One Back leaves the memory, for the page it was opened from.
+    await expect(page).toHaveURL(/\/$/)
   })
 
   test('the column holds the date, the chat, the photo count and who sent the photos, in that order', async ({ page }) => {
@@ -188,7 +183,7 @@ test.describe('with the browser set to Turkish', () => {
 
   test('says in Turkish how many messages each button shows', async ({ page }) => {
     await page.goto(addPerson(fruit('Karpuz')))
-    await openFoundHere(page, 'batımı', /21 Temmuz 2018/, 'Ara')
+    await openFoundHere(page, 'batımı', /21 Tem 2018/)
     const turkish = page.getByRole('region', { name: 'Konuşma' })
     await expect(turkish.getByRole('button', { name: '3 önceki mesajı göster' })).toBeVisible()
     await expect(turkish.getByRole('button', { name: '7 sonraki mesajı göster' })).toBeVisible()
@@ -198,7 +193,7 @@ test.describe('with the browser set to Turkish', () => {
 test.describe('on a PC', () => {
   test('the photo stays on the left while the column on the right scrolls on its own', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
-    await openFoundHere(page, 'hepsi', /June 12, 2016/)
+    await openFoundHere(page, 'hepsi', /Jun 12, 2016/)
 
     const photo = (await stagePhoto(page).boundingBox())!
     const column = (await page.getByRole('heading', { level: 1 }).boundingBox())!
@@ -223,7 +218,7 @@ test.describe('on a PC', () => {
 
   test('the right column is at least 340 px wide, 88 px from the photo side', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
-    await openFoundHere(page, 'hepsi', /June 12, 2016/)
+    await openFoundHere(page, 'hepsi', /Jun 12, 2016/)
 
     const right = (await page.getByRole('region', { name: 'Comments' }).boundingBox())!
     expect(right.width).toBeGreaterThanOrEqual(340)
@@ -232,7 +227,7 @@ test.describe('on a PC', () => {
 
   test('the arrow keys step between memories, with a modifier held or while the menu is open they do nothing', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
-    await openFoundHere(page, 'hepsi', /June 12, 2016/)
+    await openFoundHere(page, 'hepsi', /Jun 12, 2016/)
     const address = page.url()
 
     for (const modifier of ['Alt', 'Control', 'Meta', 'Shift']) await page.keyboard.press(`${modifier}+ArrowRight`)
@@ -251,7 +246,7 @@ test.describe('on a PC', () => {
 
   test('a photo in the conversation shows on the stage; the stage opens full screen', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
-    await openFoundHere(page, 'hepsi', /June 12, 2016/)
+    await openFoundHere(page, 'hepsi', /Jun 12, 2016/)
 
     await talk(page).getByRole('button', { name: 'Open photo 5' }).click()
     await expect(stage(page).getByText('5 / 8')).toBeVisible()
@@ -267,7 +262,7 @@ test.describe('on a PC', () => {
 
   test('with the device set to less motion the full-screen photo is gone at once', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { reducedMotion: 'reduce' })
-    await openFoundHere(page, 'hepsi', /June 12, 2016/)
+    await openFoundHere(page, 'hepsi', /Jun 12, 2016/)
     await stagePhoto(page).click()
     const viewer = page.getByRole('dialog', { name: 'Photo' })
     await expect(viewer).toBeVisible()
@@ -282,7 +277,7 @@ test.describe('on a PC', () => {
   for (const width of [900, 1440, 1920]) {
     test(`does not scroll sideways at ${width} px`, async ({ browser }) => {
       const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { width })
-      await openFoundHere(page, 'hepsi', /June 12, 2016/)
+      await openFoundHere(page, 'hepsi', /Jun 12, 2016/)
       await expectNoSidewaysScroll(page)
       await context.close()
     })

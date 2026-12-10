@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 
-export type SearchMatch = { id: string; kind: 'message' | 'comment'; quote: string }
-export type SearchJump = Omit<SearchMatch, 'quote'> & { query: string }
+// The line a jump opens a memory at, and the words typed to find it (they are marked there).
+export type SearchJump = { id: string; kind: 'message' | 'comment'; query: string }
 
 export function useJumpTarget(active: boolean) {
   const target = useRef<HTMLDivElement>(null)

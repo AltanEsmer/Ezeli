@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { language, t } from './i18n.ts'
 import { type Source, loadSource, showSources } from './memory.ts'
+import { usePopup } from './popup.ts'
 import { Retry } from './Retry.tsx'
 import { memoryPath, plain, readLevel } from './route.ts'
 import { supabase } from './supabase.ts'
@@ -36,29 +37,7 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
   }, [waiting])
   const said = useRef({ at: 0, text: '' })
   const shown = part !== null
-  useEffect(() => {
-    if (!shown) return
-    const opener = document.activeElement as HTMLElement | null
-    close.current?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      // Another dialog over it (the full-screen photo, the menu) has its own keys.
-      if ([...document.querySelectorAll('[role="dialog"]')].some((each) => each !== dialog.current)) return
-      if (event.key === 'Escape') return onClose()
-      if (event.key !== 'Tab') return
-      const inside = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, a[href]')].filter((each) => each.offsetParent)
-      const here = dialog.current!.contains(document.activeElement)
-      if (!here || document.activeElement === inside[event.shiftKey ? 0 : inside.length - 1]) {
-        event.preventDefault()
-        inside[here && event.shiftKey ? inside.length - 1 : 0]!.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      // The button that opened it may be gone (the memory changed): the one in the strip is the way back.
-      ;(opener?.isConnected ? opener : document.querySelector<HTMLElement>('.ts-ask'))?.focus()
-    }
-  }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
+  usePopup(shown, dialog, close, onClose, '.ts-ask')
   const common = { waiting, tick: () => setNow(Date.now()), onSessionLost }
   const tab = (id: Part, label: string) => <button role="tab" id={`ask-${id}-tab`} aria-controls={`ask-${id}`} aria-selected={part === id} tabIndex={part === id ? 0 : -1} onClick={() => onPart(id)}>{label}</button>
   // The arrow keys go between the two tabs, as tabs do.

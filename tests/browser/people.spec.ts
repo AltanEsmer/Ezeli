@@ -330,8 +330,8 @@ test.describe('a person is chosen', () => {
     await expect(position(page, '9 of 11')).toBeVisible()
 
     // Another screen and Back: the same memory, the same scope.
-    await page.getByRole('link', { name: 'Search', exact: true }).click()
-    await expect(page.getByRole('search')).toBeVisible()
+    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+    await expect(page).toHaveURL(/\/import$/)
     await page.goBack()
     await expect(stageDate(page)).toHaveText(LIMON[2]!)
     await pressed(page, 'Limon')
@@ -339,9 +339,9 @@ test.describe('a person is chosen', () => {
   })
 
   test('and choosing, leaving and stepping replace the history entry, so Back leaves the stage', async ({ page }) => {
-    await page.goto('/search')
+    await page.goto('/import')
     await openStage(page)
-    await page.getByRole('link', { name: 'Search', exact: true }).click()
+    await page.getByRole('link', { name: 'Import photos', exact: true }).click()
     await page.getByRole('link', { name: 'Ezeli', exact: true }).click()
     await expect(stageDate(page)).toBeVisible()
 
@@ -352,8 +352,8 @@ test.describe('a person is chosen', () => {
     await pressed(page, 'Everyone')
     await page.goBack()
 
-    await expect(page.getByRole('search')).toBeVisible()
-    expect(await path(page)).toBe('/search')
+    await expect(page).toHaveURL(/\/import$/)
+    expect(await path(page)).toBe('/import')
   })
 
   test('and Ezeli opens the newest memory of the scope', async ({ page }) => {

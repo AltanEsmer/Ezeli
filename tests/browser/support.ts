@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { type Browser, type BrowserContextOptions, type Locator, type Page, expect } from '@playwright/test'
+import { type Browser, type BrowserContextOptions, type Page, expect } from '@playwright/test'
 import { localStack } from '../stack.ts'
 
 const stack = localStack()
@@ -54,13 +54,6 @@ export const publishableKey = stack.publishableKey
 export const secretKey = stack.secretKey
 export const appUrl = stack.appUrl
 
-// Things on a memory card, found as a friend reads them: by the words, not by how they are laid out.
-export const sentBy = (card: Locator) => card.getByText(/^Sent by |gönderdi$/)
-export const quotedLine = (card: Locator) => card.getByRole('blockquote')
-export const photoCount = (card: Locator) => card.getByText(/^(\d+ photos?|\d+ fotoğraf)$/)
-export const commentCount = (card: Locator) => card.getByText(/^(\d+ comments?|\d+ yorum)$/)
-export const counts = (card: Locator) => card.getByText(/^(\d+ photos?|\d+ fotoğraf|\d+ comments?|\d+ yorum)$/)
-
 // A window of its own at PC size (1440 px by default), signed in through the personal link as the phone
 // tests are. Close the context when done. `options` are the usual context options (locale, colorScheme).
 export async function openWide(browser: Browser, link: string, options: BrowserContextOptions & { width?: number } = {}) {
@@ -108,29 +101,37 @@ export const scopeButton = (page: Page, name: string | RegExp) => scopeBar(page)
 // The scope in the address, as a friend's reload would keep it: poll it, never read it straight after a press.
 export const scopeOf = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('of'))
 
-// The one list of memory cards left is the search results: signs in, finds `words` on the search screen
-// and waits for the first card. `loadUntil` scrolls down until the list has grown to hold `card`.
-export async function openResults(page: Page, words: string, link = addPerson(fruit('Karpuz'))) {
-  await page.goto(link)
-  await searchHere(page, words)
+// The jump box: the header button, the dialog it opens, its field (a combobox) and its options. The lines
+// and comments it found are the options of their group; a line is a link to its memory.
+const jumpName = /^(Jump to…|Şuraya git…)$/
+export const jumpButton = (page: Page) => page.getByRole('button', { name: jumpName })
+export const jumpBox = (page: Page) => page.getByRole('dialog', { name: jumpName })
+export const jumpField = (page: Page) => jumpBox(page).getByRole('combobox')
+export const jumpGroup = (page: Page, name: string | RegExp) => jumpBox(page).getByRole('group', { name })
+export const jumpLines = (page: Page) => jumpGroup(page, /^(Lines and comments|Satırlar ve yorumlar)$/).getByRole('option')
+export async function openJump(page: Page) {
+  await jumpButton(page).click()
+  await expect(jumpField(page)).toBeFocused()
 }
-// The same, from a stage a friend is already signed in on.
+// Types words in the box and presses Enter (a short word waits for it), with the box opened if it is not.
+export async function findLines(page: Page, words: string) {
+  if (!(await jumpBox(page).isVisible())) await openJump(page)
+  await jumpField(page).fill(words)
+  await jumpField(page).press('Enter')
+  await expect(jumpLines(page).first()).toBeVisible()
+}
+// Finds `words` on the stage's jump box and opens the first line found: the memory opens at that line.
 export async function searchHere(page: Page, words: string) {
   await expect(stageDate(page)).toBeVisible()
-  await page.getByRole('link', { name: /^(Search|Ara)$/, exact: true }).click()
-  await findWords(page, words)
+  await findLines(page, words)
+  await jumpLines(page).first().click()
+  await expect(jumpBox(page)).toHaveCount(0)
 }
-export async function findWords(page: Page, words: string) {
-  await page.getByRole('searchbox').fill(words)
-  await page.getByRole('searchbox').press('Enter')
-  await expect(page.getByRole('article').first()).toBeVisible()
-}
-export async function loadUntil(page: Page, cards: Locator, n = 1) {
-  for (let i = 0; i < 250 && (await cards.count()) < n; i += 1) {
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(300)
-  }
-  await expect(cards).toHaveCount(n)
+// The address of the memory of the first line found for `words` that has `text` (a line shows who wrote it,
+// the date and the words) in it.
+export async function lineAddress(page: Page, words: string, text?: string | RegExp) {
+  await findLines(page, words)
+  return (await jumpLines(page).filter(text ? { hasText: text } : {}).first().getAttribute('href'))!
 }
 
 // Opens the stage on the newest memory with a fresh friend and waits until it shows.

@@ -16,7 +16,7 @@ function load(dir: string, chat: string) {
   }
 }
 
-test('the search chats are imported', async () => {
+test('the chats of the jump box are imported', async () => {
   // Turkish words in every form: dotted and dotless i, in capitals and not, and ş ğ ü ö ç.
   load(
     await makeSmallExport([
@@ -47,6 +47,10 @@ test('the search chats are imported', async () => {
     await makeSmallExport(Array.from({ length: 30 }, (_, i) => ({ when: `${String(i + 1).padStart(2, '0')}.05.2021, 12:00:00`, text: `Deniz kenarı ${i + 1}` }))),
     'Deniz Sohbeti',
   )
+  // A line of eight words and more, for the note that only the first eight are searched.
+  load(await makeSmallExport([{ when: '02.02.2018, 10:00:00', text: 'mandalina portakal limonata elmalı turta kayısı reçeli nane çayı' }]), 'Sekiz Kelime')
+  // A line the owner hides in a test of its own.
+  load(await makeSmallExport([{ when: '12.12.2019, 10:00:00', text: 'zeytinlik kokusu geldi' }]), 'Gizli Sohbet')
   // More than a hundred matches, so the database looks for candidates more than once for a page.
   const start = Date.UTC(2020, 0, 1)
   const stamp = (i: number) => new Date(start + i * 86_400_000).toISOString().slice(0, 10).split('-').reverse().join('.')

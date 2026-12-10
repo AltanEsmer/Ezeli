@@ -77,9 +77,11 @@
 .related small { color: var(--mut); }
 
 /* The comment row at the bottom of the column. */
-.acts { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+/* A row too narrow for all four gives the field and send the first line, so Keep and What if stay together. */
+.acts { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; container-type: inline-size; }
 .acts textarea { flex: 1 1 220px; min-width: 0; min-height: 44px; max-height: 120px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--s2); color: var(--text); field-sizing: content; resize: none; }
 .acts textarea::placeholder { color: var(--mut); }
+@container (max-width: 519.98px) { .acts textarea { flex-basis: calc(100% - 52px); } }
 .acts .send { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--s2); color: var(--text); transition: transform 0.2s var(--spring); }
 .acts .send:active { transform: scale(0.92); }
 .acts .keep, .acts .whatif { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--s2); color: var(--soft); font-weight: 500; white-space: nowrap; transition: transform 0.2s var(--spring), color 0.15s; }

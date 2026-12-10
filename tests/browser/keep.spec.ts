@@ -224,8 +224,8 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
       await chosen(page, 'Kept')
       await expect(position(page, '2 of 4')).toBeVisible()
       // Another place, then Back: the scope is still there.
-      await page.getByRole('link', { name: 'Search', exact: true }).click()
-      await expect(page.getByRole('searchbox')).toBeVisible()
+      await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+      await expect(page).toHaveURL(/\/import$/)
       await page.goBack()
       await expect(stageDate(page)).toHaveText(dateOf(year(2014)))
       await chosen(page, 'Kept')
@@ -543,6 +543,8 @@ test.describe('Keep in Turkish', () => {
     try {
       await openAt(page, year(2016), '', 'tr-TR')
       await expect(keepButton(page)).toHaveText('Sakla')
+      // The longer Turkish words do not part Keep from What if: the two are on one line.
+      expect((await keepButton(page).boundingBox())!.y).toBe((await page.getByRole('button', { name: 'Ya öyle olsaydı?' }).boundingBox())!.y)
       { const done = await press(page)
       await expect(keepButton(page)).toHaveText('Saklandı')
       await done }

@@ -76,8 +76,8 @@ for (const [where, open] of [
 
     test('a press on the track opens the memory nearest that date, and Back leaves the stage', async ({ page }) => {
       await page.goto(addPerson(fruit('Karpuz')))
-      await page.getByRole('link', { name: 'Search' }).click()
-      await expect(page.getByRole('search')).toBeVisible()
+      await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+      await expect(page).toHaveURL(/\/import$/)
       await page.getByRole('link', { name: 'Ezeli' }).click()
       await expect(stageDate(page)).toHaveText(NEWEST)
       if (where === 'on a PC') await page.setViewportSize({ width: 1440, height: 900 })
@@ -96,12 +96,12 @@ for (const [where, open] of [
       await expect(position(page, '4 of 4')).toBeVisible()
 
       await page.goBack()
-      await expect(page.getByRole('search')).toBeVisible()
+      await expect(page).toHaveURL(/\/import$/)
     })
 
     test('a drag keeps opening the nearest memory, with at most one request at a time, in 160 ms and without the slide', async ({ page }) => {
       await page.goto(addPerson(fruit('Karpuz')))
-      await page.getByRole('link', { name: 'Search' }).click()
+      await page.getByRole('link', { name: 'Import photos', exact: true }).click()
       await page.getByRole('link', { name: 'Ezeli' }).click()
       await expect(stageDate(page)).toHaveText(NEWEST)
       if (where === 'on a PC') await page.setViewportSize({ width: 1440, height: 900 })
@@ -141,7 +141,7 @@ for (const [where, open] of [
       // The first press slides in; the moves after it do not.
       expect(seen.filter((each) => each.name === 'slide-in').length).toBeLessThanOrEqual(1)
       await page.goBack()
-      await expect(page.getByRole('search')).toBeVisible()
+      await expect(page).toHaveURL(/\/import$/)
     })
 
     test('the track and the year buttons are reached with Tab; Home, End, the arrows and the page keys work; one key steps one memory', async ({ page }) => {
@@ -281,8 +281,8 @@ test('a memory opened again after leaving the stage does not slide in', async ({
   await expect(stageDate(page)).toHaveText(NEWEST)
   await older(page).click()
   await expect(stageDate(page)).toHaveText(SECOND)
-  await page.getByRole('link', { name: 'Search' }).click()
-  await expect(page.getByRole('search')).toBeVisible()
+  await page.getByRole('link', { name: 'Import photos', exact: true }).click()
+  await expect(page).toHaveURL(/\/import$/)
   await page.evaluate(() => {
     const seen: string[] = []
     ;(window as unknown as { seen: string[] }).seen = seen
@@ -491,7 +491,7 @@ for (const [where, size] of [['on a phone', { width: 390, height: 844 }], ['on a
     })
 
     test('pressed on another memory it goes forward from there, and Back leaves the stage after the steps', async ({ page }) => {
-      await page.goto('/search')
+      await page.goto('/import')
       await page.getByRole('link', { name: 'Ezeli' }).click()
       await older(page).click()
       await expect(position(page, '3 of 4')).toBeVisible()
@@ -501,8 +501,8 @@ for (const [where, size] of [['on a phone', { width: 390, height: 844 }], ['on a
       await until(page, SECOND)
       await until(page, NEWEST)
       await page.goBack()
-      await expect(page.getByRole('search')).toBeVisible()
-      expect(await path(page)).toBe('/search')
+      await expect(page).toHaveURL(/\/import$/)
+      expect(await path(page)).toBe('/import')
     })
 
     test('a press on Older, a key, the track, the photo or the button itself stops it', async ({ page }) => {

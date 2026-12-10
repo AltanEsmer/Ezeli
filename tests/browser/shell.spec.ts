@@ -20,25 +20,25 @@ test.describe('on a phone', () => {
     const box = (await header.boundingBox())!
     expect(box.height).toBe(64)
     expect(await header.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
-    for (const name of ['Ezeli', 'Search', 'Globe', 'Import photos']) await expect(bar(page).getByRole('link', { name })).toBeVisible()
+    for (const name of ['Ezeli', 'Globe', 'Import photos']) await expect(bar(page).getByRole('link', { name })).toBeVisible()
+    await expect(bar(page).getByRole('button', { name: 'Jump to…' })).toBeVisible()
     await expect(bar(page).getByRole('button', { name: /^Menu/ })).toBeVisible()
     // People is not a page any more: it is the scope buttons on the stage.
     for (const name of ['People', 'Memories']) await expect(bar(page).getByRole('link', { name })).toHaveCount(0)
 
-    await bar(page).getByRole('link', { name: 'Search' }).click()
-    await expect(bar(page).getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page')
+    await bar(page).getByRole('link', { name: 'Import photos' }).click()
+    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveAttribute('aria-current', 'page')
     await bar(page).getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
     expect(await path(page)).toBe('/')
   })
 
-  test('the header leads to search and marks the place', async ({ page }) => {
+  test('the header leads to the other pages and marks the place; the jump box is not a page', async ({ page }) => {
     await signedIn(page)
-    await bar(page).getByRole('link', { name: 'Search' }).click()
-    expect(await path(page)).toBe('/search')
-    await expect(bar(page).getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page')
+    await bar(page).getByRole('link', { name: 'Import photos' }).click()
+    expect(await path(page)).toBe('/import')
     await bar(page).getByRole('link', { name: 'Globe' }).click()
-    await expect(bar(page).getByRole('link', { name: 'Search' })).not.toHaveAttribute('aria-current', 'page')
+    await expect(bar(page).getByRole('link', { name: 'Import photos' })).not.toHaveAttribute('aria-current', 'page')
     await expect(bar(page).getByRole('link', { name: 'Globe' })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -136,8 +136,8 @@ test.describe('on a phone', () => {
         ;(window as unknown as { seen: number[] }).seen = seen
         document.addEventListener('animationstart', (event) => seen.push(parseFloat(getComputedStyle(event.target as Element).animationDuration) * 1000), true)
       })
-      await bar(page).getByRole('link', { name: 'Search' }).click()
-      await expect(page.getByRole('search')).toBeVisible()
+      await bar(page).getByRole('link', { name: 'Import photos' }).click()
+      await expect(page).toHaveURL(/\/import$/)
       await page.waitForTimeout(400)
       const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen)
       await context.close()
@@ -181,16 +181,16 @@ test.describe('on a phone', () => {
 })
 
 test.describe('in a wide window', () => {
-  test('the header is 72 px high with a line under it, leads to search, and marks the current place', async ({ browser }) => {
+  test('the header is 72 px high with a line under it, leads to the other pages, and marks the current place', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toBeVisible()
 
     const box = (await page.getByRole('banner').boundingBox())!
     expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 1440, 72])
     expect(await page.getByRole('banner').evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
-    await bar(page).getByRole('link', { name: 'Search' }).click()
-    expect(await path(page)).toBe('/search')
-    await expect(bar(page).getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page')
+    await bar(page).getByRole('link', { name: 'Import photos' }).click()
+    expect(await path(page)).toBe('/import')
+    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveAttribute('aria-current', 'page')
     await bar(page).getByRole('link', { name: 'Ezeli' }).click()
     await expect(stageDate(page)).toBeVisible()
     expect(await path(page)).toBe('/')
@@ -220,7 +220,7 @@ test.describe('in a wide window', () => {
 
     await older(page).click()
     await expect(stageDate(page)).toHaveText('Friday, July 14, 2023')
-    await expect(bar(page).getByRole('link', { name: 'Search' })).toBeVisible()
+    await expect(bar(page).getByRole('button', { name: 'Jump to…' })).toBeVisible()
     await context.close()
   })
 
@@ -228,7 +228,7 @@ test.describe('in a wide window', () => {
     const { context, page } = await openWide(browser, addPerson(fruit('Çilek')), { locale: 'tr-TR' })
     await expect(stageDate(page)).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Kişiler' })).toHaveCount(0)
-    await expect(bar(page).getByRole('link', { name: 'Ara' })).toBeVisible()
+    await expect(bar(page).getByRole('button', { name: 'Şuraya git…' })).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Küre' })).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Fotoğraf aktar' })).toBeVisible()
     await context.close()

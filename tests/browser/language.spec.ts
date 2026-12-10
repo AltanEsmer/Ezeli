@@ -1,9 +1,8 @@
 // The language switch, as a friend uses it, on the memories the real import saved (import.setup.ts).
 import { type Browser, type Page, expect, test } from '@playwright/test'
 import { type Language, labels } from '../../src/i18n.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, sentBy, stageDate } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, stageDate } from './support.ts'
 
-const memories = (page: Page) => page.getByRole('article')
 const names = { tr: 'Türkçe', en: 'English' }
 const menuName = { tr: 'Menü', en: 'Menu' }
 
@@ -76,24 +75,25 @@ for (const language of ['en', 'tr'] as const) {
       await expect(menu.getByText(labels[language].language, { exact: true })).toBeVisible()
       await expectOnly(page, language)
       await page.keyboard.press('Escape')
-      // The search screen: before a search, with results, with nothing found, while it fails.
-      await page.getByRole('link', { name: labels[language].search, exact: true }).click()
-      const box = page.getByRole('searchbox', { name: labels[language].searchLabel })
+      // The jump box: empty (years and people), with lines, with nothing found, while it fails.
+      await page.getByRole('button', { name: labels[language].jump }).click()
+      const box = page.getByRole('combobox', { name: labels[language].searchLabel })
       await expect(page.getByText(labels[language].searchHint)).toBeVisible()
+      await expect(page.getByRole('group', { name: labels[language].years })).toBeVisible()
+      await expect(page.getByRole('group', { name: labels[language].people })).toBeVisible()
       await expectOnly(page, language)
       await box.fill('güzel')
       await box.press('Enter')
-      await expect(memories(page).first()).toBeVisible()
-      await expect(sentBy(memories(page)).first()).toContainText(language === 'tr' ? 'gönderdi' : 'Sent by')
+      await expect(page.getByRole('group', { name: labels[language].lines }).getByRole('option').first()).toBeVisible()
       await expectOnly(page, language)
       await box.fill('zzzyyy')
       await box.press('Enter')
-      await expect(page.getByRole('heading', { name: labels[language].nothingFound })).toBeVisible()
+      await expect(page.locator('strong', { hasText: labels[language].nothingFound })).toBeVisible()
       await expectOnly(page, language)
       await page.route(/\/rest\/v1\/rpc\/search_memories/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
       await box.fill('güzel')
       await box.press('Enter')
-      await expect(page.getByRole('heading', { name: labels[language].failedTitle })).toBeVisible()
+      await expect(page.getByText(labels[language].failedTitle)).toBeVisible()
       await expectOnly(page, language)
       await page.unroute(/\/rest\/v1\/rpc\/search_memories/)
       await page.goto('/')
