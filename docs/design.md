@@ -4,7 +4,7 @@ The Quiet Gallery look: neutral surfaces, the photos as the only colour, one ter
 
 ## Where the styles live
 
-All in `src/styles/`. The shell and timeline styles load in order from `src/main.tsx`; the globe's styles load when the globe opens.
+All in `src/styles/`. The shell and timeline styles load in order from `src/main.tsx`; `places.css` (the small globe and Places) loads with `src/Places.tsx`; the map's code, land shapes and data load when first needed.
 
 | File | Holds | Who edits it |
 |---|---|---|
@@ -14,7 +14,7 @@ All in `src/styles/`. The shell and timeline styles load in order from `src/main
 | `stage.css` | the stage, the steps and the full-screen photo (ticket 118) | the stage |
 | `comments.css` | the comments under a memory (ticket 55) | the comments |
 | `jump.css` | the jump box (ticket 125) | the jump box |
-| `globe.css` | the map, controls and photo choices (tickets 73 and 74) | the globe |
+| `places.css` | the small globe, Places, the map and the photo choices (tickets 73, 74 and 126) | Places |
 | `quote-game.css` | the quoted line and result links (tickets 88–90) | Who said it? |
 
 A rebuilt screen gets its own file (for example `timeline.css`), imported in `main.tsx`, named for the screen and using only tokens. Class names of a screen are its own; shared names are only those in `tokens.css` and `shell.css` (`.btn`, `.top`, `.sheet`, `.notice`, `.fade-in`).
@@ -59,7 +59,7 @@ Wide is a window of 900 px or more, narrow is less. In CSS it is `@media (min-wi
 
 ## The shell and the header (ticket 118)
 
-One `<header class="top">` with `<nav aria-label="Pages">` and one `<main class="content">` in `src/Shell.tsx`. The header is `--bar-h` high (64px; 72px from 900 px) with a 1px `--s4` line under it. From the left: the name Ezeli (opens the newest memory), then the jump box button (a search sign, "Jump to…" and the key hint "/" from 900 px; an icon alone narrow), and temporary links to the other pages (Globe, Import photos), and at the right the signed-in person's name, which opens the menu (`Menu: <name>`, a sheet under the header, 64px from the right side when wide).
+One `<header class="top">` with `<nav aria-label="Pages">` and one `<main class="content">` in `src/Shell.tsx`. The header is `--bar-h` high (64px; 72px from 900 px) with a 1px `--s4` line under it. From the left: the name Ezeli (opens the newest memory), then the jump box button (a search sign, "Jump to…" and the key hint "/" from 900 px; an icon alone narrow), and a temporary link to the Import photos page, and at the right the signed-in person's name, which opens the menu (`Menu: <name>`, a sheet under the header, 64px from the right side when wide).
 
 - The current place has `aria-current="page"` (accent rule under the link). On the stage no link is current.
 - A screen change is a new `<main>` that fades in (`.fade-in`, 160 ms, `--fade`). Stepping between memories keeps the same `<main>`. With the device set to less motion nothing animates.
@@ -167,10 +167,12 @@ There is no People page and no person's page. A person is a scope button in the 
 Nothing of the first look is left: `old.css`, the two old fonts, paper, tape, tilt and handwriting are gone from the styles, the code and the dependencies; no test finds anything by class name. One browser test (`whole-interface.spec.ts`) visits the screens (the stage, a person's scope, the old search address with the jump box open), the private page and the menu at 390, 900, 1440 and 1920 px and checks none scrolls sideways; a second visits them all with the device set to less motion and checks that nothing animates. The pairs of text and surface in both themes were computed from the tokens (not a browser test) and every one is 4.5 to 1 or more.
 
 
-## Globe (tickets 73 and 74)
+## Places: the small globe and the full globe (tickets 73, 74 and 126)
 
-- The timeline stays the landing screen. The Globe link opens a separate screen for signed-in friends and loads the map, location results and globe styles on demand. The globe opens on an Earth overview facing a located photo, or the Eastern Mediterranean when the collection has no known locations.
-- The map uses an orthographic projection. Neutral ocean and land contrast with terracotta photo markers. The [Natural Earth 1:110m land geometry](https://www.naturalearthdata.com/downloads/110m-physical-vectors/) is bundled in the app from the public-domain v5.1.2 release. The map sends no requests to a basemap provider.
-- Drag or use the arrow keys on the focused map to move around. Pinch, use the mouse wheel, or use the zoom buttons to get closer. Reset returns to the overview. Next location cycles through photo locations, including ones on the far side. Button-driven camera changes ease over 180ms and land immediately when reduced motion is enabled.
-- Nearby pins share a marker with a photo count. The selection exposes every photo at that marker, including photos at identical coordinates. Only choices near the viewport request thumbnail links. Opening one shows the selected photo in the memory's viewer. Closing the viewer shows its conversation. Back returns to the view and selection held for that browser history entry during the signed-in session.
-- The empty state shows the globe with a clear count message. A map or data failure provides an explicit way back to the timeline.
+- **The small globe** sits at the top right of the stage's right column, beside the date: a round button, 96px from 900 px and 72px narrow, on the second surface (`--s2`) with a 1px `--s4` ring. The date, the place and the facts line leave 112px (88px narrow) on its side, so they wrap before they touch it. It is a button named "Open Places"; when the photo on show was located its name says so ("Open Places: the globe shows where this photo was taken"). It turns to where the photo on show was taken (the first located photo of the memory when that photo has none) and lights a terracotta marker there; a memory with no located photo lights none and the globe stays where it was. The turn eases over 180ms; with less motion set it lands at once. It asks for one memory's located photos, after the stage is on show, and its code is part of the map chunk, so it never holds up the stage; until the chunk is there a plain round placeholder of the same size shows, and if the chunk cannot load the stage is unchanged.
+- **Places** is the full globe of today with every located photo, opened by the small globe. Wide: a card of up to 1040px under the header, the map on the left and, on the right, the count, the controls (zoom out, zoom in, Reset view, Next location) and the photo choices; narrow: a sheet over the page, one column that scrolls. It reuses the popup pattern: it holds the focus, Tab stays inside, Escape, Back and its close button close it, and it is one history entry (`layer: 'places'`; Forward opens it again, a reload closes it, and over the popup of Ask Ezeli it leaves that one first). Closing never moves the stage. Choosing a photo leaves through the Back step and then opens the photo's memory on the stage (scope Everyone) with that photo on show; the chosen photo is kept in the history entry (`openingPhoto`), and the anchor of a choice (`/m/<key>#photo=<id>`) does the same in another tab.
+- The old address `/globe` opens the stage with Places open. There is no Globe page and no link to it in the header.
+- The map uses an orthographic projection with Graphite tokens only (sea `--s2`, land a mix of `--mut` and `--s2`, markers `--mark` and `--accent`), so both themes work. The [Natural Earth 1:110m land geometry](https://www.naturalearthdata.com/downloads/110m-physical-vectors/) is bundled in the app from the public-domain v5.1.2 release. No request goes to a basemap provider.
+- Drag or use the arrow keys on the focused map to move around. Pinch, use the mouse wheel, or use the zoom buttons to get closer. Reset returns to the overview and clears the choice. Next location cycles through photo locations, including ones on the far side. Button-driven camera changes ease over 180ms and land immediately when reduced motion is enabled.
+- Nearby pins share a marker with a photo count. The selection exposes every photo at that marker, including photos at identical coordinates. Only choices near the viewport request thumbnail links.
+- The empty state keeps the map and says "No located photos yet" with a count of 0. A map or data failure inside the overlay says so, with "Try again" (for data) and "Back to the memory". Hidden photos are not on the map.

@@ -2,7 +2,7 @@
 
 Ezeli is a private archive for a friend group's WhatsApp and Discord history. Owners import chat exports, and friends sign in with personal links. A memory brings together photos shared around the same time and the messages that give them context. It can also include videos and voice notes.
 
-Friends can browse the photo timeline, jump to a line, a person, a year or a month from one box, explore memories by person, leave comments, and see photos with known capture locations on a globe.
+Friends can browse the photo timeline, jump to a line, a person, a year or a month from one box, explore memories by person, leave comments, and see photos with known capture locations on a small globe beside each memory's date and on the full globe (Places) it opens.
 
 Open **Ask Ezeli** (bottom left of the timeline strip). **Ask the archive** answers a question and links to the memories it used; **What if?** (also a button on the stage) writes a fictional story about the photo on show. When the shared AI quota is reached, a line shows the wait time and the archive stays browsable. The [AI roadmap and synthetic fixtures](docs/ai/airoadmap.md) describe the checks behind these features.
 
