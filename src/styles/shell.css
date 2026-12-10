@@ -44,7 +44,12 @@
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
 }
+/* The star mark, drawn in the text colour so it follows the theme. */
+.top .brand::before { content: ''; width: 1.1em; height: 1.1em; background: currentColor; mask: url(/favicon.svg) center / contain no-repeat; }
 @media (max-width: 419px) {
   .top nav { gap: 0; }
 }
