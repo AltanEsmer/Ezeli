@@ -10,7 +10,7 @@ All in `src/styles/`. The shell and the stage styles load in order from `src/mai
 |---|---|
 | `tokens.css` | the tokens below, the base (reset, body, focus, `.btn`, the fade) |
 | `shell.css` | the header, the menu, the popup head (`.pop-head`), the scrim, the small pages (`.notice`) |
-| `timeline.css` | the note of an empty or failed stage |
+| `timeline.css` | the note of an empty stage (an archive, a person or a Kept set with no memory) |
 | `stage.css` | the stage, the steps and the full-screen photo |
 | `strip.css` | the timeline strip, the scope buttons, the buttons of Ask Ezeli and Add memory, the marks |
 | `comments.css` | the comments under a memory |
@@ -20,7 +20,7 @@ All in `src/styles/`. The shell and the stage styles load in order from `src/mai
 | `places.css` | the small globe, Places, the map and the photo choices |
 | `quote-game.css` | the game page |
 
-A screen gets its own file, named for it, using only tokens. Class names of a screen are its own; shared names are only those in `tokens.css` and `shell.css` (`.btn`, `.top`, `.sheet`, `.scrim`, `.pop-head`, `.notice`, `.fade-in`).
+A screen gets its own file, named for it, using only tokens. Class names of a screen are its own; shared names are those in `tokens.css` and `shell.css` (`.btn`, `.top`, `.sheet`, `.scrim`, `.pop-head`, `.notice`, `.fade-in`), and three that live with their first user: `.ts-live` (`strip.css`; text for a screen reader only, also used by the jump box and Add memory) and `.shot` with `.miss` (`places.css`; the place of one photo, drawn by `Shot` in `photos.tsx`).
 
 ## Colour
 
@@ -37,9 +37,9 @@ A screen gets its own file, named for it, using only tokens. Class names of a sc
 | `--accent` | `#E0734F` | `#A83E1C` | accent for text |
 | `--mark` | `#E0734F` | `#C8502D` | accent for rules and marks |
 
-- Text keeps 4.5 to 1 or more against every surface it is put on, in both themes. `--mut` is not put on `--s4`. `contrast.spec.ts` computes every pair from the tokens it reads off the page.
+- Text keeps 4.5 to 1 or more against every surface it is put on, in both themes. `--mut` and the accent as text are not put on `--s4` (the words of a photo that did not load, on its `--s4` tile, are `--soft`). `contrast.spec.ts` computes every pair from the tokens it reads off the page. A control that is off (a month with no memory, a button that cannot be pressed yet) is dimmed below that, as WCAG allows for inactive controls.
 - No tilt, no texture, no shadow on the page; popups have one soft shadow. Photos are the only strong colour.
-- A highlighted word (`mark`) is in the text colour on the mark colour at 24% over what is behind it, which is 10 to 1 or more on every surface, a hovered or chosen row included.
+- A highlighted word (`mark`) is in the text colour on the mark colour at 24% over what is behind it, which is 9.9 to 1 or more on every surface, a hovered or chosen row included.
 - The full-screen photo is black in both themes, with its own text (`#ECECEA`) and accent (`#FFB59D`); both keep 4.5 to 1 on black.
 - The old set (`--surface`, `--ink`, `--muted`, `--line`, `--tint`, `--stage`, `--graphite-bg`) is gone; nothing uses a colour that is not a token except the black of the viewer and the shadows.
 
@@ -51,17 +51,17 @@ Inter (400, 500, 600), `--font`, packaged by Fontsource (`@fontsource/inter`) wi
 |---|---|---|
 | `--text-sm` | 13px | small print, hints, counts, the header line |
 | `--text-md` | 15px | body, bar |
-| `--text-lg` | 18px | the name Ezeli, lead lines, comments, the quoted line of the game |
+| `--text-lg` | 18px | the name Ezeli on a small page (17px in the header), lead lines, comments, the quoted line of the game |
 | `--text-xl` | 24px | names in the menu, section headings, the game's title |
 | `--text-xxl` | 32px | the heading of a small page |
 
 ## Spacing and shape
 
-Steps: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16 (the page gutter on a phone), `--space-5` 24, `--space-6` 40, `--space-7` 64. `--radius` 6px for small marks; buttons 12px, panels 16px, popups, the menu and the small pages' card 20px. A target is at least 44 px high on a phone; on a PC the strip's two buttons are 36px.
+Steps: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16 (the page gutter on a phone), `--space-5` 24, `--space-6` 40, `--space-7` 64. `--radius` 6px for small marks; buttons 12px, panels 16px, popups, the menu and the small pages' card 20px. A button or a field is at least 44 px high on a phone; on a PC the strip's two buttons are 36px. Three things on the strip are smaller at every size, each with a larger way to the same place: the crumbs and the labels under the bars (32px; the bars and the track do the same) and a dot (22px high; a press there opens the nearest memory through the track).
 
 ## The two layouts
 
-Wide is a window of 900 px or more, narrow is less. In CSS it is `@media (min-width: 900px)`; there is no JavaScript for it. The wide layout is designed at 1440 px and must hold from 900 to 1920 px; the narrow one from 320 px. No part scrolls sideways at 390, 900, 1440 and 1920 px (`whole-interface.spec.ts` walks every part), and at 320 px the header's last entry is whole and the year labels do not touch.
+Wide is a window of 900 px or more, narrow is less. In CSS it is `@media (min-width: 900px)`; there is no JavaScript for it. The wide layout is designed at 1440 px and must hold from 900 to 1920 px; the narrow one from 320 px. No part scrolls sideways at 390, 900, 1440 and 1920 px (`whole-interface.spec.ts` walks the parts in its list), and at 320 px the header's last entry is whole and the year labels do not touch.
 
 - **Narrow:** a 64px header; the page scrolls; the photo is edge to edge at the first photo's shape (0.8 to 1.5), the panels follow; the strip is fixed at the bottom.
 - **Wide:** a 72px header; two columns of 1.2 to 0.8 (the right at least 340px), 88px apart, 64px from the sides; the strip is a band under both columns.
@@ -86,11 +86,11 @@ There is no other link: no Search, People, Globe or Import entry. A screen chang
 - **Wide:** the photo is whole, in its own shape, never cropped, inside a 48px padded frame. The right column (`.talk`) scrolls on its own and fades over its last 56px while there is more; it holds the head, a Conversation panel, a Comments panel and the related memories on separate `--s2` panels, and the comment row (`.acts`) is fixed under it.
 - **Narrow:** the page scrolls; Older and Newer are buttons in the top row of the strip (no arrows beside the photo).
 - **Steps:** the older and newer buttons (`nav` named "Move between memories") are 48px, in the same place for every memory, disabled at the ends. The left and right arrow keys do the same, and do nothing with a modifier held, in a field, on the timeline track, on a voice or video player, inside "Other years", or while a dialog is open. Stepping replaces the history entry (the way back is kept); the full-screen photo is one Back step. The neighbours and their first photos are fetched ahead, and the memory on show and its two neighbours are kept for five minutes; a press of Older or Newer made while the next memory is on its way is kept (one, the last). The scene slides in from the side of travel in 400 ms; with less motion nothing slides.
-- **The head of the column:** the back button (only when the friend came from the game page), the date as `h1`, the chat's name, the facts (photo count, "Sent by" names, "Other years"), and the small globe at the top right (see Places).
+- **The head of the column:** the back button (only when the friend came from the game page or from a related memory; its words are a label, so they follow the language), the date as `h1`, the chat's name (for an added photo with a place: the place), the facts (photo count, "Sent by" names, "Other years"), and the small globe at the top right (see Places).
 - **Photos:** several photos show small versions along the lower edge of the photo (group "Photos", `aria-pressed`); pressing one shows it. Pressing the photo opens the full-screen view. The caption names the sender of the photo on show with the time and "n / N". A photo fades in when loaded; one that cannot load is a plain box in its shape.
 - **The conversation** is plain lines: a heading (level 4) per run of one sender with the time beside it, lines in 16px, links in the accent, no bubbles. Where the day changes a day line (level 3). A video, voice message, document, GIF or media not in the export is a muted italic line. A conversation of more than twelve messages opens on nine (or around the line the jump box found, which is marked and scrolled into view); buttons above and below open the rest.
 - Names, the chat's name and messages carry `lang="tr"`; a name is a link of 44px (`.nm`) when the person has a lasting id, and pressing it chooses that person as the scope.
-- **A stage with nothing to show** (an empty archive, an empty Kept, a person in no memory) is a note (`.tl-note`: a heading, one line, the "Everyone" button where there is a scope, and "Add memory", since the strip that holds that button is not there). A memory that is not there or failed to load is a small page (see below).
+- **A stage with nothing to show** (an empty archive, an empty Kept, a person in no memory) is a note (`.tl-note`: a heading, one line, and one button: "Everyone" where there is a scope, and "Add memory" in an archive with no memory yet, since the strip that holds that button is not there). A memory that is not there or failed to load is a small page (see below).
 - **Back from the stage:** Back leaves the stage after any number of steps. The missing and failed pages offer "Newest memory", which opens the newest memory.
 
 ## Comments
@@ -222,7 +222,7 @@ The tests find things as a friend or a screen reader does: by role and accessibl
 
 A few things are found by class or attribute, because they have no role or name a friend would meet, or because the test measures them:
 
-- **Scroll and size boxes:** `.talk` (the column that scrolls on its own), `.jump-body` and `.add-body` (the scrolling bodies of two popups), `.qg` (the game's column), `.notice > div` and `.notice h1 + p` (the card of a small page and its paragraph, whose size and colours are measured), `.photo` (the frame of the photo), `.ts-labels` and `.ts-count` (the labels under the bars and the count, measured for overlap), `.when .place` and `.when .facts` (two plain lines of the head), `header .line` and `header nav` (the line and the bar, which have no name of their own).
+- **Scroll and size boxes:** `.talk` (the column that scrolls on its own), `.jump-body` and `.add-body` (the scrolling bodies of two popups), `.qg` (the game's column), `.notice > div` and `.notice h1 + p` (the card of a small page and its paragraph, whose size and colours are measured), `.photo` (the frame of the photo), `.ts-labels` and `.ts-count` (the labels under the bars and the count, measured for overlap), `.when .place` and `.when .facts` (two plain lines of the head), `header .line` and `header nav` (the line and the bar, which have no name of their own), `.add-pick` (the Choose photos button, measured for its height).
 - **Drawn marks with no name** (decoration hidden from a screen reader, so there is nothing to name): `.globe-mini`, `.globe-dot`, `.globe-pin`, `[data-mark]` (a kept mark on the strip), `[data-source]` (a source ring) and `[data-count]` (a bar's count).
 - **Attributes that are the thing itself:** `[aria-busy]` (a loading screen), `[lang]` (the language of a name or a message), `[role="option"][aria-selected]` and `[role="status"]`.
 

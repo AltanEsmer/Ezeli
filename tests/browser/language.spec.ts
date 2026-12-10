@@ -173,10 +173,10 @@ for (const language of ['en', 'tr'] as const) {
       await page.goto(`/m/${'0'.repeat(32)}`)
       await expect(page.getByRole('heading', { name: l.memoryMissingTitle })).toBeVisible()
       await expectOnly(page, language)
-      // The note of a Kept scope with nothing kept, with the Add memory button in it.
+      // The note of a Kept scope with nothing kept, with the way back to Everyone in it.
       await page.goto('/?of=_kept')
       await expect(page.getByRole('heading', { name: l.nothingKeptTitle })).toBeVisible()
-      await expect(page.getByRole('button', { name: l.addMemory }).first()).toBeVisible()
+      await expect(page.getByRole('button', { name: l.everyone })).toBeVisible()
       await expectOnly(page, language)
       await context.close()
     })

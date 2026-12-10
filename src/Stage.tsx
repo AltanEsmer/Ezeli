@@ -150,7 +150,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   if (newest.failed || monthFailed) return <Failed onRetry={newest.failed ? newest.retry : () => { setMonthFailed(false); void openMonth(month!).then((ok) => setMonthFailed(!ok)) }} />
   if (who?.status === 'missing') {
     return <Notice title={t.personMissingTitle} body={t.personMissingBody}>
-      <button className="btn" onClick={() => navigate('/')}>{t.newestMemory}</button>
+      <button className="btn" onClick={toNewest}>{t.newestMemory}</button>
     </Notice>
   }
   // A person with no memory: the way out is Everyone. (Not until the person is known: a missing one says so.)
@@ -158,15 +158,15 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     return <section className="tl-note">
       <h1>{scope === KEPT ? t.nothingKeptTitle : t.emptyTitle}</h1>
       <p>{scope === KEPT ? t.keepHow : t.emptyBody}</p>
-      {scope && <button className="btn" onClick={() => void chooseScope('')}>{t.everyone}</button>}
-      {/* There is no strip here, and Add memory lives in it. */}
-      <button className="btn" aria-haspopup="dialog" onClick={() => showLayer('add')}>{t.addMemory}</button>
+      {/* An empty scope leads back to Everyone. An empty archive has no strip, and Add memory lives in it. */}
+      {scope ? <button className="btn" onClick={() => void chooseScope('')}>{t.everyone}</button>
+        : <button className="btn" aria-haspopup="dialog" onClick={() => showLayer('add')}>{t.addMemory}</button>}
     </section>
   }
   if (state.status === 'failed') return <Failed onRetry={reload} />
   if (state.status === 'missing') {
     return <Notice title={t.memoryMissingTitle} body={t.memoryMissingBody}>
-      <button className="btn" onClick={() => navigate('/')}>{t.newestMemory}</button>
+      <button className="btn" onClick={toNewest}>{t.newestMemory}</button>
     </Notice>
   }
   if (!ready) return <div aria-busy="true" aria-label={t.loading} />
@@ -181,10 +181,13 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   )
 }
 
+// From a page that shows no memory: the newest memory takes its place, so Back does not return to it.
+const toNewest = () => navigate('/', { replace: true })
 function Failed({ onRetry }: { onRetry: () => void }) {
   return <Notice title={t.failedTitle} body={t.failedBody}>
     <Retry onClick={onRetry} />
-    <button className="btn" onClick={() => navigate('/')}>{t.newestMemory}</button>
+    {/* Not where the newest memory is the one that failed: the button would lead back here. */}
+    {location.pathname + location.search !== '/' && <button className="btn" onClick={toNewest}>{t.newestMemory}</button>}
   </Notice>
 }
 
@@ -285,7 +288,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
         <header className="when">
           {from && <button className="back" onClick={() => goBack(from.path)}>
             <span aria-hidden="true">← </span>
-            {from.path === quotePath ? t.quoteGame : from.name}
+            {from.path === quotePath ? t.quoteGame : t.relatedMemories}
           </button>}
           <h1>{(memory.place != null ? formatDateTime : formatDate)(language, memory.at, memory.timezone)}</h1>
           <p className="place" lang="tr">{memory.place || memory.chat_name}</p>
@@ -316,7 +319,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
               <h2 id="related-memories">{t.relatedMemories}</h2>
               {memory.related.map((candidate) => {
                 const path = memoryPath(candidate.key, level)
-                const go = follow(path, { path: memoryPath(memoryKey, level, scope), name: t.relatedMemories })
+                const go = follow(path, { path: memoryPath(memoryKey, level, scope) })
                 return <a key={candidate.key} href={path} onClick={(event) => { follows(candidate.key); go(event) }}>
                   <span>
                     <time dateTime={candidate.at}>{formatDateTime(language, candidate.at, candidate.timezone, 'long')}</time> · <span lang="tr">{candidate.place?.trim() || candidate.chat_name}</span>

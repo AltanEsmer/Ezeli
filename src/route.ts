@@ -61,8 +61,8 @@ const CHANGED = 'ezeli:route'
 // History depth distinguishes in-app navigation from direct links.
 const depth = () => (history.state as { depth?: number } | null)?.depth ?? 0
 
-// Store the originating list in history so it survives Earlier and Later.
-export type From = { path: string; name?: string }
+// Where the friend came from (the game, or a memory whose related memory this is): kept in the history, so it survives the steps.
+export type From = { path: string }
 export const cameFrom = (): From | null => (history.state as { from?: From } | null)?.from ?? null
 
 // A conversation jump lives in this document's history only.

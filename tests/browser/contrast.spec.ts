@@ -25,8 +25,12 @@ const light = ([r, g, b]: Rgb) => {
 const ratio = (a: Rgb, b: Rgb) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05) }
 
 const SURFACES = ['--bg', '--s1', '--s2', '--s3', '--s4'] as const
-// Text colours and the surfaces each is put on. s4 is a pressed, chosen or hovered fill, a chip, a tab and the friend's
-// own message in Ask Ezeli; secondary text (--mut) is never put on it, and the accent is put on s4 only as an icon.
+// Text colours and the surfaces each is put on, from a second reading of every colour, background and placeholder rule
+// in src/styles/*.css. s4 is a pressed, chosen or hovered fill, a chip, a tab, the friend's own message in Ask Ezeli and
+// the tile of a photo that did not load; the only text of --mut or --accent on it would be the words of that tile
+// (.miss on .shot), which are --soft and are read from the page below. Placeholders are --mut on s2 and s3 (listed).
+// Text over a photo is only in the full-screen view (black, below); the thumbnails have none. A control that is off
+// (disabled) is exempt: it is dimmed on purpose and not a text to read.
 const TEXT_ON: Record<string, readonly string[]> = {
   '--text': SURFACES,
   '--soft': SURFACES,
@@ -43,12 +47,15 @@ async function read(page: Page) {
     const make = (html: string) => { const holder = document.createElement('div'); holder.innerHTML = html; document.body.append(holder); return holder.firstElementChild! }
     const button = style(make('<button class="btn">x</button>'))
     const marked = style(make('<mark>x</mark>'))
+    const shot = style(make('<div class="shot"><span class="miss">x</span></div>'))
+    const miss = style(document.querySelector('.miss')!)
     const viewer = make('<div class="viewer"></div>')
     const viewerStyle = style(viewer)
     return {
       tokens,
       button: { text: button.color, fill: button.backgroundColor },
       marked: { text: marked.color, fill: marked.backgroundColor },
+      miss: { text: miss.color, back: shot.backgroundColor },
       viewer: { text: viewerStyle.color, back: viewerStyle.backgroundColor, accent: viewerStyle.getPropertyValue('--accent').trim() },
     }
   })
@@ -60,7 +67,7 @@ for (const scheme of ['dark', 'light'] as const) {
     const page = await context.newPage()
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toBeVisible()
-    const { tokens, button, marked, viewer } = await read(page)
+    const { tokens, button, marked, miss, viewer } = await read(page)
     const rgb = (name: string) => parse(tokens[name]!)
     expect(tokens['--bg'], 'the theme applied').toBe(scheme === 'dark' ? '#08090a' : '#f7f8f8')
 
@@ -77,6 +84,12 @@ for (const scheme of ['dark', 'light'] as const) {
     for (const surface of SURFACES) {
       pairs.push({ what: `mark text on its tint over ${surface}`, ratio: ratio(parse(marked.text), over(parse(marked.fill), rgb(surface))) })
     }
+    // The words of a photo that did not load, on the tile (--s4).
+    pairs.push({ what: '.miss words on the .shot tile', ratio: ratio(parse(miss.text), parse(miss.back)) })
+    expect([...parse(miss.back)], 'the tile is --s4').toEqual([...rgb('--s4')])
+    // Icons are not text: 3 to 1 is enough. The accent icon on a pressed or hovered button.
+    const icon = ratio(rgb('--accent'), rgb('--s4'))
+    expect(icon, `--accent icon on --s4 (${scheme}) is ${icon.toFixed(2)} to 1`).toBeGreaterThanOrEqual(3)
     // The full-screen photo is black in both themes, with its own two colours.
     pairs.push({ what: 'viewer text on its black', ratio: ratio(parse(viewer.text), parse(viewer.back)) })
     pairs.push({ what: 'viewer accent on its black', ratio: ratio(parse(viewer.accent), parse(viewer.back)) })

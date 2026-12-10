@@ -229,9 +229,9 @@ test('a hidden message, photo and memory are absent from the stage, the strip, t
   const chat = await owner.from('chats').select('id').eq('name', name).single()
   const [kept, doomed] = (await owner.from('memories').select('key').eq('chat_id', chat.data!.id).order('at')).data!.map((memory) => memory.key as string)
 
+  const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
   try {
     // A friend keeps both memories, and reads the numbers that must go down: the strip's count, the kept set, the located photos.
-    const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toBeVisible()
     for (const key of [kept!, doomed!]) {
       await page.goto(`/m/${key}`)
@@ -247,7 +247,7 @@ test('a hidden message, photo and memory are absent from the stage, the strip, t
     const located = (await numbers(/^[\d,]+ located photos?$/))[0]!
     await page.keyboard.press('Escape')
     await page.goto('/?of=_kept')
-    await expect(page.locator('header .line')).toHaveText(new RegExp(`^2 kept of [\\d,]+ memories$`))
+    await expect(page.locator('header .line')).toHaveText(`2 kept of ${total.toLocaleString('en-US')} memories`)
 
     // The owner hides the message, the second photo of the first memory, and the whole second memory.
     const listing = ownerCommand(['memory', `/m/${kept}`]).stdout.split('\n')
@@ -264,8 +264,8 @@ test('a hidden message, photo and memory are absent from the stage, the strip, t
     await expect(talk.getByRole('button', { name: /^Open photo/ })).toHaveCount(1)
     await expect(page.getByRole('group', { name: 'Photos' })).toHaveCount(0)
     // The strip's count: one memory less (the photo and the message are not memories).
-    // (Other tests of this file hide memories at the same time, so the number is compared, not named.)
-    await expect.poll(async () => (await numbers(/^[\d,]+ of [\d,]+$/))[1]!).toBeLessThanOrEqual(total - 1)
+    // The file runs serially, so the number is exact: the memory that was hidden is the one that is gone.
+    await expect.poll(async () => (await numbers(/^[\d,]+ of [\d,]+$/))[1]!).toBe(total - 1)
     await page.goto(`/m/${doomed}`)
     await expect(page.getByRole('heading', { name: 'This memory is not here' })).toBeVisible()
 
@@ -293,12 +293,13 @@ test('a hidden message, photo and memory are absent from the stage, the strip, t
 
     // The kept set: only the first memory is left in it, in the header, in the count and as the only memory to step through.
     await page.goto('/?of=_kept')
-    await expect(page.locator('header .line')).toHaveText(new RegExp(`^1 kept of [\\d,]+ memories$`))
+    await expect(page.locator('header .line')).toHaveText(`1 kept of ${(total - 1).toLocaleString('en-US')} memories`)
     await expect(position(page, '1 of 1')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Conversation' }).getByText('Kayısı kokusu geldi')).toBeVisible()
-    await context.close()
   } finally {
+    await context.close()
     // The photos of this chat carry a place, and later tests count the located photos: leave none of them behind.
-    ownerCommand(['hide', kept!, '--yes'])
+    const cleaned = ownerCommand(['hide', kept!, '--yes'])
+    expect(cleaned.status, `the clean-up hide failed:\n${cleaned.stderr}${cleaned.stdout}`).toBe(0)
   }
 })

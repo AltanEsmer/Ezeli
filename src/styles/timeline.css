@@ -1,4 +1,4 @@
-/* An empty or failed stage: a heading, a sentence and, when it helps, a button. */
+/* An empty stage (an archive, a person or a Kept set with no memory): a heading, a sentence and one button. */
 .tl-note { display: grid; justify-items: center; gap: var(--space-3); max-width: 36ch; margin: var(--space-7) auto 0; padding: 0 var(--space-4); text-align: center; }
 .tl-note h1 { font-size: var(--text-xl); font-weight: 600; line-height: 1.15; }
 .tl-note p { color: var(--mut); }
