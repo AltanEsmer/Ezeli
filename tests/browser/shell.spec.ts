@@ -13,14 +13,14 @@ async function signedIn(page: Page, name = fruit('Karpuz'), options: { owner?: b
 }
 
 test.describe('on a phone', () => {
-  test('the header is 64 px high with a line under it, and holds Ezeli, the temporary links and the menu button', async ({ page }) => {
+  test('the header is 64 px high with a line under it, and holds Ezeli, the import link and the menu button', async ({ page }) => {
     await signedIn(page)
 
     const header = page.getByRole('banner')
     const box = (await header.boundingBox())!
     expect(box.height).toBe(64)
     expect(await header.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe('1px')
-    for (const name of ['Ezeli', 'Globe', 'Import photos']) await expect(bar(page).getByRole('link', { name })).toBeVisible()
+    for (const name of ['Ezeli', 'Import photos']) await expect(bar(page).getByRole('link', { name })).toBeVisible()
     await expect(bar(page).getByRole('button', { name: 'Jump to…' })).toBeVisible()
     await expect(bar(page).getByRole('button', { name: /^Menu/ })).toBeVisible()
     // People is not a page any more: it is the scope buttons on the stage.
@@ -33,13 +33,13 @@ test.describe('on a phone', () => {
     expect(await path(page)).toBe('/')
   })
 
-  test('the header leads to the other pages and marks the place; the jump box is not a page', async ({ page }) => {
+  test('the header leads to the import page and marks the place; the jump box and Places are not pages', async ({ page }) => {
     await signedIn(page)
     await bar(page).getByRole('link', { name: 'Import photos' }).click()
     expect(await path(page)).toBe('/import')
-    await bar(page).getByRole('link', { name: 'Globe' }).click()
-    await expect(bar(page).getByRole('link', { name: 'Import photos' })).not.toHaveAttribute('aria-current', 'page')
-    await expect(bar(page).getByRole('link', { name: 'Globe' })).toHaveAttribute('aria-current', 'page')
+    await expect(bar(page).getByRole('link', { name: 'Import photos' })).toHaveAttribute('aria-current', 'page')
+    // The globe is not a page any more: it is Places, over the stage.
+    await expect(bar(page).getByRole('link', { name: 'Globe' })).toHaveCount(0)
   })
 
   test('the stage keeps the header and nothing on it scrolls sideways', async ({ page }) => {
@@ -229,7 +229,7 @@ test.describe('in a wide window', () => {
     await expect(stageDate(page)).toBeVisible()
     await expect(bar(page).getByRole('link', { name: 'Kişiler' })).toHaveCount(0)
     await expect(bar(page).getByRole('button', { name: 'Şuraya git…' })).toBeVisible()
-    await expect(bar(page).getByRole('link', { name: 'Küre' })).toBeVisible()
+    await expect(bar(page).getByRole('link', { name: 'Küre' })).toHaveCount(0)
     await expect(bar(page).getByRole('link', { name: 'Fotoğraf aktar' })).toBeVisible()
     await context.close()
   })

@@ -400,19 +400,22 @@ let sources: string[] = []
 export const showSources = (list: Source[]) => { sources = list.map(clock); tell() }
 export const useSources = () => useSyncExternalStore(watch, () => sources)
 
+// Where the photos of a memory were taken, by the memory's key (the small globe of the stage asks once).
+export const taken = new Map<string, { message_id: string; latitude: number; longitude: number }[]>()
+
 // Nothing learned for one person is shown to the next: when another person is signed in, all of it goes.
 let current = ''
 export function forPerson(id: string) {
   if (id === current) return
   current = id
-  for (const each of [counted, shown, places, kept, wished, memoryIds]) each.clear()
+  for (const each of [counted, shown, places, kept, wished, memoryIds, taken]) each.clear()
   keepFailed = null
   sources = []
 }
 
 // A move to another memory: which way it went (the stage slides in from there), or `quick` (a drag:
-// a short change that does not slide), or `jump` (a line of the jump box: its words are marked). Every move replaces the history entry, so Back leaves the stage.
-type Move = { direction?: 'older' | 'newer'; quick?: boolean; jump?: SearchJump }
+// a short change that does not slide), `jump` (a line of the jump box: its words are marked) or `photo` (the photo of Places it opens on). Every move replaces the history entry, so Back leaves the stage.
+type Move = { direction?: 'older' | 'newer'; quick?: boolean; jump?: SearchJump; photo?: string }
 let moved: (Move & { to: string }) | null = null
 export const movedTo = (key: string) => (moved?.to === key ? moved : null)
 // Leaving the stage forgets the last move: a memory opened again later does not slide.
@@ -420,7 +423,7 @@ export const forgetMove = () => { moved = null }
 
 function go(key: string, how: Move, level = readLevel(), scope = readScope()) {
   moved = { to: key, ...how }
-  navigate(memoryPath(key, level, scope), { replace: true, jump: how.jump })
+  navigate(memoryPath(key, level, scope), { replace: true, jump: how.jump, photo: how.photo })
 }
 
 // A step to a known memory. It wins over a place that is still being looked for (`steps` counts them).

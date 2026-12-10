@@ -1,0 +1,58 @@
+/* Places (spec 116, ticket 126): the small globe beside the date (96px wide, 72px narrow) and the full globe over the
+   stage. Wide (900px up): a card centred under the header, the map on the left and the count, controls and photo
+   choices on the right. Narrow: a sheet over the page, one column that scrolls. Colours are the Graphite tokens, so
+   both themes work. Docs: docs/design.md. */
+.when .globe-mini { grid-column: 2; grid-row: span 2; align-self: start; width: 72px; height: 72px; border-radius: 50%; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
+.globe-mini:hover, .globe-mini[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.globe-mini svg, .globe-blank { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.globe-dot { fill: var(--mark); stroke: var(--s2); stroke-width: 16; }
+.globe-earth { fill: var(--s2); stroke: var(--s4); stroke-width: 4; }
+.globe-land { fill: color-mix(in srgb, var(--mut) 55%, var(--s2)); }
+.globe-grid { fill: none; stroke: var(--s4); stroke-opacity: 0.7; stroke-width: 2; }
+
+.places { position: fixed; z-index: 11; inset: 8px; display: flex; flex-direction: column; border-radius: 20px; background: var(--s1); color: var(--text); font-family: var(--font); box-shadow: inset 0 0 0 1px var(--s4), 0 30px 90px rgb(0 0 0 / 0.45); overflow: hidden; }
+.places-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 20px; }
+.places-head h2 { font-size: var(--text-lg); font-weight: 600; }
+.places-head button { width: 44px; height: 44px; border-radius: 50%; color: var(--soft); font-size: 26px; line-height: 1; text-align: center; }
+.places-head button:hover { background: var(--s3); color: var(--text); }
+.places-body { flex: 1 1 auto; min-height: 0; display: grid; align-content: start; gap: 12px; padding: 0 16px 16px; overflow-y: auto; scrollbar-width: thin; grid-template-areas: 'count' 'map' 'controls' 'choices'; }
+.places-count { grid-area: count; color: var(--mut); font-size: var(--text-sm); }
+.places-count p + p { color: var(--text); font-weight: 600; }
+.places-map { grid-area: map; }
+.globe-stage { position: relative; width: 100%; aspect-ratio: 1; }
+.globe-stage svg { display: block; width: 100%; touch-action: none; cursor: grab; }
+.globe-stage svg:active { cursor: grabbing; }
+.globe-pin { position: absolute; translate: -50% -50%; width: 44px; height: 44px; display: grid; place-items: center; }
+.globe-pin span { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--s1); background: var(--mark); }
+.globe-pin span:not(:empty) { width: auto; min-width: 26px; height: 26px; padding-inline: var(--space-1); border-radius: 999px; color: var(--graphite-bg); background: var(--accent); font-size: var(--text-sm); font-weight: 600; }
+.globe-pin[aria-pressed='true'] span { outline: 2px solid var(--text); }
+.places-controls { grid-area: controls; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.places-controls button { min-width: 44px; min-height: 44px; padding-inline: var(--space-3); border-radius: 10px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); text-align: center; }
+.places-controls button:hover:not(:disabled) { background: var(--s3); }
+.places-controls button:disabled { opacity: 0.4; cursor: default; }
+/* The photos of the chosen marker: tiles, three or more to a row, each with its sender under it. */
+.places-choices { grid-area: choices; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-content: start; gap: var(--space-3) var(--space-2); }
+.places-choices h3 { grid-column: 1 / -1; color: var(--soft); font-size: var(--text-sm); font-weight: 500; }
+.places-preview { position: relative; display: grid; gap: var(--space-1); color: var(--soft); font-size: var(--text-sm); text-decoration: none; overflow-wrap: anywhere; }
+.places-preview:hover { color: var(--text); }
+.places-preview .shot { border-radius: 10px; box-shadow: inset 0 0 0 1px var(--s4); }
+.places-failed { display: grid; justify-items: start; gap: var(--space-3); padding: 8px 20px 24px; }
+.places-failed p { color: var(--accent); }
+
+/* The place of one photo: it holds its shape while the photo loads and when it fails, and the photo fades in once loaded. */
+.shot { position: relative; display: grid; place-items: center; width: 100%; background: var(--s4); overflow: hidden; }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--fade) ease-out; }
+.shot img.on { opacity: 1; }
+.miss { padding: var(--space-2); font-size: var(--text-sm); text-align: center; color: var(--mut); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .places { animation: fade-in var(--fade) ease-out; }
+}
+@media (min-width: 900px) {
+  .when .globe-mini { width: 96px; height: 96px; }
+  .places { inset: calc(var(--bar-h) + 24px) auto auto 50%; width: min(1040px, calc(100vw - 96px)); height: min(680px, calc(100dvh - var(--bar-h) - 48px)); translate: -50% 0; }
+  .places-body { grid-template: 'map count' auto 'map controls' auto 'map choices' minmax(0, 1fr) / minmax(0, 1fr) 340px; column-gap: 24px; padding: 0 24px 24px; overflow: hidden; }
+  .places-map { min-height: 0; display: grid; place-items: center; container-type: size; }
+  .globe-stage { width: min(100cqw, 100cqh); }
+  .places-choices { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+}

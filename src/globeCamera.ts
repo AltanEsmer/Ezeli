@@ -2,8 +2,7 @@ import { geoInterpolate } from 'd3-geo'
 import { useEffect, useRef, useState } from 'react'
 
 export type Point = [number, number]
-type Camera = { center: Point; zoom: number }
-export type GlobeView = { camera?: Camera; selected?: string[] }
+export type Camera = { center: Point; zoom: number }
 
 export const maxZoom = 35
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -14,15 +13,16 @@ export const panCamera = ({ center: [lon, lat], zoom }: Camera, dx: number, dy: 
   return { center: [(lon - dx * degrees) % 360, clamp(lat + dy * degrees, -90, 90)], zoom }
 }
 
-export function useGlobeCamera(overview: Camera, view: GlobeView) {
-  const target = () => view.camera ?? overview
-  const [camera, setCamera] = useState(target)
+export function useGlobeCamera(overview: Camera) {
+  const wanted = useRef(overview)
+  const target = () => wanted.current
+  const [camera, setCamera] = useState(overview)
   const shown = useRef(camera)
   const frame = useRef(0)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
   const change = (next: Camera, animate = false) => {
     cancelAnimationFrame(frame.current)
-    view.camera = next
+    wanted.current = next
     const show = (value: Camera) => {
       shown.current = value
       setCamera(value)

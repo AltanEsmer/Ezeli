@@ -3,13 +3,14 @@ import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, us
 import { Ask, type Part, type Shown } from './Ask.tsx'
 import { type Language, formatDate, formatDateTime, formatNameParts, language, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
+import { SmallGlobe } from './Places.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
 import { Keep } from './Keep.tsx'
 import { useWide } from './photos.tsx'
 import { type MemoryDetail, chooseScope, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest, usePerson } from './memory.ts'
 import type { Person } from './session.ts'
-import { KEPT, cameFrom, follow, globePath, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, conversationJump, readLevel, takeOpeningPhoto, useJumpId, useLevel, useScope, viewed } from './route.ts'
+import { KEPT, cameFrom, clearOpeningPhoto, follow, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, conversationJump, readLevel, useJumpId, useLevel, useOpening, useScope, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
@@ -209,7 +210,10 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const from = cameFrom()
   const comments = useComments(memoryKey, onSessionLost)
   const column = useMore()
-  const [selected, setSelected] = useState(() => Math.max(0, memory.photos.findIndex((photo) => photo.message === from?.photo)))
+  // The photo a memory opens on (chosen in Places): at the start, and when it is the memory already on show.
+  const opening = useOpening()
+  const indexOf = (id?: string) => memory.photos.findIndex((each) => each.message === id)
+  const [selected, setSelected] = useState(() => Math.max(0, indexOf(opening)))
   const [open, setOpen] = useState<number | null>(null)
   const [leaving, setLeaving] = useState(false)
   const timer = useRef<number>(undefined)
@@ -226,13 +230,10 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
     setOpen(index)
   }
   useEffect(() => {
-    const opening = takeOpeningPhoto()
-    const index = opening ? memory.photos.findIndex((photo) => photo.message === opening) : -1
-    if (index >= 0) {
-      setSelected(index)
-      show(index)
-    }
-  }, [memory.photos])
+    if (indexOf(opening) < 0) return
+    setSelected(indexOf(opening))
+    clearOpeningPhoto()
+  }, [opening, memory.photos]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const closed = () => {
       if ((history.state as { layer?: boolean } | null)?.layer === true) return
@@ -277,10 +278,11 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
         <header className="when">
           {from && <button className="back" onClick={() => goBack(from.path)}>
             <span aria-hidden="true">← </span>
-            {from.path === globePath ? t.globe : from.path === quotePath ? t.quoteGame : from.name ?? t.allMemories}
+            {from.path === quotePath ? t.quoteGame : from.name ?? t.allMemories}
           </button>}
           <h1>{(memory.place != null ? formatDateTime : formatDate)(language, memory.at, memory.timezone)}</h1>
           <p className="place" lang="tr">{memory.place || memory.chat_name}</p>
+          <SmallGlobe memoryKey={memoryKey} photo={photo.message} />
           <div className="facts">
             <p>{t.photoCount(String(count))}</p>
             <p>

@@ -9,7 +9,6 @@ export const quotePath = '/who-said-it'
 // The scope of the friend's own kept memories. A person's lasting id is lowercase letters, digits and
 // hyphens and starts with a letter or digit (cli/import/people.ts), so a value with a leading underscore never is one.
 export const KEPT = '_kept'
-export const globePath = '/globe'
 export const monthPath = (month: string) => `/timeline/${month}`
 // The level of the strip is part of the address: `?in=2024` is a year, `?in=2024-08` a month, and
 // nothing is all years. Anything else reads as nothing. The scope is beside it: `?of=<person id>` is
@@ -63,7 +62,7 @@ const CHANGED = 'ezeli:route'
 const depth = () => (history.state as { depth?: number } | null)?.depth ?? 0
 
 // Store the originating list in history so it survives Earlier and Later.
-export type From = { path: string; name?: string; photo?: string }
+export type From = { path: string; name?: string }
 export const cameFrom = (): From | null => (history.state as { from?: From } | null)?.from ?? null
 
 // A conversation jump lives in this document's history only.
@@ -71,41 +70,32 @@ const conversationJumps = new Map<string, SearchJump>()
 export const conversationJump = () => conversationJumps.get(history.state?.conversationJump)
 
 // `keep` (with replace) keeps the rest of the entry: the same memory under another address.
-export function navigate(path: string, options: { replace?: boolean; keep?: boolean; from?: From; jump?: SearchJump } = {}) {
+export function navigate(path: string, options: { replace?: boolean; keep?: boolean; from?: From; jump?: SearchJump; photo?: string } = {}) {
   const from = options.from ?? (options.replace ? cameFrom() : null)
   const conversationJump = options.jump ? crypto.randomUUID() : undefined
   if (conversationJump) conversationJumps.set(conversationJump, options.jump!)
   // A popup (Ask Ezeli, the jump box) stays open, and its Back step stays, while the stage moves on under it.
-  if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from, layer: typeof history.state?.layer === 'string' ? history.state.layer : undefined, ...(conversationJump && { conversationJump }) }, '', path)
+  if (options.replace) history.replaceState({ ...(options.keep ? history.state : null), depth: depth(), from, layer: typeof history.state?.layer === 'string' ? history.state.layer : undefined, openingPhoto: options.photo, ...(conversationJump && { conversationJump }) }, '', path)
   else {
-    // Only an opaque key goes in browser history. The signed-in screen keeps the camera in memory.
-    const globeEntry = path === globePath ? crypto.getRandomValues(new Uint32Array(4)).join('-') : undefined
-    history.pushState({ depth: depth() + 1, from, conversationJump, openingPhoto: from?.photo, globeEntry }, '', path)
+    history.pushState({ depth: depth() + 1, from, conversationJump }, '', path)
   }
   window.dispatchEvent(new Event(CHANGED))
 }
 
-// The globe opens the viewer once; returning to its memory keeps the stage on the selected photo.
-export function takeOpeningPhoto(): string | undefined {
-  const state = history.state as { openingPhoto?: string } | null
-  const linked = location.hash.match(/^#photo=([0-9a-f-]{36})$/i)?.[1]
-  const photo = state?.openingPhoto ?? linked
-  if (!photo) return
-  const url = location.pathname + location.search + (linked ? '' : location.hash)
-  history.replaceState({ ...state, openingPhoto: undefined }, '', url)
-  return photo
-}
+// The photo a memory opens on: the one chosen in Places (kept in the entry) or linked (`#photo=<id>`).
+export const openingPhoto = () => (history.state as { openingPhoto?: string } | null)?.openingPhoto ?? location.hash.match(/^#photo=([0-9a-f-]{36})$/i)?.[1]
+export const clearOpeningPhoto = () => history.replaceState({ ...history.state, openingPhoto: undefined }, '', location.pathname + location.search)
 
-// A viewer layer (`true`), the popup of Ask Ezeli (`'ask'`) or the jump box (`'jump'`) shares the current URL and gets its own Back step.
-export type Layer = true | 'ask' | 'jump'
+// A viewer layer (`true`), the popup of Ask Ezeli (`'ask'`), the jump box (`'jump'`) or Places (`'places'`) shares the current URL and gets its own Back step.
+export type Layer = true | 'ask' | 'jump' | 'places'
 export function pushLayer(layer: Layer = true) {
   history.pushState({ depth: depth() + 1, layer, from: cameFrom(), conversationJump: history.state?.conversationJump }, '')
   window.dispatchEvent(new Event(CHANGED))
 }
 
-// The jump box opens over the page it is asked on; over the popup of Ask Ezeli it leaves that one first.
-export function showJump() {
-  const push = () => pushLayer('jump')
+// The jump box and Places open over the page they are asked on; over the popup of Ask Ezeli they leave that one first.
+export function showLayer(layer: 'jump' | 'places') {
+  const push = () => pushLayer(layer)
   if (history.state?.layer !== 'ask') return push()
   addEventListener('popstate', push, { once: true })
   history.back()
@@ -145,9 +135,7 @@ function subscribe(listener: () => void) {
   }
 }
 
-const readGlobeEntry = () => (history.state as { globeEntry?: string } | null)?.globeEntry ?? ''
-export const useGlobeEntry = () => useSyncExternalStore(subscribe, readGlobeEntry)
-
+export const useOpening = () => useSyncExternalStore(subscribe, openingPhoto)
 export const useLevel = () => useSyncExternalStore(subscribe, readLevel)
 export const useLayer = () => useSyncExternalStore(subscribe, () => (history.state as { layer?: Layer } | null)?.layer)
 // The line of a jump is part of the entry, so a second line of the same memory is a new one.
