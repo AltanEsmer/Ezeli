@@ -1,18 +1,20 @@
-/* Tokens and base: the colours, type and spacing every screen uses (docs/design.md).
+/* Tokens and base: the Graphite colours, Inter and the scale every screen uses (docs/design.md).
    Dark is the default; a light device gets the light set. There is no switch. */
 :root {
-  --bg: #0e0f11;
-  --surface: #17181b;
-  --ink: #ececea;
-  --muted: #9a9ea6;
-  --line: #26282c;
+  --bg: #08090a; /* the page */
   --accent: #e0734f; /* accent for text */
   --mark: #e0734f; /* accent for rules and marks */
-  --tint: color-mix(in srgb, var(--mark) 12%, var(--surface));
-  --stage: #08090a;
+  --s1: #101113; /* popups, the menu */
+  --s2: #16171a; /* panels, arrows */
+  --s3: #1c1d21; /* fields, hover */
+  --s4: #24262b; /* lines, bars, pressed */
+  --mut: #8a8f98; /* secondary text */
+  --soft: #d0d3d8; /* icons, quiet text */
+  --text: #f7f8f8;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.3, 1.4, 0.5, 1);
 
-  --ui: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --serif: 'Newsreader', Georgia, serif;
 
   --text-sm: 13px;
   --text-md: 15px;
@@ -29,26 +31,30 @@
   --space-7: 64px;
 
   --radius: 6px;
-  --gap: 2px;
-  --side: 208px;
-  --rail: 64px;
-  --bar-h: 52px;
+  --bar-h: 64px; /* the header: 72px on a PC */
   --fade: 160ms;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #fafaf8;
-    --surface: #ffffff;
-    --ink: #16181b;
-    --muted: #636870;
-    --line: #e6e6e1;
+    --bg: #f7f8f8;
     --accent: #a83e1c;
     --mark: #c8502d;
-    --tint: color-mix(in srgb, var(--mark) 8%, var(--bg));
-    --stage: #f0f0ec;
+    --s1: #ffffff;
+    --s2: #eeeff1;
+    --s3: #e5e6e9;
+    --s4: #d5d7dc;
+    --mut: #5f646c;
+    --soft: #3a3e45;
+    --text: #0e0f11;
     color-scheme: light;
+  }
+}
+
+@media (min-width: 900px) {
+  :root {
+    --bar-h: 72px;
   }
 }
 
@@ -61,8 +67,8 @@
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--ink);
-  font: var(--text-md) / 1.45 var(--ui);
+  color: var(--text);
+  font: var(--text-md) / 1.45 var(--font);
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
 }
@@ -80,8 +86,8 @@ a {
 }
 
 mark {
-  background: var(--tint);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--mark) 24%, transparent);
+  color: var(--text);
 }
 
 button {
@@ -114,8 +120,8 @@ textarea {
   justify-self: start;
   min-height: 44px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius);
-  background: var(--ink);
+  border-radius: 12px;
+  background: var(--text);
   color: var(--bg);
   font-weight: 600;
   text-decoration: none;

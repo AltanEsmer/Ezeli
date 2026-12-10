@@ -107,7 +107,29 @@ export function storedOutside(stored: Stored, span: Span | undefined): { before:
 // that a table that is not listed stops the import with its name instead of losing rows. Hidden
 // marks (issue 20) do not point at memories: they mark photos and messages by their lasting keys,
 // so the regroup owes them nothing.
-export const followsMemory: { table: string; column: string }[] = [{ table: 'comments', column: 'memory_id' }]
+// `once` is a column that is unique together with the memory (a person keeps a memory once): a row that
+// would meet the same one at the heir is dropped, not moved.
+export const followsMemory: { table: string; column: string; once?: string }[] = [
+  { table: 'comments', column: 'memory_id' },
+  { table: 'keeps', column: 'memory_id', once: 'person_id' },
+]
+
+// Moves what follows a memory to another one (the heir), and says if a request failed by throwing.
+export async function moveFollowers(db: Db, from: string, to: string): Promise<void> {
+  for (const { table, column, once } of followsMemory) {
+    if (once) {
+      const held = await db.from(table).select(once).eq(column, to)
+      if (held.error) throw held.error
+      const same = (held.data as unknown as Record<string, string>[]).map((row) => row[once]!)
+      if (same.length) {
+        const dropped = await db.from(table).delete().eq(column, from).in(once, same)
+        if (dropped.error) throw dropped.error
+      }
+    }
+    const moved = await db.from(table).update({ [column]: to }).eq(column, from)
+    if (moved.error) throw moved.error
+  }
+}
 
 export async function removeWhatNoLongerFits(db: Db, stored: Stored, kept: Kept): Promise<Removed> {
   // Rows first, then files: a leftover file is harmless, a photo row without its files is broken.
@@ -124,12 +146,7 @@ export async function removeWhatNoLongerFits(db: Db, stored: Stored, kept: Kept)
 
   const gone = stored.memories.filter((memory) => !kept.memories.has(memory.key))
   const heirs = await whereTheyWent(db, stored, kept, gone)
-  for (const [from, to] of heirs) {
-    for (const { table, column } of followsMemory) {
-      const moved = await db.from(table).update({ [column]: to }).eq(column, from)
-      if (moved.error) throw moved.error
-    }
-  }
+  for (const [from, to] of heirs) await moveFollowers(db, from, to)
   // A memory with no photo left has no heir: what is attached to it goes with it, on purpose, and
   // is counted so the summary can say so. Before the memory, which `restrict` would otherwise keep.
   let comments = 0

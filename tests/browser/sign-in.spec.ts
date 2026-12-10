@@ -67,6 +67,13 @@ test.describe('a friend with a personal link', () => {
 
     await expect(page.getByRole('heading', { name: 'Ezeli is private' })).toHaveCount(0)
     await expect(page.getByText('No memories yet')).toBeVisible()
+    // There is no strip yet, so Add memory is on the page itself, and its popup closes back to the note.
+    await page.getByRole('button', { name: 'Add memory' }).click()
+    const popup = page.getByRole('dialog', { name: 'Add memory' })
+    await expect(popup).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(popup).toHaveCount(0)
+    await expect(page.getByText('No memories yet')).toBeVisible()
     const menu = await openMenu(page)
     await expect(menu.getByText(name)).toBeVisible()
     expect(await hash(page)).toBe('')

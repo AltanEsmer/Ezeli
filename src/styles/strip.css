@@ -1,0 +1,99 @@
+/* The timeline strip along the bottom of the stage (spec 116): bars for how many memories each slice
+   of the stretch on show holds, labels (years, months or days), a dot for each memory when there are
+   80 or fewer, and a marker at the memory on show. Wide: a band under both columns, the scope buttons
+   (whose memories) first in its top row. Narrow: fixed at the bottom, with the scope buttons in a row
+   of their own, older, the count and newer in the top row, and the way back in a row of its own when
+   looking closer. Docs: docs/design.md. */
+.ts { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--pad) 12px; border-top: 1px solid var(--s4); background: var(--bg); }
+.ts-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 52px; }
+/* Play: a round button, pressed while the memories walk forward. */
+.ts-play { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-inline-start: auto; border-radius: 50%; color: var(--soft); transition: background 0.15s, color 0.15s; }
+.ts-play:hover, .ts-play[aria-pressed='true'] { background: var(--s3); color: var(--text); }
+.ts-play[aria-pressed='true'] { color: var(--accent); }
+.ts-count { flex: none; margin-inline-start: 12px; white-space: nowrap; color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* Ask Ezeli at the left of the top row (of the scope row on a narrow screen), Add memory at the right. */
+.ts-ask, .ts-add { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 12px; border-radius: 18px; background: var(--s2); color: var(--text); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; transition: background 0.15s; }
+.ts-ask { margin-inline-end: 8px; }
+.ts-add { margin-inline-start: 12px; }
+.ts-ask svg, .ts-add svg { color: var(--accent); }
+.ts-ask:hover, .ts-add:hover, .ts-ask[aria-expanded='true'], .ts-add[aria-expanded='true'] { background: var(--s4); }
+.ts-lead { flex: none; display: flex; align-items: center; height: 52px; }
+.ts-lead .ts-scope { flex: 1 1 0; height: 100%; }
+/* Whose memories: Everyone and a button for each person, the chosen one pressed and outlined in the
+   accent. The row scrolls sideways when the buttons do not fit. */
+.ts-scope { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; margin-inline-end: 16px; overflow-x: auto; scrollbar-width: none; }
+.ts-scope::-webkit-scrollbar { display: none; }
+.ts-scope button { flex: none; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--s2); color: var(--soft); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+.ts-scope button:hover { background: var(--s3); color: var(--text); }
+.ts-scope button[aria-pressed='true'] { background: var(--s4); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* The way back: earlier levels are buttons, the last one is plain text. */
+.ts-crumbs { display: flex; align-items: center; min-width: 0; font-size: var(--text-sm); color: var(--text); }
+.ts-crumbs button { min-height: 32px; padding: 0 8px; margin-inline-start: -8px; border-radius: 8px; color: var(--mut); }
+.ts-crumbs button:hover { background: var(--s3); color: var(--text); }
+.ts-crumbs span[aria-hidden] { color: var(--mut); margin-inline: -2px 6px; }
+.ts-plot { position: relative; flex: 1; min-height: 0; }
+.ts-bars { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 2px; }
+.ts-dots .ts-bars { top: 22px; }
+.ts-bars i { flex: 1; min-width: 0; height: max(calc(var(--h) * 100%), 3px); border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--mut) calc(var(--near) * 0.7%), var(--s4)); transform-origin: bottom; animation: grow 0.2s var(--ease) calc(var(--i) * 3ms) both; transition: background 0.4s; }
+/* Kept memories of a stretch with no dots: a small accent mark above the bars at each date. */
+.ts-marked .ts-bars { top: 14px; }
+.ts-kept { position: absolute; top: 0; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: var(--mark); pointer-events: none; }
+/* The memories the answer on show used: a ring at each date on the baseline (the kept marks are above the bars). */
+.ts-src { position: absolute; bottom: -4px; z-index: 1; box-sizing: border-box; width: 10px; height: 10px; margin-left: -5px; border: 2px solid var(--text); border-radius: 50%; background: var(--bg); pointer-events: none; }
+@keyframes grow { from { transform: scaleY(0); } }
+.ts-track { position: absolute; inset: -6px 0 0; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 6px; }
+.ts-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); transition: left 0.2s var(--ease); pointer-events: none; }
+/* A dot: a round mark in a button above the track. The button is 4 to 12px wide, as the room for all of
+   them allows, and the mark is no wider than its button (8px at most), so eighty still read as dots on
+   a phone. It lets a vertical swipe scroll the page. */
+.ts-dot { position: absolute; top: -6px; width: clamp(4px, calc(100% / var(--n)), 12px); height: 22px; translate: -50% 0; padding: 0; touch-action: pan-y; border-radius: 6px; }
+.ts-dot::before { content: ''; position: absolute; left: 50%; top: 50%; width: min(8px, 100%); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--soft); box-shadow: 0 0 0 1px var(--bg); }
+.ts-dot:hover::before { background: var(--text); }
+.ts-dot[data-kept]::before { background: var(--mark); }
+.ts-dot[aria-current] { z-index: 1; }
+.ts-dot[aria-current]::before { width: 10px; background: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
+/* Each label is as wide as its stretch of the track, so two never overlap. A number that has no room
+   is left out (data-quiet) and may not run past the track. */
+.ts-labels { flex: none; display: flex; height: 32px; margin-top: 4px; }
+.ts-labels button, .ts-labels p { flex: 0 0 0; min-width: 0; height: 32px; padding: 0; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; text-align: left; line-height: 32px; white-space: nowrap; }
+.ts-labels button { border-radius: 8px; }
+.ts-labels button:hover:not(:disabled) { background: var(--s3); color: var(--text); }
+.ts-labels button:disabled { opacity: 0.45; cursor: default; }
+.ts-labels span { position: relative; }
+.ts-labels [data-quiet] span { visibility: hidden; }
+.ts-days p { text-align: center; }
+/* The preview of a dot: it never takes the pointer, and its place is worked out by the strip so it stays in the window. */
+.ts-peek { position: absolute; z-index: 7; bottom: calc(100% + 6px); display: flex; gap: 10px; padding: 10px; border: 1px solid var(--s4); border-radius: 12px; background: var(--s1); color: var(--text); font-size: var(--text-sm); pointer-events: none; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
+.ts-peek img { flex: none; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--s4); }
+.ts-peek div { min-width: 0; }
+.ts-peek p { overflow: hidden; line-height: 1.35; }
+.ts-peek .ts-where { color: var(--mut); }
+.ts-peek .ts-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 2px; color: var(--soft); }
+.ts-nothing { position: absolute; z-index: 7; bottom: calc(100% + 8px); inset-inline-start: 16px; max-width: calc(100% - 32px); padding: 10px 14px; border: 1px solid var(--s4); border-radius: 12px; background: var(--s1); color: var(--text); font-size: var(--text-sm); line-height: 1.35; pointer-events: none; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
+.ts-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 899.98px) {
+  /* The scope buttons are a row of their own, and looking closer adds one for the way back; the page's
+     room under the strip grows with them. */
+  .stage.ts-closer { --ts-h: 252px; }
+  .ts { position: fixed; inset: auto 0 0; z-index: 4; height: calc(var(--ts-h) + env(safe-area-inset-bottom)); padding: 0 16px calc(8px + env(safe-area-inset-bottom)); }
+  .ts-scope { flex: none; height: 52px; margin: 0; }
+  .ts-ask { min-height: 44px; padding: 0 16px 0 14px; border-radius: 22px; }
+  /* Narrow: a round button with the plus alone; the words stay for a screen reader. */
+  .ts-add { width: 44px; min-height: 44px; margin-inline-start: 8px; padding: 0; justify-content: center; border-radius: 22px; }
+  .ts-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ts-scope button { min-height: 44px; padding: 0 18px; border-radius: 22px; }
+  .ts-top { height: 56px; }
+  .ts-top .steps { flex: 1; }
+  .ts-top .steps div { justify-content: space-between; }
+  .ts-top .steps button { flex: none; padding: 0 12px; }
+  .ts-play { width: 44px; height: 44px; margin: 0; border-radius: 12px; background: var(--s2); }
+  .ts-count { flex: 1; min-width: 0; text-align: center; margin-inline-start: 0; }
+  /* A very narrow phone has no room for the words beside play and the count: the arrows stay. */
+  @media (max-width: 379.98px) {
+    .ts-top .steps button { width: 44px; padding: 0; }
+    .ts-top .steps span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+  .ts-crumbs { flex: none; height: 36px; }
+  .ts-labels button, .ts-labels p { font-size: 11px; }
+}

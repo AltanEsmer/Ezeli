@@ -15,7 +15,7 @@
 // says "media omitted" for any media. So a thing of kind `media` is matched by photo marks and by
 // other-media marks, and a mark made on a `media` thing matches photos and other media too.
 import type { Db } from '../supabase.ts'
-import { chunks, isClipPath, loadStored, removeImportFiles, type Counts, type Stored, type StoredMemory, type StoredMessage, type StoredPhoto } from './regroup.ts'
+import { chunks, isClipPath, loadStored, moveFollowers, removeImportFiles, type Counts, type Stored, type StoredMemory, type StoredMessage, type StoredPhoto } from './regroup.ts'
 import { Stop } from './stop.ts'
 
 export type Kind = 'photo' | 'text' | 'other' | 'media'
@@ -249,6 +249,9 @@ async function refresh(db: Db, memoryId: string, applied: Applied): Promise<void
   if (!first) {
     const comments = await db.from('comments').delete().eq('memory_id', memoryId).select('id')
     if (comments.error) throw comments.error
+    // Keeps go with the memory, so hiding it removes it from everyone's kept set.
+    const keeps = await db.from('keeps').delete().eq('memory_id', memoryId)
+    if (keeps.error) throw keeps.error
     const gone = await db.from('memories').delete().eq('id', memoryId)
     if (gone.error) throw gone.error
     applied.comments += comments.data.length
@@ -276,8 +279,7 @@ async function refresh(db: Db, memoryId: string, applied: Applied): Promise<void
     if (twin.error) throw twin.error
     const held = twin.data && (await db.from('messages').select('id').eq('memory_id', twin.data.id).limit(1))
     if (twin.data && held && !held.error && held.data.length === 0) {
-      const carried = await db.from('comments').update({ memory_id: memoryId }).eq('memory_id', twin.data.id)
-      if (carried.error) throw carried.error
+      await moveFollowers(db, twin.data.id, memoryId)
       const gone = await db.from('memories').delete().eq('id', twin.data.id)
       if (gone.error) throw gone.error
       moved = await db.from('memories').update({ key: first.key, at: first.at }).eq('id', memoryId)

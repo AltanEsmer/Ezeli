@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { makeSmallExport } from './large.ts'
-import { addPerson, apiUrl, expectNoSidewaysScroll, fruit, ownerCommand, secretKey } from './support.ts'
+import { addPerson, apiUrl, expectNoSidewaysScroll, findLines, fruit, jumpLines, newer, older, ownerCommand, secretKey } from './support.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -21,13 +21,8 @@ async function importChat(chat: string, memories: Parameters<typeof makeSmallExp
   }
 }
 
-async function search(page: Page, query: string) {
-  await page.getByRole('link', { name: 'Search', exact: true }).click()
-  await page.getByRole('searchbox').fill(query)
-  await page.getByRole('searchbox').press('Enter')
-}
-
-const cardLink = (page: Page, caption: string) => page.getByRole('article').filter({ hasText: caption }).getByRole('link')
+const search = findLines
+const cardLink = (page: Page, caption: string) => jumpLines(page).filter({ hasText: caption }).first()
 const relatedMemories = (page: Page) => page.getByRole('region', { name: 'Related memories' })
 
 test('opens a nearby Memory from the same chat with no GPS and returns with Back', async ({ page }) => {
@@ -52,13 +47,12 @@ test('opens a nearby Memory from the same chat with no GPS and returns with Back
   await nearby.click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thursday, May 9, 2002')
   await expect(page.getByRole('region', { name: 'Conversation' }).getByText('Flying paper kites')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Earlier memory' })).toBeVisible()
+  await expect(older(page)).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(origin)
   await expect(nearby).toContainText('May 9, 2002')
-  await expect(page.getByRole('link', { name: 'Later memory' })).toBeVisible()
+  await expect(newer(page)).toBeVisible()
 
-  await page.goBack()
   await page.getByRole('button', { name: /^Menu/ }).click()
   const savedLanguage = page.waitForResponse((response) => response.url().includes('/rpc/set_my_language'))
   await page.getByRole('button', { name: 'Türkçe' }).click()
@@ -68,6 +62,30 @@ test('opens a nearby Memory from the same chat with no GPS and returns with Back
   await expect(turkish.getByRole('heading', { name: 'Bağlantılı anılar' })).toBeVisible()
   await expect(turkish.getByRole('link')).toContainText('Aynı sohbet, 24 saat içinde')
   await expect(turkish.getByRole('link')).toContainText('9 May 2002')
+})
+
+test('the back button of a followed related memory reads in the language chosen after following it', async ({ page }) => {
+  await importChat('Lantern walk', [
+    { when: '03.06.2005, 20:00:00', text: 'Lighting the lanterns' },
+    { when: '04.06.2005, 08:00:00', text: 'Lanterns at dawn' },
+  ])
+  await page.goto(addPerson(fruit('Peach')))
+  await search(page, 'Lighting the lanterns')
+  await cardLink(page, 'Lighting the lanterns').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Friday, June 3, 2005')
+  await relatedMemories(page).getByRole('link').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saturday, June 4, 2005')
+  // The words come from the label of the language, not from the history entry.
+  await expect(page.getByRole('button', { name: /Related memories/ })).toBeVisible()
+
+  await page.getByRole('button', { name: /^Menu/ }).click()
+  const saved = page.waitForResponse((response) => response.url().includes('/rpc/set_my_language'))
+  await page.getByRole('button', { name: 'Türkçe' }).click()
+  expect((await saved).ok()).toBe(true)
+  await page.keyboard.press('Escape')
+
+  await expect(page.getByRole('button', { name: /Bağlantılı anılar/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Related memories/ })).toHaveCount(0)
 })
 
 test('distinguishes related Memories recorded in the same minute', async ({ page }) => {
@@ -195,18 +213,22 @@ test('matches trimmed recorded place names across dates and chats and prefers pl
   await setRecordedPlace(distant, 'MAPLE STATION')
   await setRecordedPlace(different, 'Maplé Station')
 
-  await page.goto(origin)
+  // With the strip on a month, a related memory of another year keeps the level: the strip goes to
+  // the month that holds it, and Back returns to the first month.
+  await page.goto(`${origin}?in=2006-05`)
   const links = relatedMemories(page).getByRole('link')
   await expect(links).toHaveCount(2)
   await expect(links).toContainText(['Same recorded place', 'Same recorded place'])
-  await expect(links.nth(0)).toHaveAttribute('href', local)
-  await expect(links.nth(1)).toHaveAttribute('href', distant)
+  await expect(links.nth(0)).toHaveAttribute('href', `${local}?in=2006-05`)
+  await expect(links.nth(1)).toHaveAttribute('href', `${distant}?in=2006-05`)
   await expect(links.nth(1)).toContainText('Apr 17, 2009')
   await expect(links.nth(1)).toContainText('MAPLE STATION')
   await links.nth(1).click()
   await expect(page.getByRole('region', { name: 'Conversation' }).getByText(anotherYear)).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`${distant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?in=2009-04$`))
   await page.goBack()
   await expect(links).toHaveCount(2)
+  await expect(page).toHaveURL(/\?in=2006-05$/)
 })
 
 async function setCoordinates(path: string, latitude: number, longitude: number, photoIndex = 0) {

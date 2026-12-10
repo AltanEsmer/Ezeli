@@ -30,14 +30,14 @@ export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthr
   const chosen = question?.choices.find(({ id }) => id === playthrough.guesses.get(question.play))
   const author = question?.choices.find(({ id }) => id === question.author)
   return (
-    <section className="notice quote-game">
+    <section className="qg">
       <h1>{t.quoteGame}</h1>
       {questions === undefined && <div aria-busy="true" aria-label={t.loading} />}
       {questions === false && <Retry onClick={refresh} />}
       {question ? <>
         <blockquote lang="tr" dir="auto">{question.quote}</blockquote>
         {!chosen && question.choices.map(({ id, name }) => (
-          <button key={id} className="btn" lang="tr" onClick={() => {
+          <button key={id} className="qg-go" lang="tr" onClick={() => {
             if (playthrough.guesses.has(question.play)) return
             playthrough.guesses.set(question.play, id)
             playthrough.reveal = question.play
@@ -59,5 +59,5 @@ export function QuoteGame({ playthrough, onSessionLost }: { playthrough: Playthr
 
 function MemoryLink({ question, label }: { question: Question; label?: string }) {
   const path = memoryPath(question.memory)
-  return <a className="btn" href={path} lang={label === undefined ? 'tr' : undefined} onClick={follow(path, { path: quotePath }, { kind: 'message', id: question.id, query: '' })}>{label ?? question.quote}</a>
+  return <a className="qg-go" href={path} lang={label === undefined ? 'tr' : undefined} onClick={follow(path, { path: quotePath }, { kind: 'message', id: question.id, query: '' })}>{label ?? question.quote}</a>
 }

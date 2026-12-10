@@ -22,7 +22,7 @@ async function device(browser: Browser, locale: string) {
 // Signs in with a personal link and opens the memory.
 async function open(page: Page, link: string) {
   await page.goto(link)
-  await expect(page.getByRole('article').first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
@@ -111,6 +111,8 @@ test.describe('comments', () => {
     await expect(mine.getByText('Delete this comment?')).toHaveCount(0)
 
     await mine.getByRole('button', { name: 'Delete' }).click()
+    // On a phone a finger needs 44 px.
+    expect((await mine.getByRole('button', { name: 'Yes, delete' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await mine.getByRole('button', { name: 'Yes, delete' }).click()
     await expect(mine).toHaveCount(0)
     await page.reload()

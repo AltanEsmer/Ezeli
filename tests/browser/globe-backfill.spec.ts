@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
-import { addPerson, apiUrl, fruit, ownerCommand, secretKey } from './support.ts'
+import { addPerson, allLocated, apiUrl, fruit, openPlaces, ownerCommand, secretKey, stageDate, stagePhoto } from './support.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -62,8 +62,9 @@ test('a reimport adds one pin and keeps a hidden photo and memory off the globe'
     importAgain()
 
     await page.goto(addPerson(fruit('Fig')))
-    const response = page.waitForResponse((item) => item.url().includes('/rest/v1/located_photos'))
-    await page.getByRole('link', { name: 'Globe', exact: true }).click()
+    await expect(stageDate(page)).toBeVisible()
+    const response = allLocated(page)
+    await openPlaces(page)
     const allPins = await (await response).json() as { display_name: string }[]
     const ownPins = allPins.filter((pin) => people.some(({ name }) => name === pin.display_name))
     expect(ownPins).toEqual([expect.objectContaining({
@@ -73,9 +74,7 @@ test('a reimport adds one pin and keeps a hidden photo and memory off the globe'
     await page.getByRole('button', { name: `Photo sent by ${people[0]!.name}`, exact: true }).click()
     await page.getByRole('link', { name: `Open photo sent by ${people[0]!.name}` }).click()
     await expect(page).toHaveURL(new RegExp(`/m/${kept}$`))
-    const viewer = page.getByRole('dialog', { name: 'Photo' })
-    await expect(viewer.getByRole('img', { name: `Photo sent by ${people[0]!.name}` })).toBeVisible()
-    await viewer.getByRole('button', { name: 'Close' }).click()
+    await expect(stagePhoto(page).getByRole('img', { name: `Photo sent by ${people[0]!.name}` })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Conversation' })).toBeVisible()
     hide(kept!)
   } finally {

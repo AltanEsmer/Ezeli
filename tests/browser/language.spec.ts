@@ -1,9 +1,8 @@
 // The language switch, as a friend uses it, on the memories the real import saved (import.setup.ts).
 import { type Browser, type Page, expect, test } from '@playwright/test'
 import { type Language, labels } from '../../src/i18n.ts'
-import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, sentBy } from './support.ts'
+import { addPerson, apiUrl, fruit, ownerCommand, publishableKey, stageDate } from './support.ts'
 
-const memories = (page: Page) => page.getByRole('article')
 const names = { tr: 'Türkçe', en: 'English' }
 const menuName = { tr: 'Menü', en: 'Menu' }
 
@@ -28,7 +27,7 @@ async function device(browser: Browser, locale: string) {
 // Every piece of fixed text of one language: labels, and the fixed parts around the names in
 // sentences like "Sent by <names>". The names of the two languages themselves are not labels.
 function fragments(language: Language): string[] {
-  return Object.values(labels[language]).flatMap((label) => (typeof label === 'function' ? label('\u0000').split('\u0000') : [label])).filter(Boolean)
+  return Object.values(labels[language]).flatMap((label) => (typeof label === 'function' ? (label as (...args: string[]) => string)('\u0000', '\u0000').split('\u0000') : [label])).filter(Boolean)
 }
 
 // What a friend can read or hear on the screen: its text, and the names of its buttons and pictures.
@@ -62,12 +61,12 @@ for (const language of ['en', 'tr'] as const) {
       const { context, page } = await device(browserType, locale)
       // An owner, so the owner stamp is on the menu that is walked.
       await page.goto(addPerson(fruit('Karpuz'), { owner: true }))
-      await expect(memories(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
       await choose(page, browser, language)
       await page.keyboard.press('Escape')
 
       // The timeline.
-      await expect(sentBy(memories(page)).first()).toContainText(language === 'tr' ? 'gönderdi' : 'Sent by')
+      await expect(page.getByText(language === 'tr' ? /gönderdi$/ : /^Sent by /)).toBeVisible()
       await expectOnly(page, language)
       // The menu.
       const menu = await openMenu(page, language)
@@ -76,52 +75,42 @@ for (const language of ['en', 'tr'] as const) {
       await expect(menu.getByText(labels[language].language, { exact: true })).toBeVisible()
       await expectOnly(page, language)
       await page.keyboard.press('Escape')
-      // The search screen: before a search, with results, with nothing found, while it fails.
-      await page.getByRole('link', { name: labels[language].search, exact: true }).click()
-      const box = page.getByRole('searchbox', { name: labels[language].searchLabel })
+      // The jump box: empty (years and people), with lines, with nothing found, while it fails.
+      await page.getByRole('button', { name: labels[language].jump }).click()
+      const box = page.getByRole('combobox', { name: labels[language].searchLabel })
       await expect(page.getByText(labels[language].searchHint)).toBeVisible()
+      await expect(page.getByRole('group', { name: labels[language].years })).toBeVisible()
+      await expect(page.getByRole('group', { name: labels[language].people })).toBeVisible()
       await expectOnly(page, language)
       await box.fill('güzel')
       await box.press('Enter')
-      await expect(memories(page).first()).toBeVisible()
-      await expect(sentBy(memories(page)).first()).toContainText(language === 'tr' ? 'gönderdi' : 'Sent by')
+      await expect(page.getByRole('group', { name: labels[language].lines }).getByRole('option').first()).toBeVisible()
       await expectOnly(page, language)
       await box.fill('zzzyyy')
       await box.press('Enter')
-      await expect(page.getByRole('heading', { name: labels[language].nothingFound })).toBeVisible()
+      await expect(page.locator('strong', { hasText: labels[language].nothingFound })).toBeVisible()
       await expectOnly(page, language)
       await page.route(/\/rest\/v1\/rpc\/search_memories/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
       await box.fill('güzel')
       await box.press('Enter')
-      await expect(page.getByRole('heading', { name: labels[language].failedTitle })).toBeVisible()
+      await expect(page.getByText(labels[language].failedTitle)).toBeVisible()
       await expectOnly(page, language)
       await page.unroute(/\/rest\/v1\/rpc\/search_memories/)
       await page.goto('/')
-      await expect(memories(page).first()).toBeVisible()
-      // The people page, a person's page and one that is not there.
-      await page.getByRole('link', { name: labels[language].people }).click()
-      await expect(page.getByRole('list', { name: labels[language].people })).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
+      // The scope buttons, a person's scope (with the header line only a PC has room for) and a person who is not there.
+      await expect(page.getByRole('group', { name: labels[language].scope })).toBeVisible()
+      await expect(page.getByRole('button', { name: labels[language].everyone })).toHaveAttribute('aria-pressed', 'true')
       await expectOnly(page, language)
-      await page.getByRole('link', { name: /Limon/ }).click()
-      await expect(page.getByText(labels[language].firstMemory, { exact: true })).toBeVisible()
-      await expect(memories(page).first()).toBeVisible()
+      await page.getByRole('button', { name: 'Limon', exact: true }).click()
+      await expect.poll(() => new URL(page.url()).searchParams.get('of')).toBe('limon')
+      await expect(page.getByRole('button', { name: 'Limon', exact: true })).toHaveAttribute('aria-pressed', 'true')
       await expectOnly(page, language)
       await page.goto('/p/nobody')
       await expect(page.getByRole('heading', { name: labels[language].personMissingTitle })).toBeVisible()
       await expectOnly(page, language)
-      // The people page when it cannot load.
-      await page.route(/\/rpc\/people_page/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
-      await page.goto('/people')
-      await expect(page.getByRole('heading', { name: labels[language].failedTitle })).toBeVisible()
-      await expectOnly(page, language)
-      await page.unroute(/\/rpc\/people_page/)
-      await page.route(/\/rpc\/people_page/, (route) => route.fulfill({ json: [] }))
-      await page.goto('/people')
-      await expect(page.getByRole('heading', { name: labels[language].noPeople })).toBeVisible()
-      await expectOnly(page, language)
-      await page.unroute(/\/rpc\/people_page/)
       await page.goto('/')
-      await expect(memories(page).first()).toBeVisible()
+      await expect(stageDate(page)).toBeVisible()
       // The timeline when it cannot load, and when it is empty.
       // (A network failure would be retried by the client for several seconds; a refusal is not.)
       await page.route(/\/rest\/v1\/(rpc\/)?timeline/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
@@ -135,6 +124,60 @@ for (const language of ['en', 'tr'] as const) {
       await expectOnly(page, language)
       await page.unroute(/\/rest\/v1\/(rpc\/)?timeline/)
       // Sign-in failing, still in the person's language? Not known yet: the private pages follow the browser.
+      await context.close()
+    })
+  })
+
+  test.describe(`the popups, the viewer, the game and the notes, with the person's language ${language}`, () => {
+    test.use({ locale: language === 'tr' ? 'en-US' : 'tr-TR' })
+
+    test('show no label of the other language', async ({ browser: browserType }) => {
+      const { context, page } = await device(browserType, language === 'tr' ? 'en-US' : 'tr-TR')
+      const l = labels[language]
+      const popup = (name: string) => page.getByRole('dialog', { name, exact: true })
+      await page.goto(addPerson(fruit('Karpuz')))
+      await expect(stageDate(page)).toBeVisible()
+      await choose(page, language === 'tr' ? 'en' : 'tr', language)
+      await page.keyboard.press('Escape')
+      await expect(stageDate(page)).toBeVisible()
+      // Ask Ezeli, on both of its tabs.
+      await page.getByRole('button', { name: l.askEzeli }).click()
+      await expect(popup(l.askEzeli)).toBeVisible()
+      await expectOnly(page, language)
+      await popup(l.askEzeli).getByRole('tab', { name: l.whatIf }).click()
+      await expect(popup(l.askEzeli).getByRole('button', { name: l.aiGenerate })).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.askEzeli)).toHaveCount(0)
+      // Places, Add memory (with its empty form) and the full-screen photo.
+      await page.getByRole('button', { name: new RegExp(`^${l.placesOpen}`) }).click()
+      await expect(popup(l.placesTitle)).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.placesTitle)).toHaveCount(0)
+      await page.getByRole('button', { name: l.addMemory }).click()
+      await expect(popup(l.addMemory)).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.addMemory)).toHaveCount(0)
+      await page.getByRole('figure').getByRole('button', { name: language === 'tr' ? /^\d+\. fotoğrafı aç$/ : /^Open photo \d+$/ }).first().click()
+      await expect(popup(l.photo)).toBeVisible()
+      await expectOnly(page, language)
+      await page.keyboard.press('Escape')
+      await expect(popup(l.photo)).toHaveCount(0)
+      // The game, with a made-up round, and the page of a memory that is not there.
+      await page.route('**/rpc/quote_questions', (route) => route.fulfill({ json: { questions: [{ play: 'p1', id: 'm1', quote: 'Mango lantern', memory: 'nowhere', author: 'a', choices: [{ id: 'a', name: 'Limon' }, { id: 'b', name: 'Karpuz' }] }] } }))
+      await page.goto('/who-said-it')
+      await expect(page.getByRole('blockquote')).toHaveText('Mango lantern')
+      await expectOnly(page, language)
+      await page.goto(`/m/${'0'.repeat(32)}`)
+      await expect(page.getByRole('heading', { name: l.memoryMissingTitle })).toBeVisible()
+      await expectOnly(page, language)
+      // The note of a Kept scope with nothing kept, with the way back to Everyone in it.
+      await page.goto('/?of=_kept')
+      await expect(page.getByRole('heading', { name: l.nothingKeptTitle })).toBeVisible()
+      await expect(page.getByRole('button', { name: l.everyone })).toBeVisible()
+      await expectOnly(page, language)
       await context.close()
     })
   })
@@ -162,8 +205,8 @@ for (const language of ['en', 'tr'] as const) {
 test.describe('switching', () => {
   test('changes every label and every date at once, with no reload', async ({ page }) => {
     await page.goto(addPerson(fruit('Çilek')))
-    await expect(memories(page).first()).toBeVisible()
-    await expect(memories(page).getByRole('heading')).toHaveText(['Saturday, July 15, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023', 'Sunday, January 22, 2023'])
+    await expect(stageDate(page)).toBeVisible()
+    await expect(stageDate(page)).toHaveText('Saturday, July 15, 2023')
     await page.evaluate(() => ((window as unknown as { stillHere: boolean }).stillHere = true))
     const menu = await openMenu(page, 'en')
     // Until the person chooses, the circled one is the browser's.
@@ -174,13 +217,13 @@ test.describe('switching', () => {
 
     await expect(page.getByRole('dialog', { name: 'Menü' }).getByRole('button', { name: 'Bu cihazdan çık' })).toBeVisible()
     await expectOnly(page, 'tr')
-    await expect(memories(page).getByRole('heading')).toHaveText(['15 Temmuz 2023 Cumartesi', '14 Temmuz 2023 Cuma', '5 Mart 2023 Pazar', '22 Ocak 2023 Pazar'])
-    await expect(sentBy(memories(page)).first()).toHaveText('Fıstık gönderdi')
+    await expect(stageDate(page)).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(page.getByText('Fıstık gönderdi')).toBeVisible()
     expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(true)
 
     await page.getByRole('dialog', { name: 'Menü' }).getByRole('button', { name: 'English' }).click()
 
-    await expect(memories(page).getByRole('heading')).toHaveText(['Saturday, July 15, 2023', 'Friday, July 14, 2023', 'Sunday, March 5, 2023', 'Sunday, January 22, 2023'])
+    await expect(stageDate(page)).toHaveText('Saturday, July 15, 2023')
     await expectOnly(page, 'en')
   })
 
@@ -194,10 +237,10 @@ test.describe('switching', () => {
     const second = await device(browser, 'en-US')
     await second.page.goto(link)
 
-    await expect(memories(second.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(stageDate(second.page)).toHaveText('15 Temmuz 2023 Cumartesi')
     await expectOnly(second.page, 'tr')
     await first.page.reload()
-    await expect(memories(first.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(stageDate(first.page)).toHaveText('15 Temmuz 2023 Cumartesi')
     await first.context.close()
     await second.context.close()
   })
@@ -211,7 +254,7 @@ test.describe('switching', () => {
     const other = await device(browser, 'tr-TR')
     await other.page.goto(addPerson(fruit('Limon')))
 
-    await expect(memories(other.page).getByRole('heading').first()).toHaveText('15 Temmuz 2023 Cumartesi')
+    await expect(stageDate(other.page)).toHaveText('15 Temmuz 2023 Cumartesi')
     await chooser.context.close()
     await other.context.close()
   })
@@ -233,7 +276,7 @@ test.describe('saving the choice', () => {
     const { context, page } = await device(browser, 'en-US')
     const link = addPerson(fruit('Limon'))
     await page.goto(link)
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     // The first save is slow: it would reach the server last.
     let calls = 0
     await page.route(/\/rpc\/set_my_language/, async (route) => {
@@ -265,7 +308,7 @@ test.describe('saving the choice', () => {
   test('tells the friend in one line, in the current language, when it cannot be saved', async ({ browser }) => {
     const { context, page } = await device(browser, 'en-US')
     await page.goto(addPerson(fruit('Limon')))
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     await page.route(/\/rpc\/set_my_language/, (route) => route.fulfill({ status: 400, json: { message: 'no' } }))
 
     await (await openMenu(page, 'en')).getByRole('button', { name: 'Türkçe' }).click()
@@ -283,7 +326,7 @@ test.describe('what the app may write about a person', () => {
     const { context, page } = await device(browser, 'en-US')
     const name = fruit('Karpuz')
     await page.goto(addPerson(name))
-    await expect(memories(page).first()).toBeVisible()
+    await expect(stageDate(page)).toBeVisible()
     const token = await page.evaluate(() => {
       const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'))!
       return JSON.parse(localStorage.getItem(key)!).access_token as string

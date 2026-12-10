@@ -545,7 +545,8 @@ test('the people pages and search count and find nothing that is hidden: a photo
   const comment = await friend.from('comments').insert({ memory_id: second.id, body: 'kuşkonmaz zamanı' }).select('id').single()
   expect(comment.error).toBeNull()
   const person = async (slug: string) => (await friend.rpc('person_page', { p_person: slug })).data as { photo_count: number; first: { at: string } | null; last: { at: string } | null } | null
-  const months = async (slug: string) => ((await friend.rpc('person_months', { p_person: slug })).data ?? []) as { month: string; memories: number }[]
+  // How many memories a person's scope holds (the strip with the person argument).
+  const inScope = async (slug: string) => ((await friend.rpc('timeline_strip', { p_person: slug })).data as { total: number }).total
   const recent = async (slug: string) => ((await friend.rpc('people_page')).data as { id: string; photos: { thumb: string }[] }[]).find((row) => row.id === slug)!.photos.map((photo) => photo.thumb)
   const search = async (words: string) => ((await friend.rpc('search_memories', { p_query: words })).data ?? []) as { id: string; key: string }[]
   const thumbOfC = (await rows<{ thumb_path: string }>(owner.from('photos').select('thumb_path, memories!inner(chat_id)').eq('memories.chat_id', chatId).order('at'))).map((p) => p.thumb_path)[2]!
@@ -570,13 +571,13 @@ test('the people pages and search count and find nothing that is hidden: a photo
   const remaining = (await rows<{ at: string }>(owner.from('memories').select('at').eq('chat_id', chatId)))[0]!.at
   expect(new Date((await person(limon))!.first!.at).getTime()).toBe(new Date(remaining).getTime())
   expect(new Date((await person(limon))!.last!.at).getTime()).toBe(new Date(remaining).getTime())
-  expect((await months(limon)).reduce((all, row) => all + row.memories, 0)).toBeGreaterThan(0)
+  expect(await inScope(limon)).toBe(1)
   expect(await recent(fistik)).toEqual([])
   const empty = await person(fistik)
   expect(empty!.photo_count).toBe(0)
   expect(empty!.first).toBeNull()
   expect(empty!.last).toBeNull()
-  expect((await months(fistik)).filter((row) => row.month === '2023-08')).toEqual([])
+  expect(await inScope(fistik)).toBe(0)
   expect((await rows(friend.from('timeline').select('id').eq('chat_name', chat))).length).toBe(1)
 
   // Search: no word that only a hidden message or the comment on the removed memory held, and no name

@@ -1,64 +1,60 @@
-/* The shell: the bar, the page it frames, the menu and the small pages. Wide is 900 px and more. */
+/* The shell: the header, the page it frames, the menu and the small pages. Wide is 900 px and more. */
 .shell {
   min-height: 100vh;
   min-height: 100dvh;
 }
 
-/* The bar. Narrow: a strip at the top. Wide: a column fixed on the left. */
-.bar {
+/* The header: 64 px on a phone and 72 px on a PC, with a 1 px line under it. */
+.top {
   position: sticky;
   top: 0;
   z-index: 5;
+  height: var(--bar-h);
+  background: var(--bg);
+  border-bottom: 1px solid var(--s4);
+  font-family: var(--font);
+  font-size: var(--text-md);
+}
+.top nav {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  height: var(--bar-h);
+  height: 100%;
   padding: 0 max(var(--space-4), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-md);
 }
-.bar a,
-.bar button {
+.top a,
+.top button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--space-2);
   border-radius: var(--radius);
-  color: var(--muted);
+  color: var(--mut);
   text-decoration: none;
-  font-weight: 400;
+  font-weight: 500;
 }
-.bar a[aria-current='page'] {
-  color: var(--ink);
-  font-weight: 600;
-  border-radius: 0;
-  box-shadow: inset 0 -2px 0 var(--mark);
+.top a:hover,
+.top button:hover {
+  color: var(--text);
 }
-.bar .brand {
+.top .brand {
   margin-right: auto;
   padding-left: 0;
-  color: var(--ink);
-  font-size: var(--text-lg);
+  color: var(--text);
+  font-size: 17px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
-.bar .home,
-.bar .import-full {
-  display: none;
+@media (max-width: 419px) {
+  .top nav { gap: 0; }
 }
 @media (max-width: 359px) {
-  .bar { gap: 0; }
-  .bar a, .bar button { padding-inline: var(--space-1); }
+  .top a, .top button { padding-inline: var(--space-1); }
 }
-.bar .menu {
-  color: var(--ink);
+.top .menu {
+  color: var(--text);
 }
-.bar .menu .name {
-  display: none;
-}
-
-/* A memory on a phone has only its back link: the bar is for wide windows there. */
-.shell.bare .bar {
+.top .menu .name {
   display: none;
 }
 
@@ -67,138 +63,37 @@
 }
 
 @media (min-width: 900px) {
-  .shell {
-    padding-left: var(--side);
+  .top nav {
+    gap: var(--space-2);
+    padding: 0 64px;
   }
-  .shell.bare .bar {
-    display: flex;
+  .top .menu .word {
+    display: none;
   }
-  .bar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: var(--side);
-    height: auto;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    padding: var(--space-5) var(--space-4);
-    border-bottom: 0;
-    border-right: 1px solid var(--line);
-  }
-  .bar .brand {
-    margin: 0 0 var(--space-5);
-  }
-  .bar a[aria-current='page'] {
-    box-shadow: inset 2px 0 0 var(--mark);
-    background: var(--surface);
-  }
-  .bar .home,
-  .bar .import-full {
-    display: inline-flex;
-  }
-  .bar .import-short { display: none; }
-  .bar .menu {
-    margin-top: auto;
-    justify-content: flex-start;
-    overflow: hidden;
-  }
-  .bar .menu .name {
+  .top .menu .name {
     display: block;
+    max-width: 20ch;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .bar .menu .word {
-    display: none;
   }
 }
 
 /* The menu: one card on a dimmed page. Narrow: in the middle under the top. Wide: beside the name
    at the bottom of the bar that opens it. */
-.scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: rgb(0 0 0 / 0.55);
-}
-.sheet {
-  position: fixed;
-  z-index: 11;
-  top: 72px;
-  left: 50%;
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-  width: min(360px, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100dvh - 96px);
-  overflow-y: auto;
-  padding: var(--space-5);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  translate: -50% 0;
-}
-.sheet small,
-.lang small {
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.sheet .who {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.sheet .x {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  width: 44px;
-  height: 44px;
-  font-size: var(--text-xl);
-  line-height: 1;
-  text-align: center;
-}
-.sheet .owner {
-  padding: 1px var(--space-2);
-  border: 1px solid var(--mark);
-  border-radius: var(--radius);
-  color: var(--accent);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.lang {
-  display: grid;
-  gap: var(--space-1);
-}
-.lang > div {
-  display: flex;
-  gap: var(--space-2);
-}
-.lang button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.lang button[aria-pressed='true'] {
-  border-color: var(--mark);
-  font-weight: 600;
-}
-.lang .failed {
-  font-size: var(--text-sm);
-  color: var(--accent);
-}
-@media (min-width: 900px) {
-  .sheet {
-    top: auto;
-    bottom: var(--space-4);
-    left: calc(var(--side) + var(--space-2));
-    translate: none;
-    max-height: calc(100dvh - 2 * var(--space-4));
-  }
-}
+.scrim { position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / 0.55); }
+.sheet { position: fixed; z-index: 11; top: calc(var(--bar-h) + var(--space-2)); left: 50%; display: grid; gap: var(--space-3); justify-items: start; width: min(360px, calc(100vw - 2 * var(--space-4))); max-height: calc(100dvh - var(--bar-h) - 24px); overflow-y: auto; padding: var(--space-5); border-radius: 20px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--s4), 0 30px 90px rgb(0 0 0 / 0.45); color: var(--text); font-family: var(--font); translate: -50% 0; }
+.sheet small, .lang small { font-size: var(--text-sm); color: var(--mut); }
+.sheet .who { font-size: var(--text-xl); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.sheet .x { position: absolute; top: var(--space-2); right: var(--space-2); width: 44px; height: 44px; font-size: var(--text-xl); line-height: 1; text-align: center; }
+.sheet .owner { padding: 1px var(--space-2); border: 1px solid var(--mark); border-radius: var(--radius); color: var(--accent); font-size: var(--text-sm); font-weight: 600; }
+.lang { display: grid; gap: var(--space-1); }
+.lang > div { display: flex; gap: var(--space-2); }
+.lang button { min-width: 44px; min-height: 44px; padding: 0 var(--space-4); border-radius: 12px; background: var(--s3); }
+.lang button:hover { background: var(--s4); }
+.lang button[aria-pressed='true'] { background: var(--s4); box-shadow: inset 0 0 0 2px var(--mark); font-weight: 600; }
+.lang .failed { font-size: var(--text-sm); color: var(--accent); }
+@media (min-width: 900px) { .sheet { left: auto; right: 64px; translate: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .scrim,
   .sheet {
@@ -215,41 +110,22 @@
   }
 }
 
-.notice {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-3);
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-}
-.content > .notice {
-  min-height: calc(100dvh - var(--bar-h));
-}
-.notice .brand {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--muted);
-}
-.notice h1 {
-  font-size: var(--text-xxl);
-  font-weight: 600;
-  line-height: 1.1;
-  text-wrap: balance;
-}
-.notice p {
-  max-width: 36ch;
-  color: var(--muted);
-}
-.notice .btn {
-  justify-self: center;
-  margin-top: var(--space-2);
-}
+/* The head of a popup (Ask Ezeli, Add memory, Places): its title and a round close button. */
+.pop-head { flex: none; display: flex; align-items: center; justify-content: space-between; }
+.pop-head h2 { font-size: var(--text-lg); font-weight: 600; }
+.pop-head button { width: 44px; height: 44px; margin: -8px -10px -8px 0; border-radius: 50%; color: var(--soft); font-size: 26px; line-height: 1; text-align: center; }
+.pop-head button:hover { background: var(--s3); color: var(--text); }
 
-@media (min-width: 900px) {
-  .content > .notice {
-    min-height: 100dvh;
-  }
-}
+.notice { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: var(--space-6) var(--space-4); }
+.content > .notice { min-height: calc(100dvh - var(--bar-h)); }
+.content > .notice .brand { display: none; }
+.notice > div { display: grid; justify-items: center; gap: var(--space-3); width: min(480px, 100%); padding: var(--space-6) var(--space-5); border-radius: 20px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); text-align: center; overflow-wrap: anywhere; }
+.notice .brand { color: var(--mut); font-size: var(--text-lg); font-weight: 600; }
+.notice h1 { font-size: var(--text-xxl); font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.notice p { max-width: 36ch; color: var(--mut); }
+.notice .btn { justify-self: center; margin-top: var(--space-2); }
+
+/* The muted line of the stage's header: how many memories there are, and since when. */
+.top .line { flex: 0 1 auto; min-width: 0; margin: 0 auto 0 var(--space-4); overflow: hidden; color: var(--mut); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.top .brand:has(+ .line) { margin-right: 0; }
+

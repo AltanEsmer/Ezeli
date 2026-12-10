@@ -1,0 +1,44 @@
+/* Ask Ezeli: the popup of the archive assistant and What if (spec 116, ticket 124). Wide: above the strip at
+   the bottom left, 380px wide; from 1180px the stage moves aside so nothing is covered. Narrow: a sheet over
+   the page, above the strip so the marks of an answer's sources stay in view. Docs: docs/design.md. */
+.ask { position: absolute; z-index: 6; inset-inline-start: var(--pad); bottom: calc(var(--ts-h) + 8px); width: 380px; max-height: min(600px, calc(100% - var(--ts-h) - 24px)); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; background: var(--s1); color: var(--text); box-shadow: inset 0 0 0 1px var(--s4), 0 30px 90px rgb(0 0 0 / 0.45); }
+.ask [role='tablist'] { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--s2); }
+.ask [role='tab'] { flex: 1; min-height: 44px; padding: 0 8px; border-radius: 10px; color: var(--soft); font-weight: 500; text-align: center; }
+.ask [role='tab'][aria-selected='true'] { background: var(--s4); color: var(--text); font-weight: 600; }
+.ask-wait { flex: none; color: var(--accent); font-size: var(--text-sm); }
+.ask [role='tabpanel'] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: thin; }
+.ask[hidden], .ask [hidden] { display: none; }
+.ask-log { flex: 1 1 auto; min-height: 112px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; scrollbar-width: thin; }
+.ask-log > div { display: flex; flex-direction: column; gap: 8px; }
+.ask-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 14px; background: var(--s4); overflow-wrap: anywhere; white-space: pre-wrap; }
+.ask-a { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 100%; padding: 10px 14px; border-radius: 14px; background: var(--s3); overflow-wrap: anywhere; white-space: pre-wrap; }
+.ask-a h3 { font-size: var(--text-md); font-weight: 600; }
+.ask-a ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ask-chip { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 6px; border-radius: 10px; background: var(--s4); color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; transition: filter 0.15s; }
+.ask-chip:hover { filter: brightness(1.15); }
+.ask-chip img { flex: none; width: 32px; height: 32px; border-radius: 7px; object-fit: cover; background: var(--s3); }
+.ask-photo { display: flex; align-items: center; gap: 12px; margin: 0; }
+.ask-photo img { flex: none; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--s4); }
+.ask-photo figcaption { display: grid; min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ask small { color: var(--mut); font-size: 12px; }
+/* The line about what is sent sits beside the send button, so a low window keeps room for the answer. */
+.ask form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; }
+.ask label { grid-column: 1 / -1; display: grid; gap: 6px; color: var(--soft); font-size: var(--text-sm); }
+.ask textarea { width: 100%; min-height: 48px; max-height: 120px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--s2); color: var(--text); field-sizing: content; resize: none; }
+.ask form p { color: var(--mut); font-size: 12px; line-height: 1.4; }
+.ask form .btn { justify-self: end; }
+.ask [role='alert'] { display: grid; gap: 8px; justify-items: start; color: var(--accent); }
+
+/* From 1180px the stage moves aside by the popup's width, so nothing is covered. */
+@media (min-width: 1180px) {
+  .stage.asking { --gap: 56px; }
+  .stage.asking .scene, .stage.asking .steps { padding-left: calc(var(--pad) + 412px); }
+}
+
+@media (max-width: 899.98px) {
+  .ask { position: fixed; inset-inline: 8px; bottom: calc(var(--ts-h) + env(safe-area-inset-bottom) + 8px); width: auto; height: clamp(260px, calc(100dvh - var(--bar-h) - var(--ts-h) - 40px), 520px); max-height: none; }
+}
+/* A window too low to leave room for an answer above the strip (most phones in a browser): the sheet covers it. */
+@media (max-width: 899.98px) and (max-height: 759.98px) {
+  .ask { bottom: 8px; height: calc(100dvh - var(--bar-h) - 16px); }
+}

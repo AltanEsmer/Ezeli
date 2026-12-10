@@ -1,63 +1,92 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { fadeMs } from './fade.ts'
-import { type Language, getLanguage, setLanguage, subscribeLanguage, t } from './i18n.ts'
-import { follow, globePath } from './route.ts'
+import { type Language, formatCount, formatMonth, getLanguage, language, setLanguage, subscribeLanguage, t } from './i18n.ts'
+import { usePerson, useStrip } from './memory.ts'
+import { useWide } from './photos.tsx'
+import { AddMemory } from './AddMemory.tsx'
+import { Jump } from './Jump.tsx'
+import { Places } from './Places.tsx'
+import { KEPT, follow, rootPath, showLayer, useLayer, useScope } from './route.ts'
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
-type Place = 'timeline' | 'people' | 'search' | 'photo-import' | 'globe'
-
-// The shell of a signed-in person: the bar (left on a PC, top on a phone), the menu and the page it
-// frames. `bare` is a memory on a phone: only its own back link, so the photo gets the room.
+// The shell of a signed-in person: the header (the name Ezeli, which opens the newest memory of the
+// scope, the jump box button and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
 export function Shell(props: {
   person: Person
   onSignOut: () => void
-  place?: Place
+  onSessionLost: () => void
   screen: string
-  bare: boolean
-  photoImport: React.ReactNode
+  stage: boolean
   children: React.ReactNode
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
-  const { person } = props
-  const link = (place: Place, path: string, label: string, className?: string) => (
-    <a href={path} className={className} aria-current={props.place === place ? 'page' : undefined} onClick={follow(path)}>
-      {label}
-    </a>
-  )
+  const { person, stage } = props
+  const home = rootPath(useScope())
+  const layer = useLayer()
+  const jump = layer === 'jump'
+  // Ctrl or Cmd with K opens the jump box; so does the slash, unless a field has the focus. Not over another dialog (the popup of Ask Ezeli does not count).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const typing = (event.target as Element).closest('input, textarea, select, [contenteditable]')
+      const asked = event.key === '/' ? !typing && !event.ctrlKey && !event.metaKey && !event.altKey : (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'
+      if (!asked || event.defaultPrevented) return
+      // The browser's own Ctrl+K never runs; over another dialog the key does nothing, and on the open box it closes it.
+      if (event.key !== '/') event.preventDefault()
+      if (jump) return event.key === '/' ? undefined : history.back()
+      if (document.querySelector('[role="dialog"]:not(.ask)')) return
+      event.preventDefault()
+      showLayer('jump')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [jump])
   return (
-    <div className={`shell${props.bare ? ' bare' : ''}`}>
-      <nav className="bar" aria-label={t.places}>
-        <a className="brand" href="/" onClick={follow('/')}>
-          Ezeli
-        </a>
-        {link('timeline', '/', t.memories, 'home')}
-        {link('people', '/people', t.people)}
-        {link('search', '/search', t.search)}
-        {link('globe', globePath, t.globe)}
-        <a href="/import" aria-label={t.importPhotos} aria-current={props.place === 'photo-import' ? 'page' : undefined} onClick={follow('/import')}>
-          <span className="import-full">{t.importPhotos}</span><span className="import-short">{t.importShort}</span>
-        </a>
-        <button className="menu" aria-label={`${t.menu}: ${person.display_name}`} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
-          <span className="word">{t.menu}</span>
-          <span className="name" lang="tr">
-            {person.display_name}
-          </span>
-        </button>
-      </nav>
-      {/* Keep selected files and form values when a friend opens a saved memory. */}
-      <main hidden={props.place !== 'photo-import'} className="content fade-in">
-        {props.photoImport}
+    <div className={stage ? 'shell on-stage' : 'shell'}>
+      <header className="top">
+        <nav aria-label={t.pages}>
+          <a className="brand" href={home} onClick={follow(home)}>
+            Ezeli
+          </a>
+          {stage && <ArchiveLine />}
+          <button className="jump-open" aria-label={t.jump} aria-haspopup="dialog" aria-expanded={jump} onClick={() => showLayer('jump')}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.500 10.500 3 3" /></svg>
+            <span>{t.jump}</span>
+            <kbd aria-hidden="true">/</kbd>
+          </button>
+          <button className="menu" aria-label={`${t.menu}: ${person.display_name}`} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
+            <span className="word">{t.menu}</span>
+            <span className="name" lang="tr">
+              {person.display_name}
+            </span>
+          </button>
+        </nav>
+      </header>
+      <main key={props.screen} className="content fade-in">
+        {props.children}
       </main>
-      {props.place !== 'photo-import' && (
-        <main key={props.screen} className="content fade-in">
-          {props.children}
-        </main>
-      )}
+      {/* Add memory is always here, so the files chosen and the text typed stay while it is closed. */}
+      <AddMemory person={person} stage={stage} onSessionLost={props.onSessionLost} />
+      {jump && <Jump stage={stage} onSessionLost={props.onSessionLost} />}
+      {layer === 'places' && <Places onSessionLost={props.onSessionLost} />}
       {menuOpen && <Menu person={person} onClose={closeMenu} onSignOut={props.onSignOut} />}
     </div>
   )
+}
+
+// "1,480 memories since March 2019", or for a person "In 212 of 1,480 memories, 38 photos sent": on the
+// stage of a wide screen only, as a narrow header has no room. The Kept scope: "12 kept of 774 memories".
+function ArchiveLine() {
+  const scope = useScope()
+  const everyone = useStrip()
+  const mine = useStrip('', undefined, scope)
+  const who = usePerson(scope)
+  const count = (n: number) => formatCount(language, n)
+  if (!useWide() || !everyone) return null
+  if (scope === KEPT) return mine ? <p className="line">{t.keptOf(count(mine.total), count(everyone.total))}</p> : null
+  if (scope) return who?.status === 'ready' && mine ? <p className="line">{t.inMemories(count(mine.total), count(everyone.total))}, {t.photosSent(count(who.photos))}</p> : null
+  return <p className="line">{t.memoryCount(count(everyone.total))}{t.sinceMonth(formatMonth(language, everyone.first.at.slice(0, 7)))}</p>
 }
 
 function Menu(props: { person: Person; onClose: () => void; onSignOut: () => void }) {

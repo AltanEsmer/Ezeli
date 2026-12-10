@@ -1,0 +1,33 @@
+/* The jump box (spec 116, ticket 125): one field and its results, over a dimmed page. Wide (900px up): a card
+   centred under the header, 640px wide. Narrow: a sheet at the top, 8px from the sides. Docs: docs/design.md. */
+.jump-open kbd { padding: 1px 7px; border-radius: 6px; background: var(--s3); color: var(--soft); font: 500 var(--text-sm) / 1.4 var(--font); }
+.jump-open kbd, .jump-open span { display: none; }
+.top .jump-open { min-width: 44px; justify-content: center; }
+.jump-more { min-height: 44px; padding: 0 12px; color: var(--soft); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 3px; }
+.jump-more:hover { color: var(--text); }
+.jump { position: fixed; z-index: 11; inset: 8px 8px auto; max-height: calc(100dvh - 16px); display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 20px; background: var(--s1); color: var(--text); font-family: var(--font); box-shadow: inset 0 0 0 1px var(--s4), 0 30px 90px rgb(0 0 0 / 0.45); }
+.jump-head { flex: none; display: flex; align-items: center; gap: 8px; }
+.jump-head input { flex: 1; min-width: 0; height: 56px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--s3); color: var(--text); font-size: var(--text-lg); }
+.jump-head input::placeholder { color: var(--mut); opacity: 1; }
+.jump-head input:focus-visible { outline-offset: 0; }
+.jump-head button { flex: none; width: 44px; height: 44px; border-radius: 50%; color: var(--soft); font-size: 26px; line-height: 1; text-align: center; }
+.jump-head button:hover { background: var(--s3); color: var(--text); }
+.jump-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.jump-body [hidden] { display: none; }
+.jump-note { padding: 8px 12px; color: var(--mut); font-size: var(--text-sm); }
+.jump-note strong { color: var(--text); font-weight: 600; }
+.jump [role='group'] > p { padding: 12px 12px 4px; color: var(--mut); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.jump [role='option'] { display: flex; color: inherit; text-decoration: none; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-height: 48px; padding: 10px 12px; border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
+.jump [role='option']:hover, .jump [role='option'][aria-selected='true'] { background: var(--s3); }
+.jump [role='option'][aria-selected='true'] { box-shadow: inset 3px 0 0 var(--mark); }
+.jump [role='option'] small { color: var(--mut); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* A line: who wrote it and when above, the words under, as the conversation shows them. */
+.jump [role='option']:has(> span[dir]) { display: grid; justify-content: stretch; }
+.jump [role='option'] > span[dir] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.4; }
+.jump [role='alert'] { display: grid; gap: 8px; justify-items: start; padding: 8px 12px; color: var(--accent); }
+
+@media (min-width: 900px) {
+  .jump-open kbd, .jump-open span { display: inline; }
+  .jump-open { gap: 8px; }
+  .jump { inset: calc(var(--bar-h) + 24px) auto auto 50%; width: 640px; max-height: min(560px, calc(100dvh - var(--bar-h) - 48px)); translate: -50% 0; }
+}
