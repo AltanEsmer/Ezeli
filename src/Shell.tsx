@@ -26,7 +26,7 @@ export function Shell(props: {
   const home = rootPath(useScope())
   const layer = useLayer()
   const jump = layer === 'jump'
-  // Ctrl or Cmd with K opens the jump box; so does the slash, unless a field has the focus. Not over another dialog (the popup of Ask Ezeli does not count).
+  // Jump shortcuts may leave compact Ask Ezeli, but never interrupt a reader.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const typing = (event.target as Element).closest('input, textarea, select, [contenteditable]')

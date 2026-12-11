@@ -86,15 +86,15 @@ export function navigate(path: string, options: { replace?: boolean; keep?: bool
 export const openingPhoto = () => (history.state as { openingPhoto?: string } | null)?.openingPhoto ?? location.hash.match(/^#photo=([0-9a-f-]{36})$/i)?.[1]
 export const clearOpeningPhoto = () => history.replaceState({ ...history.state, openingPhoto: undefined }, '', location.pathname + location.search)
 
-// A viewer layer (`true`), the popup of Ask Ezeli (`'ask'`), the jump box (`'jump'`), Places (`'places'`) or Add memory (`'add'`) shares the current URL and gets its own Back step.
-export type Layer = true | 'ask' | 'jump' | 'places' | 'add'
+// A layer shares the current URL and gets its own Back step.
+export type Layer = true | 'ask' | 'comments' | 'jump' | 'places' | 'add'
 export function pushLayer(layer: Layer = true) {
   history.pushState({ depth: depth() + 1, layer, from: cameFrom(), conversationJump: history.state?.conversationJump }, '')
   window.dispatchEvent(new Event(CHANGED))
 }
 
-// The jump box, Places and Add memory open over the page they are asked on; over the popup of Ask Ezeli or of Add memory they leave that one first.
-export function showLayer(layer: 'jump' | 'places' | 'add') {
+// Leave Ask Ezeli or Add memory before opening another layer over the current page.
+export function showLayer(layer: 'comments' | 'jump' | 'places' | 'add') {
   const push = () => pushLayer(layer)
   if (history.state?.layer !== 'ask' && history.state?.layer !== 'add') return push()
   addEventListener('popstate', push, { once: true })

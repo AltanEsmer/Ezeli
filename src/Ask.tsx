@@ -48,7 +48,9 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
     <div ref={dialog} className={shown && expanded ? 'ask reader' : 'ask'} role={shown ? 'dialog' : undefined} aria-modal={shown || undefined} aria-label={t.askEzeli} hidden={!shown}>
       <div className="pop-head">
         <h2>{t.askEzeli}</h2>
-        <button className="reader-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t.collapse : t.expand}</button>
+        <button className="reader-toggle" aria-expanded={expanded} onClick={(event) => { event.currentTarget.focus(); setExpanded(!expanded) }}>
+          <span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? t.collapse : t.expand}
+        </button>
         <button ref={close} aria-label={t.close} onClick={onClose}>×</button>
       </div>
       <div role="tablist" aria-label={t.askEzeli} onKeyDown={turn}>{tab('archive', t.askArchive)}{tab('whatif', t.whatIf)}</div>

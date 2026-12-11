@@ -1,7 +1,4 @@
-/* The stage: one memory shown large (spec 116). Graphite colours and Inter, dark or light with the
-   device. Wide (900 px and more): two columns, the photo on the left with the arrows beside it, the
-   words on the right with their own scroll, and the timeline strip under both (strip.css). Narrow: one
-   page that scrolls, with the strip fixed at the bottom. Docs: docs/design.md. */
+/* Stage layout at both sizes is documented in docs/design.md. */
 .shell.on-stage {
   --pad: 64px;
   --gap: 88px;
@@ -74,14 +71,14 @@
 .mem-more:hover { background: var(--s4); }
 .mem-clip { display: block; width: min(100%, 540px); max-height: 60vh; }
 
-.related h2 { font-size: var(--text-md); font-weight: 600; }
+.cm h2, .related h2 { font-size: var(--text-md); font-weight: 600; }
 .related a { display: grid; align-content: center; min-height: 44px; padding-block: var(--space-2); overflow-wrap: anywhere; color: var(--accent); }
 .related small { color: var(--mut); }
 
 /* The comment row at the bottom of the column. */
 /* A row too narrow for all four gives the field and send the first line, so Keep and What if stay together. */
 .acts { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; container-type: inline-size; }
-.acts textarea { flex: 1 1 220px; min-width: 0; min-height: 44px; max-height: 120px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--s2); color: var(--text); field-sizing: content; resize: none; }
+.acts textarea { flex: 1 1 220px; min-width: 0; min-height: 44px; max-height: 120px; padding: 11px 14px; border-radius: 10px; background: var(--s2); color: var(--text); field-sizing: content; resize: none; }
 .acts textarea::placeholder { color: var(--mut); }
 @container (max-width: 519.98px) { .acts textarea { flex-basis: calc(100% - 52px); } }
 .acts .send { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--s2); color: var(--text); transition: transform 0.2s var(--spring); }
@@ -141,9 +138,9 @@
 .scene.older { --dx: -1; }
 .scene.newer { --dx: 1; }
 .scene.older .photo, .scene.newer .photo { animation: slide-in 0.4s var(--ease) both; }
-.scene.older .side, .scene.newer .side { animation: side-in 0.4s var(--ease) both; }
+:is(.scene.older, .scene.newer) .side:not(.reader) { animation: side-in 0.4s var(--ease) both; }
 /* A drag changes memories in 160 ms and does not slide. */
-.scene.quick .photo, .scene.quick .side { animation: quick-in var(--fade) ease-out both; }
+.scene.quick :is(.photo, .side:not(.reader)) { animation: quick-in var(--fade) ease-out both; }
 @keyframes quick-in { from { opacity: 0; } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(calc(var(--dx) * 90px)) scale(0.94); } }
 @keyframes side-in { from { opacity: 0; transform: translateY(calc(var(--dx) * 12px)); } }

@@ -1,10 +1,9 @@
-/* Comments on the stage: a panel of the second surface under the conversation. A comment is written
-   in Ezeli later, so the panel has its own heading and says so. The field to write one is the row at
-   the bottom of the column (stage.css). */
-.cm h2 {
-  font-size: var(--text-md);
-  font-weight: 600;
-}
+.comments-toggle { align-self: flex-end; }
+.side:not(.reader) .comments-toggle { margin-block: -6px; }
+.reader :is(.when, .panels > :not(.cm), .acts > .keep, .acts > .whatif) { display: none; }
+.reader .talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; mask-image: none; scrollbar-width: thin; }
+.reader .talk::-webkit-scrollbar { display: initial; }
+.reader .cm { padding: clamp(14px, 3vw, 26px); }
 .cm-apart {
   margin-bottom: var(--space-3);
   font-size: var(--text-sm);

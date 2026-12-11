@@ -3,6 +3,7 @@ import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, us
 import { Ask, type Part, type Shown } from './Ask.tsx'
 import { type Language, formatDate, formatDateTime, formatNameParts, language, t } from './i18n.ts'
 import { Notice } from './Notice.tsx'
+import { usePopup } from './popup.ts'
 import { SmallGlobe } from './Places.tsx'
 import { CommentField, Comments, useComments } from './Comments.tsx'
 import { fadeMs } from './fade.ts'
@@ -10,17 +11,14 @@ import { Keep } from './Keep.tsx'
 import { useWide } from './photos.tsx'
 import { type MemoryDetail, chooseScope, follows, forgetMove, movedTo, open, openMonth, openOldest, prefetch, useMemory, useNewest, usePerson } from './memory.ts'
 import type { Person } from './session.ts'
-import { KEPT, cameFrom, clearOpeningPhoto, follow, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, showLayer, conversationJump, readLevel, useJumpId, useLevel, useOpening, useScope, viewed } from './route.ts'
+import { KEPT, cameFrom, clearOpeningPhoto, follow, goBack, memoryPath, monthPath, navigate, plain, pushLayer, query, quotePath, showLayer, conversationJump, readLevel, useJumpId, useLayer, useLevel, useOpening, useScope, viewed } from './route.ts'
 import { type SearchJump, marked, matchRanges, useJumpTarget } from './searchMatch.tsx'
 import { type Direction, Steps, Strip } from './Strip.tsx'
 import { Pic, Viewer } from './Viewer.tsx'
 
 const relatedLabel = { same_chat: 'relatedSameChat', same_place: 'relatedSamePlace', nearby_photos: 'relatedNearbyPhotos' } as const
 
-// The stage: one memory shown large, and under it the timeline strip. The root address shows the newest.
-// The arrows, the keys and the strip move to another memory of the scope (everyone, or one person, in
-// the address), replacing the history entry, and the neighbours are fetched ahead so a step shows at once.
-// An old month address (`month`) opens the memory of that month and replaces itself.
+// The stage shows one memory and the timeline strip. Stepping replaces the current entry.
 export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?: string; month?: string; person: Person; onSessionLost: () => void }) {
   const scope = useScope()
   const who = usePerson(scope)
@@ -32,12 +30,9 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
   const { state, reload, relink } = useMemory(wanted, scope)
   const wide = useWide()
   const track = useRef<HTMLDivElement>(null)
-  // Ask Ezeli: the part open (none when closed) and the photo on show. The popup is one Back step.
-  // It is open wherever its entry is: after Forward, and when the stage comes back to it from another page.
   const [ask, setAsk] = useState<Part | null>(() => (history.state?.layer === 'ask' ? 'archive' : null))
   const [photo, setPhoto] = useState<Shown | null>(null)
-  // The stage moves on under a popup that leaves it in reach (Ask Ezeli, Add memory): when the popup's entry is left,
-  // the one before it takes the memory now on show.
+  // Preserve the memory on show when leaving the compact Ask Ezeli or Add memory popup.
   const asked = useRef<{ depth: number; at: string } | null>(null)
   if (history.state?.layer === 'ask' || history.state?.layer === 'add') asked.current = { depth: history.state.depth, at: location.pathname + location.search }
   useEffect(() => {
@@ -114,10 +109,7 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     if (next) step(next)
   }, [ready?.key, ready?.scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Play: the next newer memory 4 seconds after the last one is on show (so a slow one never piles up
-  // steps), through `step`, the path of the Newer arrow, so it follows a scope once scopes exist. It
-  // stops at the newest, when a step fails, when a dialog is open, and on any press, key or scroll but
-  // its own button's, on the browser's Back and when the tab is put away (also while a memory loads).
+  // Wait for the memory to load before timing the next step so playback cannot pile up steps.
   const [playing, setPlaying] = useState(false)
   const caughtUp = !!ready && ready.key === wanted
   useEffect(() => {
@@ -220,6 +212,11 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const from = cameFrom()
   const comments = useComments(memoryKey, onSessionLost)
   const column = useMore()
+  const expanded = useLayer() === 'comments'
+  const side = useRef<HTMLDivElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const closeComments = () => history.back()
+  usePopup(expanded, side, toggle, closeComments, '.comments-toggle')
   // The photo a memory opens on (chosen in Places): at the start, and when it is the memory already on show.
   const opening = useOpening()
   const indexOf = (id?: string) => memory.photos.findIndex((each) => each.message === id)
@@ -286,7 +283,8 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
           {count > 1 && <span>{selected + 1} / {count}</span>}
         </figcaption>
       </figure>
-      <div className="side">
+      {expanded && <div className="scrim" aria-hidden="true" />}
+      <div ref={side} className={expanded ? 'side reader' : 'side'} role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-label={expanded ? t.comments : undefined}>
         <header className="when">
           {from && <button className="back" onClick={() => goBack(from.path)}>
             <span aria-hidden="true">← </span>
@@ -313,7 +311,10 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
             </details>}
           </div>
         </header>
-        <div ref={column.box} className={column.more ? 'talk more' : 'talk'}>
+        <button ref={toggle} className="reader-toggle comments-toggle" aria-expanded={expanded} onClick={(event) => { event.currentTarget.focus(); expanded ? closeComments() : showLayer('comments') }}>
+          <span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? t.collapseComments : t.expandComments}
+        </button>
+        <div ref={column.box} tabIndex={expanded ? 0 : undefined} className={column.more ? 'talk more' : 'talk'}>
           <div className="panels">
             <Talk jump={jump?.kind === 'message' ? jump : undefined} memoryKey={memoryKey} memory={memory} links={links} relink={relink} onPhoto={(index) => (wide ? setSelected(index) : show(index))} />
             <Comments jump={jump?.kind === 'comment' ? jump : undefined} comments={comments} person={person} onSessionLost={onSessionLost} />

@@ -27,9 +27,7 @@
 
 .ask.reader .ask-log { min-height: 0; }
 .ask.reader .ask-a { padding: clamp(14px, 2.5vw, 24px); line-height: 1.6; }
-.ask.reader .ask-a > p { max-inline-size: 65ch; }
 .ask.reader form { padding-block: 12px 2px; border-top: 1px solid var(--s4); }
-.ask.reader textarea { min-height: 72px; }
 @media (max-width: 759.98px), (max-height: 599.98px) { .ask.reader .ask-log { flex: none; overflow: visible; } }
 
 @media (min-width: 1180px) {
@@ -40,7 +38,6 @@
 @media (max-width: 899.98px) {
   .ask { position: fixed; inset-inline: 8px; bottom: calc(var(--ts-h) + env(safe-area-inset-bottom) + 8px); width: auto; height: clamp(260px, calc(100dvh - var(--bar-h) - var(--ts-h) - 40px), 520px); max-height: none; }
 }
-/* A window too low to leave room for an answer above the strip (most phones in a browser): the sheet covers it. */
 @media (max-width: 899.98px) and (max-height: 759.98px) {
   .ask { bottom: 8px; height: calc(100dvh - var(--bar-h) - 16px); }
 }
