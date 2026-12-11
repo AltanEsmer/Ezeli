@@ -36,6 +36,61 @@ async function write(page: Page, text: string, label = 'Add comment') {
 }
 
 test.describe('comments', () => {
+  for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440, 900]] as const) {
+    test(`expands comments ${where}, keeps the draft, and returns to the memory`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', colorScheme: width < 900 ? 'dark' : 'light' })
+      const page = await context.newPage()
+      try {
+        await open(page, addPerson(fruit('Limon')))
+        const draft = `Kumsalda taş topladık. ${width}`
+        const expand = page.getByRole('button', { name: 'Expand comments' })
+        const field = page.getByRole('textbox', { name: 'Add your note' })
+        const reader = page.getByRole('dialog', { name: 'Comments' })
+        await field.fill(draft)
+        await expect(page.getByRole('button', { name: 'Add comment' })).toBeEnabled()
+        await expand.click({ timeout: 5000 })
+        const collapse = reader.getByRole('button', { name: 'Collapse comments' })
+        await expect(collapse).toBeFocused()
+        await expect(reader.getByRole('textbox')).toHaveValue(draft)
+        await expect(page.getByRole('region', { name: 'Conversation' })).toBeHidden()
+        const box = (await reader.boundingBox())!
+        expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1)
+        await page.keyboard.press('Shift+Tab')
+        await expect(reader.getByRole('button', { name: 'Add comment' })).toBeFocused()
+        for (let i = 0; i < 6; i++) {
+          await page.keyboard.press('Tab')
+          expect(await reader.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+        }
+        await page.keyboard.press('Escape')
+        await expect(expand).toBeFocused()
+        await expect(reader).toBeHidden()
+        await expect(field).toHaveValue(draft)
+        if (width > 900) {
+          const askEzeli = page.getByRole('dialog', { name: 'Ask Ezeli' })
+          await page.getByRole('button', { name: 'Ask Ezeli' }).click()
+          await expect(askEzeli).toBeVisible()
+          await expand.click()
+          await expect(askEzeli).toBeHidden()
+          await collapse.click()
+          await expect(expand).toBeFocused()
+        }
+        await expand.click({ timeout: 5000 })
+        await reader.getByRole('button', { name: 'Add comment' }).click()
+        await expect(reader.getByText(draft)).toBeInViewport()
+        if (process.env.EVIDENCE === 'reader') {
+          await reader.getByRole('textbox').focus()
+          await page.screenshot({ path: `docs/evidence/reader-148-comments-${width < 900 ? 'phone' : 'desktop'}.png`, animations: 'disabled', scale: 'css' })
+        }
+        await page.goBack()
+        await expect(reader).toBeHidden()
+        await expect(expand).toBeFocused()
+        await expect(note(page, draft)).toBeVisible()
+        expect(new URL(page.url()).pathname).toBe(path)
+      } finally {
+        await context.close()
+      }
+    })
+  }
   test('a friend adds a comment, it appears at once with name and time, keeps its line breaks and stays after a reload', async ({ browser }) => {
     const { context, page } = await device(browser, 'en-US')
     const name = fruit('Limon')
@@ -88,6 +143,8 @@ test.describe('comments', () => {
     await open(page, addPerson(fruit('Karpuz')))
 
     await expect(notes(page).getByText("Ezeli'de sonradan yazıldı. Eski sohbetin parçası değil.")).toBeVisible()
+    await page.getByRole('button', { name: 'Yorumları genişlet' }).click()
+    await page.getByRole('dialog', { name: 'Yorumlar' }).getByRole('button', { name: 'Yorumları daralt' }).click()
     const add = page.getByRole('button', { name: 'Yorum ekle' })
     await expect(add).toBeDisabled()
     await page.getByRole('textbox').fill('  \n  ')

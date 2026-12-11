@@ -204,6 +204,27 @@ test.describe('on a PC', () => {
     await context.close()
   })
 
+  test('the comment actions fit in two rows at the narrowest desktop width in both languages', async ({ browser }) => {
+    for (const locale of ['en-US', 'tr-TR']) {
+      const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { locale, viewport: { width: 900, height: 600 } })
+      try {
+        const keep = keepButton(page)
+        await keep.click()
+        await expect(keep).toHaveText(/Kept|Saklandı/)
+        const whatIf = page.getByRole('button', { name: /^(What if\?|Ya öyle olsaydı\?)$/ })
+        const expand = page.getByRole('button', { name: /^(Expand comments|Yorumları genişlet)$/ })
+        const send = page.getByRole('button', { name: /^(Add comment|Yorum ekle)$/ })
+        const box = (await keep.boundingBox())!
+        expect((await whatIf.boundingBox())!.y).toBeCloseTo(box.y, 0)
+        const composerRow = (await send.boundingBox())!
+        expect((await expand.boundingBox())!.y).toBeCloseTo(composerRow.y, 0)
+        expect(box.y).toBeGreaterThanOrEqual(composerRow.y + composerRow.height)
+      } finally {
+        await context.close()
+      }
+    }
+  })
+
   test('the arrows are 48 px round buttons that stay in the same place when the memory changes, and are disabled at the ends', async ({ browser }) => {
     const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')))
     await expect(stageDate(page)).toHaveText(NEWEST)

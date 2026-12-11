@@ -58,6 +58,69 @@ async function ask(page: Page, question = 'Piknikte ne içtik?') {
 
 for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440, 900]] as const) {
   test.describe(`Ask Ezeli ${where}`, () => {
+    test('expands both tabs in a centered reader and keeps the drafts and answers', async ({ browser }) => {
+      const { context, page } = await windowAt(browser, width, height, 'en-US', width < 900 ? 'dark' : 'light')
+      try {
+        await page.route('**/functions/v1/archive-assistant**', (route) => answer(route))
+        const longStory = [
+          'Piknik sepetinin dibinde, termosun kapağının altında katlanmış bir harita çıktı. Hiçbirimiz onu oraya koymamıştık.',
+          'Haritadaki patikanın başında eski bir çeşme vardı. Bize bir tek piknik sepetini yanımıza almamız gerektiğini söyleyen bir not bulduk.',
+          'Çeşmenin yanına vardığımızda, rüzgâr bir anda durdu. O sırada gölgelerin bile yerinden kımıldamadığını fark ettik.',
+          'Fıstık, termosu biraz eğip son damlayı çeşmenin mermerine döktü. Suyun içinden, yıllar önce kaybettiğimiz mavi anahtar çıktı.',
+          'Anahtarı elimize alır almaz uzakta bir kuş öttü. Yapraklar yeniden hışırdamaya başladı. Haritadaki çizgiler artık denize doğru gidiyordu.',
+          'Geri döndüğümüzde herkes aynı yerde oturuyordu. Sadece çay soğumuştu. Haritayı bir sonraki pikniğe kadar saklamaya karar verdik.',
+        ].join('\n\n')
+        await page.route('**/functions/v1/what-if**', (route) => route.fulfill({
+          json: { photoId: route.request().postDataJSON().photoId, title: 'Ya termos zamanı durdursaydı?', story: longStory },
+        }))
+        await open(page)
+        await askButton(page).click()
+        await ask(page)
+        await expect(chips(page)).toHaveCount(sources.length)
+        const question = dialog(page).getByLabel('Ask about your memories')
+        await question.fill('Peki kim getirdi?')
+        const outlineFits = () => question.evaluate((field) => {
+          const style = getComputedStyle(field)
+          const outer = Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset))
+          const box = field.getBoundingClientRect()
+          const panel = field.closest('[role="tabpanel"]')!.getBoundingClientRect()
+          return style.outlineStyle === 'solid' && parseFloat(style.borderLeftWidth) > 0 && box.left - outer >= panel.left && box.right + outer <= panel.right
+        })
+        expect(await outlineFits()).toBe(true)
+        const compact = (await dialog(page).boundingBox())!
+        await dialog(page).getByRole('button', { name: 'Close' }).focus()
+        await page.keyboard.press('Shift+Tab')
+        await expect(dialog(page).getByRole('button', { name: 'Expand', exact: true })).toBeFocused()
+        await page.keyboard.press('Enter')
+        const collapse = dialog(page).getByRole('button', { name: 'Collapse', exact: true })
+        await expect(collapse).toBeFocused()
+        const reader = (await dialog(page).boundingBox())!
+        expect(reader.height).toBeGreaterThan(compact.height)
+        expect(Math.abs(reader.x + reader.width / 2 - width / 2)).toBeLessThan(1)
+        await expect(question).toHaveValue('Peki kim getirdi?')
+        await question.focus()
+        expect(await outlineFits()).toBe(true)
+        if (process.env.EVIDENCE === 'reader' && width > 900) await page.screenshot({ path: 'docs/evidence/reader-148-archive-desktop.png', animations: 'disabled', scale: 'css' })
+        await expectNoSidewaysScroll(page)
+        await tab(page, 'What if?').click()
+        await dialog(page).getByRole('button', { name: 'Generate story' }).click()
+        await expect(dialog(page).getByRole('heading', { name: 'Ya termos zamanı durdursaydı?' })).toBeInViewport()
+        if (process.env.EVIDENCE === 'reader' && width < 900) await page.screenshot({ path: 'docs/evidence/reader-148-what-if-phone.png', animations: 'disabled', scale: 'css' })
+        await collapse.click()
+        await expect(dialog(page).getByRole('heading', { name: 'Ya termos zamanı durdursaydı?' })).toBeVisible()
+        await tab(page, 'Ask the archive').click()
+        await expect(question).toHaveValue('Peki kim getirdi?')
+        await expect(chips(page)).toHaveCount(sources.length)
+        await dialog(page).getByRole('button', { name: 'Expand', exact: true }).click()
+        await chips(page).nth(1).click()
+        await expect.poll(() => new URL(page.url()).pathname).toBe(`/m/${encodeURIComponent(sources[1]!.key)}`)
+        if (width < 900) await expect(dialog(page)).toBeHidden()
+        else await expect(dialog(page).getByRole('button', { name: 'Expand', exact: true })).toBeVisible()
+      } finally {
+        await context.close()
+      }
+    })
+
     test('the button opens a dialog that holds the focus, Escape closes it, and the focus goes back to the button', async ({ browser }) => {
       const { context, page } = await windowAt(browser, width, height)
       try {
@@ -504,6 +567,8 @@ test.describe('Ask Ezeli in Turkish', () => {
       await expect(whatIfButton(page)).toHaveText('Ya öyle olsaydı?')
       await askButton(page).click()
       await expect(tab(page, 'Arşive sor')).toHaveAttribute('aria-selected', 'true')
+      await dialog(page).getByRole('button', { name: 'Genişlet' }).click()
+      await dialog(page).getByRole('button', { name: 'Daralt' }).click()
       await expect(dialog(page).getByText('Soru sorduğunda sorun ve eşleşen arşiv alıntıları, yazar adlarıyla birlikte Groq’a gönderilir.')).toBeVisible()
       await dialog(page).getByLabel('Anılar hakkında soru sor').fill('Piknikte ne içtik?')
       await dialog(page).getByRole('button', { name: 'Sor', exact: true }).click()
