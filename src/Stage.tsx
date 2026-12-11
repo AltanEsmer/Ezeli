@@ -212,9 +212,10 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const column = useMore()
   const expanded = useLayer() === 'comments'
   const side = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
+  const expandComments = useRef<HTMLButtonElement>(null)
+  const collapseComments = useRef<HTMLButtonElement>(null)
   const closeComments = () => history.back()
-  usePopup(expanded, side, toggle, closeComments, toggle)
+  usePopup(expanded, side, collapseComments, closeComments, expandComments)
   // The photo a memory opens on (chosen in Places): at the start, and when it is the memory already on show.
   const opening = useOpening()
   const indexOf = (id?: string) => memory.photos.findIndex((each) => each.message === id)
@@ -308,9 +309,9 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
             </details>}
           </div>
         </header>
-        <button ref={toggle} className="reader-toggle comments-toggle" aria-expanded={expanded} onClick={() => expanded ? closeComments() : showLayer('comments')}>
-          <span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? t.collapseComments : t.expandComments}
-        </button>
+        {expanded && <button ref={collapseComments} className="reader-toggle comments-close" aria-expanded="true" onClick={closeComments}>
+          <span aria-hidden="true">↙</span> {t.collapseComments}
+        </button>}
         <div ref={column.box} tabIndex={expanded ? 0 : undefined} className={column.more ? 'talk more' : 'talk'}>
           <div className="panels">
             <Talk jump={jump?.kind === 'message' ? jump : undefined} memoryKey={memoryKey} memory={memory} links={links} relink={relink} onPhoto={(index) => (wide ? setSelected(index) : show(index))} />
@@ -336,6 +337,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
             <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c.5 4.200 3.800 7.500 8 8-4.200.500-7.500 3.800-8 8-.5-4.200-3.800-7.500-8-8 4.200-.500 7.500-3.800 8-8z" /></svg>
             {t.whatIf}
           </button>
+          {!expanded && <button ref={expandComments} className="reader-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" onClick={() => showLayer('comments')}><span aria-hidden="true">↗</span> {t.expandComments}</button>}
         </CommentField>
       </div>
       {open !== null && <Viewer photos={memory.photos} links={links} relink={relink} start={open} leaving={leaving} onClose={() => history.back()} />}

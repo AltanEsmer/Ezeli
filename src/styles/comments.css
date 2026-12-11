@@ -1,5 +1,4 @@
-.comments-toggle { align-self: flex-end; }
-.side:not(.reader) .comments-toggle { margin-block: -6px; }
+.comments-close { align-self: flex-end; }
 .reader :is(.when, .panels > :not(.cm), .acts > .keep, .acts > .whatif) { display: none; }
 .reader .talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; mask-image: none; scrollbar-width: thin; }
 .reader .talk::-webkit-scrollbar { display: initial; }
