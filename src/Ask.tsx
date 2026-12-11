@@ -8,7 +8,6 @@ import { supabase } from './supabase.ts'
 import './styles/ask.css'
 
 export type Part = 'archive' | 'whatif'
-// The photo on show, which What if is about: its id, its small photo and who sent it.
 export type Shown = { id: string; src?: string; by: string }
 
 // The provider budget is shared by the assistant and What if.
@@ -22,8 +21,7 @@ function resetFrom(response: Response) {
   return Number.isFinite(time) ? Math.max(now + 1_000, time) : now + 60_000
 }
 
-// The popup of Ask Ezeli: two tabs, both mounted while it is closed so what was asked stays until a reload (nothing
-// is stored). A dialog that holds the focus; Escape, Back and its button close it (`onClose`: one Back step).
+// Keep both tabs mounted so their drafts and results survive closing or resizing the popup.
 export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { part: Part | null; onPart: (part: Part) => void; onClose: () => void; onPick: (key: string) => void; photo: Shown | null; onSessionLost: () => void }) {
   const dialog = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLButtonElement>(null)
@@ -37,25 +35,27 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
   }, [waiting])
   const said = useRef({ at: 0, text: '' })
   const shown = part !== null
+  const [expanded, setExpanded] = useState(false)
   usePopup(shown, dialog, close, onClose, '.ts-ask')
   const common = { waiting, tick: () => setNow(Date.now()), onSessionLost }
   const tab = (id: Part, label: string) => <button role="tab" id={`ask-${id}-tab`} aria-controls={`ask-${id}`} aria-selected={part === id} tabIndex={part === id ? 0 : -1} onClick={() => onPart(id)}>{label}</button>
-  // The arrow keys go between the two tabs, as tabs do.
   const other = part === 'archive' ? 'whatif' : 'archive'
   const turn = (event: { key: string }) => { if (/^Arrow(Left|Right)$/.test(event.key)) { onPart(other); document.getElementById(`ask-${other}-tab`)?.focus() } }
   // The wait is said once to a screen reader, not every second.
   if (waiting && said.current.at !== retryAt) said.current = { at: retryAt, text: t.aiWait(String(remaining)) }
-  return (
-    <div ref={dialog} className="ask" role={shown ? 'dialog' : undefined} aria-modal={shown || undefined} aria-label={t.askEzeli} hidden={!shown}>
+  return <>
+    {shown && expanded && <div className="scrim" aria-hidden="true" />}
+    <div ref={dialog} className={shown && expanded ? 'ask reader' : 'ask'} role={shown ? 'dialog' : undefined} aria-modal={shown || undefined} aria-label={t.askEzeli} hidden={!shown}>
       <div className="pop-head">
         <h2>{t.askEzeli}</h2>
+        <button className="reader-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t.collapse : t.expand}</button>
         <button ref={close} aria-label={t.close} onClick={onClose}>×</button>
       </div>
       <div role="tablist" aria-label={t.askEzeli} onKeyDown={turn}>{tab('archive', t.askArchive)}{tab('whatif', t.whatIf)}</div>
       {waiting && <p className="ask-wait"><span role="status" className="ts-live">{said.current.text}</span><span aria-hidden="true">{t.aiWait(String(remaining))}</span></p>}
       <div role="tabpanel" id="ask-archive" aria-labelledby="ask-archive-tab" hidden={part !== 'archive'}>
         <Thread
-          {...common} name="archive-assistant" label={t.aiQuestion} note={t.aiArchiveSharing} button={t.aiAsk} marks={part === 'archive'} onPick={onPick}
+          {...common} name="archive-assistant" label={t.aiQuestion} note={t.aiArchiveSharing} button={t.aiAsk} marks={part === 'archive'} onPick={(key) => { setExpanded(false); onPick(key) }}
           body={(question) => ({ question })} valid={(data) => typeof data?.answer === 'string' && Array.isArray(data.sourceMemoryKeys) && data.sourceMemoryKeys.every((key: unknown) => typeof key === 'string' && key)}
           done={async (data) => ({ text: data.answer, sources: (await Promise.all(data.sourceMemoryKeys.map(loadSource))).filter((source: Source | null) => source !== null) })}
         />
@@ -77,7 +77,7 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
         )}
       </div>
     </div>
-  )
+  </>
 }
 
 type Result = { title?: string; text: string; sources: Source[] }
@@ -85,8 +85,6 @@ type Entry = { id: number; question: string; state: 'pending' | 'failed' | Resul
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type ThreadProps = { name: string; label: string; note: string; button: string; failed?: string; optional?: boolean; marks?: boolean; before?: ReactNode; body: (question: string) => object; valid: (data: any) => boolean; done: (data: any) => Result | Promise<Result>; onPick: (key: string) => void; waiting: boolean; tick: () => void; onSessionLost: () => void }
 
-// Questions to a server function and their answers or stories. A shared wait takes the question back to the
-// field. The sources of the last answer are marked on the strip while this part is on show (`marks`).
 function Thread({ name, label, note, button, failed = t.failedTitle, optional, marks, before, body, valid, done, onPick, waiting, tick, onSessionLost }: ThreadProps) {
   const [text, setText] = useState('')
   const [entries, setEntries] = useState<Entry[]>([])
@@ -95,8 +93,14 @@ function Thread({ name, label, note, button, failed = t.failedTitle, optional, m
   const requests = useRef(new Set<AbortController>())
   const busy = entries.some((entry) => entry.state === 'pending')
   useEffect(() => () => requests.current.forEach((each) => each.abort()), [])
-  // The newest question is brought to the top of the log, so its answer is read from the start.
-  useEffect(() => { const last = log.current?.lastElementChild as HTMLElement | null; if (last) log.current!.scrollTop = last.offsetTop - log.current!.offsetTop }, [entries])
+  useEffect(() => {
+    const list = log.current
+    const last = list?.lastElementChild
+    if (!last || !list.getClientRects().length) return
+    // On a short reader the whole tab scrolls, including its composer.
+    const scroll = list.closest('.reader') && list.scrollHeight <= list.clientHeight ? list.parentElement! : list
+    scroll.scrollTop += last.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+  }, [entries])
   const last = marks ? entries.findLast((entry) => typeof entry.state === 'object')?.state : undefined
   useEffect(() => {
     if (marks === undefined) return
@@ -134,7 +138,7 @@ function Thread({ name, label, note, button, failed = t.failedTitle, optional, m
   return (
     <>
       {before}
-      <div ref={log} className="ask-log" aria-live="polite">
+      <div ref={log} className="ask-log" tabIndex={entries.length ? 0 : undefined} aria-live="polite">
         {entries.map(({ id, question, state }) => (
           <div key={id}>
             {question && <p className="ask-me" lang="tr">{question}</p>}
@@ -162,7 +166,6 @@ function Thread({ name, label, note, button, failed = t.failedTitle, optional, m
   )
 }
 
-// A memory an answer used: its small photo and date. It opens the memory on the stage, in the scope Everyone.
 function Chip({ source, onPick }: { source: Source; onPick: (key: string) => void }) {
   const path = memoryPath(source.key, readLevel())
   return (

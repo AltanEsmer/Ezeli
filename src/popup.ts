@@ -12,7 +12,7 @@ export function usePopup(shown: boolean, dialog: RefObject<HTMLElement | null>, 
       if ([...document.querySelectorAll('[role="dialog"]')].some((each) => each !== dialog.current)) return
       if (event.key === 'Escape') return onClose()
       if (event.key !== 'Tab') return
-      const inside = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled), input:not(:disabled), a[href]:not([tabindex="-1"])')].filter((each) => each.offsetParent)
+      const inside = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]')].filter((each) => each.tabIndex >= 0 && each.offsetParent)
       const here = dialog.current!.contains(document.activeElement)
       if (!here || document.activeElement === inside[event.shiftKey ? 0 : inside.length - 1]) {
         event.preventDefault()

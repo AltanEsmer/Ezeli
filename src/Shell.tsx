@@ -35,7 +35,7 @@ export function Shell(props: {
       // The browser's own Ctrl+K never runs; over another dialog the key does nothing, and on the open box it closes it.
       if (event.key !== '/') event.preventDefault()
       if (jump) return event.key === '/' ? undefined : history.back()
-      if (document.querySelector('[role="dialog"]:not(.ask)')) return
+      if (document.querySelector('[role="dialog"]:not(.ask:not(.reader))')) return
       event.preventDefault()
       showLayer('jump')
     }
