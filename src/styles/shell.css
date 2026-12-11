@@ -126,7 +126,7 @@ html:has(.reader) { overflow: hidden; }
 .reader :is(.ask-a > p, .cm-note) { max-inline-size: 65ch; }
 .reader-toggle { flex: none; min-height: 44px; padding-inline: 12px; border: 1px solid var(--s4); border-radius: 10px; color: var(--soft); font-size: var(--text-sm); }
 .reader-toggle:hover { background: var(--s3); }
-.reader .pop-head button { margin: 0; }
+.reader .pop-head button:not(.reader-toggle) { margin: 0; }
 .pop-head .reader-toggle { width: auto; margin: 0 4px 0 auto; border-radius: 10px; font-size: var(--text-sm); }
 :is(.ask, .acts) textarea { border: 1px solid var(--s4); }
 :is(.ask, .acts) textarea, .ask-log, .reader .talk { outline-offset: -2px; }

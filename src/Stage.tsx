@@ -47,7 +47,6 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
     addEventListener('popstate', moved)
     return () => removeEventListener('popstate', moved)
   }, [])
-  // Over Add memory the popup leaves that one first.
   const showAsk = (part: Part) => {
     const push = () => { if (history.state?.layer !== 'ask') pushLayer('ask'); setAsk(part) }
     if (history.state?.layer !== 'add') return push()
@@ -124,7 +123,6 @@ export function Stage({ memoryKey, month, person, onSessionLost }: { memoryKey?:
       for (const name of events) removeEventListener(name, stop, true)
     }
   }, [playing, ready?.key, caughtUp]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The play button: pressed at the newest memory it first goes back to the oldest.
   const play = async () => setPlaying(!playing && (after !== null || await openOldest(ready?.key)))
   const stepKey = useRef(step)
   stepKey.current = step
@@ -226,7 +224,6 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const timer = useRef<number>(undefined)
   const count = memory.photos.length
   const photo = memory.photos[selected]!
-  // Ask Ezeli's What if is about the photo on show.
   useEffect(() => onShow({ id: photo.message, src: links.get(photo.thumb), by: photo.by }), [photo.message, links]) // eslint-disable-line react-hooks/exhaustive-deps
   const sentAt = (memory.messages.find((m) => m.id === photo.message)?.at ?? memory.at)
 
