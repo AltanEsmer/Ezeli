@@ -47,6 +47,7 @@ test.describe('comments', () => {
         const field = page.getByRole('textbox', { name: 'Add your note' })
         const reader = page.getByRole('dialog', { name: 'Comments' })
         await field.fill(draft)
+        await expect(page.getByRole('button', { name: 'Add comment' })).toBeEnabled()
         await expand.click({ timeout: 5000 })
         const collapse = reader.getByRole('button', { name: 'Collapse comments' })
         await expect(collapse).toBeFocused()

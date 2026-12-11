@@ -332,12 +332,12 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
           </div>
         </div>
         <CommentField comments={comments} onSessionLost={onSessionLost}>
+          {!expanded && <button ref={expandComments} className="reader-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" onClick={() => showLayer('comments')}><span aria-hidden="true">↗</span> {t.expandComments}</button>}
           <Keep memoryKey={memoryKey} memory={memory} onSessionLost={onSessionLost} />
           <button type="button" className="whatif" onClick={(event) => { event.currentTarget.focus(); onWhatIf() }}>
             <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c.5 4.200 3.800 7.500 8 8-4.200.500-7.500 3.800-8 8-.5-4.200-3.800-7.500-8-8 4.200-.500 7.500-3.800 8-8z" /></svg>
             {t.whatIf}
           </button>
-          {!expanded && <button ref={expandComments} className="reader-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" onClick={() => showLayer('comments')}><span aria-hidden="true">↗</span> {t.expandComments}</button>}
         </CommentField>
       </div>
       {open !== null && <Viewer photos={memory.photos} links={links} relink={relink} start={open} leaving={leaving} onClose={() => history.back()} />}

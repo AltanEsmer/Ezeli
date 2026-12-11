@@ -204,7 +204,7 @@ test.describe('on a PC', () => {
     await context.close()
   })
 
-  test('the comment actions fit beside each other at the narrowest desktop width in both languages', async ({ browser }) => {
+  test('the comment actions fit in two rows at the narrowest desktop width in both languages', async ({ browser }) => {
     for (const locale of ['en-US', 'tr-TR']) {
       const { context, page } = await openWide(browser, addPerson(fruit('Karpuz')), { locale, viewport: { width: 900, height: 600 } })
       try {
@@ -213,9 +213,12 @@ test.describe('on a PC', () => {
         await expect(keep).toHaveText(/Kept|Saklandı/)
         const whatIf = page.getByRole('button', { name: /^(What if\?|Ya öyle olsaydı\?)$/ })
         const expand = page.getByRole('button', { name: /^(Expand comments|Yorumları genişlet)$/ })
+        const send = page.getByRole('button', { name: /^(Add comment|Yorum ekle)$/ })
         const box = (await keep.boundingBox())!
         expect((await whatIf.boundingBox())!.y).toBeCloseTo(box.y, 0)
-        expect((await expand.boundingBox())!.y).toBeCloseTo(box.y, 0)
+        const composerRow = (await send.boundingBox())!
+        expect((await expand.boundingBox())!.y).toBeCloseTo(composerRow.y, 0)
+        expect(box.y).toBeGreaterThanOrEqual(composerRow.y + composerRow.height)
       } finally {
         await context.close()
       }
