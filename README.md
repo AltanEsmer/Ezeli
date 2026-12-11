@@ -56,7 +56,7 @@ curl --silent --show-error --fail-with-body \
   --data "{\"photoId\":\"${EZELI_PHOTO_ID}\"}"
 ```
 
-The response contains `photoId`, `title`, and `story`. To supply a premise, add a `question` string of up to 500 characters. The function downloads the photo using the caller’s Supabase access. It uses one Groq call to draft the story and a second to check that the named detail is visible and the story reads coherently in Turkish. A draft that fails this check returns `502`. An invalid session returns `401`, and a photo with no readable row returns `404`. Groq rate limits return `429` with `Retry-After` when Groq provides it.
+The response contains `photoId`, `title`, and `story`. To supply a premise, add a `question` string of up to 500 characters. The function downloads the photo using the caller’s Supabase access. It uses one Groq call per story. A draft that fails the function’s checks (a “Ya …?” title, three sentences, the named detail used in the story) returns `502`, and the function log names the failed check without the story, the premise or the photo. An invalid session returns `401`, and a photo with no readable row returns `404`. Groq rate limits return `429` with `Retry-After` when Groq provides it.
 
 ## Ask the archive from the terminal
 

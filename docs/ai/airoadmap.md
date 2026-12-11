@@ -12,12 +12,12 @@ ChatGPT’yi geliştirme ve elle deneme aşamasında kullanıyoruz. Ezeli’de W
 
 | Süre | İstek sınırı | Token sınırı |
 |---|---:|---:|
-| Dakikada | 30 | 8.000 |
+| Dakikada | 30 | 8.000 (girdide 7.000) |
 | Günde | 1.000 | 200.000 |
 
 Bu sınırlar Groq organizasyonu düzeyinde uygulanır. İki özellik ve tüm arkadaşlar aynı modelin kotasını paylaşır. Herhangi bir sınır dolduğunda API 429 yanıtı verir. Ezeli bu durumda bekleme süresini gösterir ve arşiv kullanılabilir kalır. [Groq kota tablosu](https://console.groq.com/docs/rate-limits)
 
-What if, taslak ve doğrulama için iki çağrı kullanıyor. Canlı varsayımlı örnekte iki çağrı 2.144 token, Faz 3a’daki tek anılı asistan çağrısı 314 token kullandı. 10 kişinin her biri günde iki hikâye üretip beş soru sorarsa yaklaşık 90 istek ve 58.600 token kullanılır. Bu, günlük token kotasının yaklaşık %29’u. Aynı dakikada gelen çağrılar dakika kotasına daha erken ulaşabilir. [Faz 3a ölçümü](ai-deneme-seti/faz-3a-sonuclari.md#what-if-görsel-doğrulaması)
+What if hikâye başına tek Groq çağrısı kullanıyor. 11 Aralık 2026’da gerçek sohbet fotoğraflarıyla yapılan ölçümde Groq’un ret mesajı bu model için dakikada 7.000 girdi tokenı sınırı bildirdi. Groq her fotoğraflı çağrıyı, fotoğrafın gerçek boyutu ne olursa olsun (1.004–2.093 token), bu sınırda yaklaşık 2.300 token saydı. Bu, bütün grup için dakikada üç fotoğraflı çağrı, yani en çok üç hikâye demek. Faz 3a’daki tek anılı asistan çağrısı 314 token kullandı. 10 kişinin her biri günde iki hikâye üretip beş soru sorarsa 70 istek yapılır. Fotoğraflı çağrılar günlük kotada da 2.300 token sayılırsa bu yaklaşık 61.700 token, yani günlük token kotasının %31’i eder. [11 Aralık ölçümü](ai-deneme-seti/faz-3a-sonuclari.md#gerçek-fotoğraflarla-ölçüm-ve-tek-çağrı)
 
 ## Takip listesi
 

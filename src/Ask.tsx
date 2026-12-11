@@ -63,7 +63,7 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
       <div role="tabpanel" id="ask-whatif" aria-labelledby="ask-whatif-tab" hidden={part !== 'whatif'}>
         {photo && (
           <Thread
-            key={photo.id} {...common} name="what-if" label={t.aiPremise} note={t.aiPhotoSharing} button={t.aiGenerate} optional onPick={onPick}
+            key={photo.id} {...common} name="what-if" label={t.aiPremise} note={t.aiPhotoSharing} button={t.aiGenerate} failed={t.aiStoryFailed} optional onPick={onPick}
             before={
               <figure className="ask-photo">
                 {photo.src && <img src={photo.src} alt="" />}
@@ -83,11 +83,11 @@ export function Ask({ part, onPart, onClose, onPick, photo, onSessionLost }: { p
 type Result = { title?: string; text: string; sources: Source[] }
 type Entry = { id: number; question: string; state: 'pending' | 'failed' | Result }
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type ThreadProps = { name: string; label: string; note: string; button: string; optional?: boolean; marks?: boolean; before?: ReactNode; body: (question: string) => object; valid: (data: any) => boolean; done: (data: any) => Result | Promise<Result>; onPick: (key: string) => void; waiting: boolean; tick: () => void; onSessionLost: () => void }
+type ThreadProps = { name: string; label: string; note: string; button: string; failed?: string; optional?: boolean; marks?: boolean; before?: ReactNode; body: (question: string) => object; valid: (data: any) => boolean; done: (data: any) => Result | Promise<Result>; onPick: (key: string) => void; waiting: boolean; tick: () => void; onSessionLost: () => void }
 
 // Questions to a server function and their answers or stories. A shared wait takes the question back to the
 // field. The sources of the last answer are marked on the strip while this part is on show (`marks`).
-function Thread({ name, label, note, button, optional, marks, before, body, valid, done, onPick, waiting, tick, onSessionLost }: ThreadProps) {
+function Thread({ name, label, note, button, failed = t.failedTitle, optional, marks, before, body, valid, done, onPick, waiting, tick, onSessionLost }: ThreadProps) {
   const [text, setText] = useState('')
   const [entries, setEntries] = useState<Entry[]>([])
   const next = useRef(0)
@@ -139,7 +139,7 @@ function Thread({ name, label, note, button, optional, marks, before, body, vali
           <div key={id}>
             {question && <p className="ask-me" lang="tr">{question}</p>}
             {state === 'pending' && <p role="status">{t.loading}</p>}
-            {state === 'failed' && <div role="alert"><p>{t.failedTitle}</p><Retry onClick={() => { if (!waiting && !busy) void send(id, question) }} /></div>}
+            {state === 'failed' && <div role="alert"><p>{failed}</p><Retry onClick={() => { if (!waiting && !busy) void send(id, question) }} /></div>}
             {typeof state === 'object' && (
               <div className="ask-a">
                 {state.title && <h3 lang="tr">{state.title}</h3>}
