@@ -54,6 +54,8 @@ test.describe('comments', () => {
         await expect(page.getByRole('region', { name: 'Conversation' })).toBeHidden()
         const box = (await reader.boundingBox())!
         expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1)
+        await page.keyboard.press('Shift+Tab')
+        await expect(reader.getByRole('button', { name: 'Add comment' })).toBeFocused()
         for (let i = 0; i < 6; i++) {
           await page.keyboard.press('Tab')
           expect(await reader.evaluate((el) => el.contains(document.activeElement))).toBe(true)
@@ -64,7 +66,11 @@ test.describe('comments', () => {
         await expect(field).toHaveValue(draft)
         await expand.click({ timeout: 5000 })
         await reader.getByRole('button', { name: 'Add comment' }).click()
-        await expect(reader.getByText(draft)).toBeVisible()
+        await expect(reader.getByText(draft)).toBeInViewport()
+        if (process.env.EVIDENCE === 'reader') {
+          await reader.getByRole('textbox').focus()
+          await page.screenshot({ path: `docs/evidence/reader-148-comments-${width < 900 ? 'phone' : 'desktop'}.png`, animations: 'disabled', scale: 'css' })
+        }
         await page.goBack()
         await expect(reader).toBeHidden()
         await expect(expand).toBeFocused()
@@ -127,6 +133,8 @@ test.describe('comments', () => {
     await open(page, addPerson(fruit('Karpuz')))
 
     await expect(notes(page).getByText("Ezeli'de sonradan yazıldı. Eski sohbetin parçası değil.")).toBeVisible()
+    await page.getByRole('button', { name: 'Yorumları genişlet' }).click()
+    await page.getByRole('dialog', { name: 'Yorumlar' }).getByRole('button', { name: 'Yorumları daralt' }).click()
     const add = page.getByRole('button', { name: 'Yorum ekle' })
     await expect(add).toBeDisabled()
     await page.getByRole('textbox').fill('  \n  ')
