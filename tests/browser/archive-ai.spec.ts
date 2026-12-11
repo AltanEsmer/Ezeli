@@ -88,7 +88,10 @@ for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440
         })
         expect(await outlineFits()).toBe(true)
         const compact = (await dialog(page).boundingBox())!
-        await dialog(page).getByRole('button', { name: 'Expand', exact: true }).click()
+        await dialog(page).getByRole('button', { name: 'Close' }).focus()
+        await page.keyboard.press('Shift+Tab')
+        await expect(dialog(page).getByRole('button', { name: 'Expand', exact: true })).toBeFocused()
+        await page.keyboard.press('Enter')
         const collapse = dialog(page).getByRole('button', { name: 'Collapse', exact: true })
         await expect(collapse).toBeFocused()
         const reader = (await dialog(page).boundingBox())!

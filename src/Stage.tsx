@@ -214,7 +214,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
   const side = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const closeComments = () => history.back()
-  usePopup(expanded, side, toggle, closeComments, '.comments-toggle')
+  usePopup(expanded, side, toggle, closeComments, toggle)
   // The photo a memory opens on (chosen in Places): at the start, and when it is the memory already on show.
   const opening = useOpening()
   const indexOf = (id?: string) => memory.photos.findIndex((each) => each.message === id)
@@ -308,7 +308,7 @@ function Scene({ memory, memoryKey, person, onSessionLost, links, otherMonths, r
             </details>}
           </div>
         </header>
-        <button ref={toggle} className="reader-toggle comments-toggle" aria-expanded={expanded} onClick={(event) => { event.currentTarget.focus(); expanded ? closeComments() : showLayer('comments') }}>
+        <button ref={toggle} className="reader-toggle comments-toggle" aria-expanded={expanded} onClick={() => expanded ? closeComments() : showLayer('comments')}>
           <span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? t.collapseComments : t.expandComments}
         </button>
         <div ref={column.box} tabIndex={expanded ? 0 : undefined} className={column.more ? 'talk more' : 'talk'}>
