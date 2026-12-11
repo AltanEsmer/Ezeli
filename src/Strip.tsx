@@ -132,7 +132,7 @@ export function Strip({ shown, busy, before, after, onStep, track, playing, onPl
   const whose = <Scope scope={scope} shown={shown} onNothing={() => { setNotice(`${t.nothingKeptTitle}. ${t.keepHow}`); setNothing(true) }} />
   // Ask Ezeli: at the left of the top row, or of the scope row on a narrow screen.
   const ask = (
-    <button className="ts-ask" aria-haspopup="dialog" aria-expanded={asking} onClick={onAsk}>
+    <button className="ts-ask" aria-haspopup="dialog" aria-expanded={asking} onClick={(event) => { event.currentTarget.focus(); onAsk() }}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c.5 4.200 3.800 7.500 8 8-4.200.500-7.500 3.800-8 8-.5-4.200-3.800-7.500-8-8 4.200-.500 7.500-3.800 8-8z" /></svg>
       {t.askEzeli}
     </button>
