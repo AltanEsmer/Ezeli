@@ -101,7 +101,7 @@ There is no other link: no Search, People, Globe or Import entry. A screen chang
 - Each comment is an `article`: a block on `--s2` with a 2px `--mark` line on the left, 12px by 16px padding, 8px apart. The head is the writer's name (13px, 600) and the date (13px, muted, in the language of the app); the text is 18px, line breaks kept. The name and the text carry `lang="tr"`.
 - Delete is a text button (13px, 600, accent, 44px high) under the text. Asking: the question, "Yes, delete" (a `.btn`, 44px high) and "Keep it". A failed delete shows its line in accent text.
 - Writing: a label "Add your note", one plain field, and "Add comment", off until there is text. A new comment appears at once below the others and the field empties. A failed save shows a line in accent text.
-- **Expand comments** opens the same comments and draft in a centered reader with a scrollable list and the composer below. Collapse, Escape and Back return to the stage and restore focus to the toggle.
+- **Expand comments** in the stage’s comment row opens the same comments and draft in a centered reader with a scrollable list and the composer below. Collapse, Escape and Back return to the stage and restore focus to the toggle.
 
 ## The timeline strip
 
