@@ -10,8 +10,6 @@ import { KEPT, follow, rootPath, showLayer, useLayer, useScope } from './route.t
 import type { Person } from './session.ts'
 import { supabase } from './supabase.ts'
 
-// The shell of a signed-in person: the header (the name Ezeli, which opens the newest memory of the
-// scope, the jump box button and the menu) and the page it frames. `stage` is the stage, which fills the window on a PC.
 export function Shell(props: {
   person: Person
   onSignOut: () => void
@@ -46,9 +44,7 @@ export function Shell(props: {
     <div className={stage ? 'shell on-stage' : 'shell'}>
       <header className="top">
         <nav aria-label={t.pages}>
-          <a className="brand" href={home} onClick={follow(home)}>
-            Ezeli
-          </a>
+          <a className="brand" href={home} onClick={follow(home)}>Ezeli</a>
           {stage && <ArchiveLine />}
           <button className="jump-open" aria-label={t.jump} aria-haspopup="dialog" aria-expanded={jump} onClick={() => showLayer('jump')}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.500 10.500 3 3" /></svg>
@@ -57,15 +53,11 @@ export function Shell(props: {
           </button>
           <button className="menu" aria-label={`${t.menu}: ${person.display_name}`} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
             <span className="word">{t.menu}</span>
-            <span className="name" lang="tr">
-              {person.display_name}
-            </span>
+            <span className="name" lang="tr">{person.display_name}</span>
           </button>
         </nav>
       </header>
-      <main key={props.screen} className="content fade-in">
-        {props.children}
-      </main>
+      <main key={props.screen} className="content fade-in">{props.children}</main>
       {/* Add memory is always here, so the files chosen and the text typed stay while it is closed. */}
       <AddMemory person={person} stage={stage} onSessionLost={props.onSessionLost} />
       {jump && <Jump stage={stage} onSessionLost={props.onSessionLost} />}
@@ -74,9 +66,6 @@ export function Shell(props: {
     </div>
   )
 }
-
-// "1,480 memories since March 2019", or for a person "In 212 of 1,480 memories, 38 photos sent": on the
-// stage of a wide screen only, as a narrow header has no room. The Kept scope: "12 kept of 774 memories".
 function ArchiveLine() {
   const scope = useScope()
   const everyone = useStrip()
@@ -88,15 +77,12 @@ function ArchiveLine() {
   if (scope) return who?.status === 'ready' && mine ? <p className="line">{t.inMemories(count(mine.total), count(everyone.total))}, {t.photosSent(count(who.photos))}</p> : null
   return <p className="line">{t.memoryCount(count(everyone.total))}{t.sinceMonth(formatMonth(language, everyone.first.at.slice(0, 7)))}</p>
 }
-
 function Menu(props: { person: Person; onClose: () => void; onSignOut: () => void }) {
   const card = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [leaving, setLeaving] = useState(false)
   const timer = useRef<number>(undefined)
   const { onClose } = props
-  // The menu fades out before it goes (at once when the device is set to less motion). Leaving twice
-  // is still one close.
   const leave = useCallback(() => {
     if (timer.current !== undefined) return
     setLeaving(true)
@@ -136,26 +122,18 @@ function Menu(props: { person: Person; onClose: () => void; onSignOut: () => voi
     <div className={leaving ? 'leaving' : undefined}>
       <div className="scrim" onClick={leave} />
       <div ref={card} className="sheet" role="dialog" aria-modal="true" aria-label={t.menu}>
-        <button ref={closeButton} className="x" aria-label={t.close} onClick={leave}>
-          ×
-        </button>
+        <button ref={closeButton} className="x" aria-label={t.close} onClick={leave}>×</button>
         <small>{t.signedInAs}</small>
-        <strong className="who" lang="tr">
-          {props.person.display_name}
-        </strong>
+        <strong className="who" lang="tr">{props.person.display_name}</strong>
         {props.person.is_owner && <span className="owner">{t.owner}</span>}
+        {props.person.is_owner && import.meta.env.VITE_DISCORD_SYNC === '1' && <DiscordSync />}
         <LanguageSwitch />
-        <button className="btn" onClick={props.onSignOut}>
-          {t.signOut}
-        </button>
+        <button className="btn" onClick={props.onSignOut}>{t.signOut}</button>
       </div>
     </div>
   )
 }
-
-// Saves go one after another, so the last tap is what ends up stored. While one is on its way a
-// new tap only changes what is wanted; the loop then sends it. If a save fails the screen goes back
-// to the last language that was stored, and the caller is told.
+// Serialize language saves; a failure restores the last stored language.
 let saving: { stored: Language; wanted: Language } | null = null
 async function chooseLanguage(next: Language, failed: () => void) {
   const before = getLanguage()
@@ -177,8 +155,30 @@ async function chooseLanguage(next: Language, failed: () => void) {
   }
   saving = null
 }
+function DiscordSync() {
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  const read = useCallback(async (start = false) => {
+    const { data, error } = await supabase.rpc('discord_sync', { p_start: start })
+    setStatus(error ? 'error' : data ?? 'error')
+  }, [])
+  useEffect(() => {
+    void read()
+    const timer = window.setInterval(() => void read(), 4000)
+    return () => window.clearInterval(timer)
+  }, [read])
+  const tr = getLanguage() === 'tr'
+  const labels: Record<string, [string, string]> = {
+    queued: ['Sırada', 'Queued'], running: ['İçe aktarılıyor…', 'Importing…'],
+    done: ['Senkron tamamlandı. Anıları görmek için sayfayı yenile.', 'Sync finished. Reload to see the memories.'],
+    failed: ['Senkron tamamlanamadı.', 'Sync failed.'], interrupted: ['Senkron kesildi; çalışanı kontrol et.', 'Sync interrupted; check the worker.'],
+    offline: ['Discord çalışanı çevrimdışı.', 'Discord worker is offline.'], error: ['Senkron durumu alınamadı.', 'Could not load sync status.'],
+  }
+  return <><button className="btn" disabled={busy || !['idle', 'done', 'failed'].includes(status)} onClick={() => {
+    setBusy(true); void read(true).finally(() => setBusy(false))
+  }}>{tr ? 'Discord’u senkronla' : 'Sync Discord'}</button><small role="status">{labels[status]?.[tr ? 0 : 1]}</small></>
+}
 
-// The two names are always written in their own language. The chosen one is marked.
 function LanguageSwitch() {
   const current = useSyncExternalStore(subscribeLanguage, getLanguage)
   const [failed, setFailed] = useState(false)

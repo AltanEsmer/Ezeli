@@ -29,6 +29,8 @@ Use the owner CLI to load WhatsApp and Discord chat exports. Start with a trial 
 pnpm ezeli import path/to/export --people path/to/people.json --timezone Europe/Copenhagen --trial
 ```
 
+For optional owner-only sync from the website menu, see [Discord sync setup](docs/discord-sync.md).
+
 See the [import guide](docs/import.md) for export layouts, the people file, and how to save or repeat an import. The [personal links guide](docs/sign-in.md) covers accounts and replacement links. The [hiding guide](docs/hiding.md) explains how to hide and restore memories and individual items.
 
 Keep real exports, people files, and secret keys in the ignored `private/` directory or outside the checkout. Use invented names and messages in fixtures and public contributions.
