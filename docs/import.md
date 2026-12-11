@@ -130,7 +130,7 @@ A sender who is in the export but not in this file stops the run. All unknown se
 
 ## Saving
 
-Without `--trial` the import saves, with the secret key from the environment (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`), like `person add`. It never runs from the app.
+Without `--trial` the import saves, with the secret key from the environment (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`), like `person add`. The website never receives this key. Optional [Discord sync](discord-sync.md) queues the same CLI import for a private worker.
 
 - **Tables:** `chats`, `memories`, `messages`, `photos`. Only messages that belong to a memory are stored. Video and voice-note messages can carry a caption and a playback path. GIFs, documents and clips without a playback copy have placeholders. Left-out senders are never stored.
 - **People:** each person in the people file who appears in a stored message is matched to a row in `people` by `id`. With no row for that id, a row with the same display name and no id yet (made earlier by `person add`) is adopted. Otherwise a row is created, without an account (`person add --name <display name>` gives it a link later). A changed display name updates the same row; if the new name belongs to someone else the import stops and says so. There is never a second row for one id.

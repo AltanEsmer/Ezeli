@@ -8,6 +8,7 @@ type Command = { summary: string; run: (args: string[]) => Promise<number> }
 
 const commands: Record<string, Command> = {
   person: { summary: 'People and their personal links (person add --name <name> [--owner] | relink --name <name> | list)', run: runPerson },
+  'discord-worker': { summary: 'Run the private Discord sync worker', run: async (args) => (await import('./discord-worker.ts')).runDiscordWorker(args) },
   import: { summary: 'Load a chat export (WhatsApp iPhone layout or Discord; import <folder> --people <file> --timezone <zone> --chat <name> [--trial])', run: runImport },
   memory: { summary: 'List what a memory holds, numbered (memory <address>)', run: runList },
   hide: { summary: 'Hide a whole memory or one numbered item (hide <address> [number])', run: runHide },

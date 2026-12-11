@@ -171,6 +171,11 @@ export function withMentions(
   mentions: { id: string; names: string[] }[],
   find: (account: string) => Person | undefined,
 ): string {
+  const shownIds = new Set(mentions.map(({ id }) => id))
+  text = text.replace(/<@!?(\d+)>/g, (_all, id: string) => {
+    const person = shownIds.has(id) ? find(id) : undefined
+    return person && !person.leftOut ? `@${person.name}` : ''
+  }).replace(/<[@#]&?\d+>/g, '')
   const byName = new Map<string, string>()
   for (const { id, names } of mentions) for (const name of names) byName.set(name, id)
   if (byName.size === 0) return text
