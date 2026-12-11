@@ -64,6 +64,15 @@ test.describe('comments', () => {
         await expect(expand).toBeFocused()
         await expect(reader).toBeHidden()
         await expect(field).toHaveValue(draft)
+        if (width > 900) {
+          const askEzeli = page.getByRole('dialog', { name: 'Ask Ezeli' })
+          await page.getByRole('button', { name: 'Ask Ezeli' }).click()
+          await expect(askEzeli).toBeVisible()
+          await expand.click()
+          await expect(askEzeli).toBeHidden()
+          await collapse.click()
+          await expect(expand).toBeFocused()
+        }
         await expand.click({ timeout: 5000 })
         await reader.getByRole('button', { name: 'Add comment' }).click()
         await expect(reader.getByText(draft)).toBeInViewport()
