@@ -58,6 +58,47 @@ async function ask(page: Page, question = 'Piknikte ne içtik?') {
 
 for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440, 900]] as const) {
   test.describe(`Ask Ezeli ${where}`, () => {
+    test('expands both tabs in a centered reader and keeps the drafts and answers', async ({ browser }) => {
+      const { context, page } = await windowAt(browser, width, height)
+      try {
+        await page.route('**/functions/v1/archive-assistant**', (route) => answer(route))
+        await page.route('**/functions/v1/what-if**', (route) => story(route))
+        await open(page)
+        await askButton(page).click()
+        await ask(page)
+        await expect(chips(page)).toHaveCount(sources.length)
+        const question = dialog(page).getByLabel('Ask about your memories')
+        await question.fill('Peki kim getirdi?')
+        const compact = (await dialog(page).boundingBox())!
+        await dialog(page).getByRole('button', { name: 'Expand', exact: true }).click()
+        const collapse = dialog(page).getByRole('button', { name: 'Collapse', exact: true })
+        await expect(collapse).toBeFocused()
+        const reader = (await dialog(page).boundingBox())!
+        expect(reader.height).toBeGreaterThan(compact.height)
+        expect(Math.abs(reader.x + reader.width / 2 - width / 2)).toBeLessThan(1)
+        await expect(question).toHaveValue('Peki kim getirdi?')
+        await question.focus()
+        expect(await question.evaluate((field) => {
+          const style = getComputedStyle(field)
+          const outer = Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset))
+          const box = field.getBoundingClientRect()
+          const panel = field.closest('[role="tabpanel"]')!.getBoundingClientRect()
+          return style.outlineStyle === 'solid' && box.left - outer >= panel.left && box.right + outer <= panel.right
+        })).toBe(true)
+        await expectNoSidewaysScroll(page)
+        await tab(page, 'What if?').click()
+        await dialog(page).getByRole('button', { name: 'Generate story' }).click()
+        await expect(dialog(page).getByRole('heading', { name: 'Ya termos zamanı durdursaydı?' })).toBeVisible()
+        await collapse.click()
+        await expect(dialog(page).getByRole('heading', { name: 'Ya termos zamanı durdursaydı?' })).toBeVisible()
+        await tab(page, 'Ask the archive').click()
+        await expect(question).toHaveValue('Peki kim getirdi?')
+        await expect(chips(page)).toHaveCount(sources.length)
+      } finally {
+        await context.close()
+      }
+    })
+
     test('the button opens a dialog that holds the focus, Escape closes it, and the focus goes back to the button', async ({ browser }) => {
       const { context, page } = await windowAt(browser, width, height)
       try {
