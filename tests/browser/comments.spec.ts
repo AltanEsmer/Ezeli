@@ -36,6 +36,45 @@ async function write(page: Page, text: string, label = 'Add comment') {
 }
 
 test.describe('comments', () => {
+  for (const [where, width, height] of [['on a phone', 390, 844], ['on a PC', 1440, 900]] as const) {
+    test(`expands comments ${where}, keeps the draft, and returns to the memory`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', colorScheme: width < 900 ? 'dark' : 'light' })
+      const page = await context.newPage()
+      try {
+        await open(page, addPerson(fruit('Limon')))
+        const draft = `Kumsalda taş topladık. ${width}`
+        const expand = page.getByRole('button', { name: 'Expand comments' })
+        const field = page.getByRole('textbox', { name: 'Add your note' })
+        const reader = page.getByRole('dialog', { name: 'Comments' })
+        await field.fill(draft)
+        await expand.click({ timeout: 5000 })
+        const collapse = reader.getByRole('button', { name: 'Collapse comments' })
+        await expect(collapse).toBeFocused()
+        await expect(reader.getByRole('textbox')).toHaveValue(draft)
+        await expect(page.getByRole('region', { name: 'Conversation' })).toBeHidden()
+        const box = (await reader.boundingBox())!
+        expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1)
+        for (let i = 0; i < 6; i++) {
+          await page.keyboard.press('Tab')
+          expect(await reader.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+        }
+        await page.keyboard.press('Escape')
+        await expect(expand).toBeFocused()
+        await expect(reader).toBeHidden()
+        await expect(field).toHaveValue(draft)
+        await expand.click({ timeout: 5000 })
+        await reader.getByRole('button', { name: 'Add comment' }).click()
+        await expect(reader.getByText(draft)).toBeVisible()
+        await page.goBack()
+        await expect(reader).toBeHidden()
+        await expect(expand).toBeFocused()
+        await expect(note(page, draft)).toBeVisible()
+        expect(new URL(page.url()).pathname).toBe(path)
+      } finally {
+        await context.close()
+      }
+    })
+  }
   test('a friend adds a comment, it appears at once with name and time, keeps its line breaks and stays after a reload', async ({ browser }) => {
     const { context, page } = await device(browser, 'en-US')
     const name = fruit('Limon')
